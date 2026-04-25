@@ -3,6 +3,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import shlex
 import shutil
 import subprocess
 import sys
@@ -690,6 +691,10 @@ def _humanize_script_env(runtime: ShellRuntime) -> dict[str, str] | None:
     return env
 
 
+def _shell_command_text(*parts: str) -> str:
+    return " ".join(shlex.quote(part) for part in parts if part)
+
+
 def _run_humanize_script(command_text: str, root: Path, runtime: ShellRuntime) -> int:
     cmd = [*runtime.launcher, command_text]
     proc = subprocess.run(
@@ -1069,7 +1074,11 @@ def main(argv: Sequence[str] | None = None, *, apply_startup_defaults: bool = Tr
             script = _humanize_script_path(humanize_root, "validate-gen-plan-io.sh", runtime.flavor)
             draft = _shell_path(root / args.draft, runtime.flavor)
             plan = _shell_path(root / args.plan, runtime.flavor)
-            return _run_humanize_script(f'"{script}" --input "{draft}" --output "{plan}"', root, runtime)
+            return _run_humanize_script(
+                _shell_command_text(script, "--input", draft, "--output", plan),
+                root,
+                runtime,
+            )
 
         if args.command == "humanize-setup-rlcr":
             try:
@@ -1087,8 +1096,7 @@ def main(argv: Sequence[str] | None = None, *, apply_startup_defaults: bool = Tr
                 tail.append("--skip-impl")
             if args.skip_quiz:
                 tail.append("--skip-quiz")
-            joined = " ".join(tail)
-            return _run_humanize_script(f'"{script}" "{plan}" {joined}'.strip(), root, runtime)
+            return _run_humanize_script(_shell_command_text(script, plan, *tail), root, runtime)
 
         if args.command == "humanize-gate":
             try:
@@ -1098,7 +1106,7 @@ def main(argv: Sequence[str] | None = None, *, apply_startup_defaults: bool = Tr
                 return 2
             humanize_root = _resolve_humanize_root(runtime.flavor, runtime.launcher)
             script = _humanize_script_path(humanize_root, "rlcr-stop-gate.sh", runtime.flavor)
-            return _run_humanize_script(f'"{script}"', root, runtime)
+            return _run_humanize_script(_shell_command_text(script), root, runtime)
 
         company: dict[str, Any] | None = None
         skills_cfg: dict[str, Any] | None = None

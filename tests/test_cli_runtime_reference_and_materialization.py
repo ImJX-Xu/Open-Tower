@@ -1,0 +1,1455 @@
+from tests.cli_runtime_helpers import *  # noqa: F401,F403
+
+def test_resolve_materialized_company_root_accepts_drive_letter_style_paths(tmp_path, monkeypatch) -> None:
+    from opentower_cli import path_compat
+
+    actual_root = tmp_path / "demo-company"
+    actual_root.mkdir(parents=True)
+
+    real_path = Path
+
+    class FauxMountedPath:
+        def __init__(self, resolved: Path, text: str) -> None:
+            self._resolved = resolved
+            self._text = text
+
+        def is_absolute(self) -> bool:
+            return True
+
+        def exists(self) -> bool:
+            return self._resolved.exists()
+
+        def resolve(self) -> Path:
+            return self._resolved.resolve()
+
+        def __str__(self) -> str:
+            return self._text
+
+    def fake_path(value: str | Path) -> Path:
+        text = str(value).replace("\\", "/")
+        if text == "/mnt/d/companies/demo":
+            return FauxMountedPath(actual_root, text)  # type: ignore[return-value]
+        return real_path(value)
+
+    monkeypatch.setattr(path_compat, "_host_is_windows", lambda: False)
+    monkeypatch.setattr(path_compat, "Path", fake_path)
+    resolved = resolve_materialized_company_root(
+        root=tmp_path,
+        company_root=Path("D:/companies/demo"),
+    )
+
+    assert resolved == actual_root.resolve()
+
+
+def test_path_from_user_input_translates_drive_letter_paths_on_posix(monkeypatch) -> None:
+    from opentower_cli import path_compat
+
+    monkeypatch.setattr(path_compat, "_host_is_windows", lambda: False)
+
+    resolved = path_compat.path_from_user_input("D:/reference-library")
+
+    assert str(resolved).replace("\\", "/").endswith("/mnt/d/reference-library")
+
+
+def test_load_configs() -> None:
+    root = repo_root()
+    company = load_company_config(root)
+    skills = load_skills_catalog(root)
+    validate_repository_integrity(root, company, skills)
+    assert company["company"]["name"] == "OpenTower Reference Group"
+    assert len(skills["skills"]) >= 24
+
+
+def test_dispatch_writes_log(tmp_path) -> None:
+    source_root = repo_root()
+    company = load_company_config(source_root)
+    skills = load_skills_catalog(source_root)
+
+    result = dispatch(
+        company_cfg=company,
+        skills_cfg=skills,
+        department="game",
+        skill_id="game-concept-lab",
+        objective="validate concept scope",
+        root=tmp_path,
+    )
+    assert result.log_file.exists()
+    assert result.department == "game"
+    assert result.phase == "discover"
+    payload = json.loads(result.log_file.read_text(encoding="utf-8"))
+    assert payload["phase"] == "discover"
+    assert payload["handoff_chain"] == ["game-design-analyst", "game-lead", "game-producer"]
+    active_file = tmp_path / "production" / "session-state" / "active.md"
+    assert active_file.exists()
+    assert "acceptance_checks" in active_file.read_text(encoding="utf-8")
+
+
+def test_department_has_8_plus_roles() -> None:
+    company = load_company_config(repo_root())
+    for dept in company["departments"]:
+        assert len(dept.get("agents", [])) >= 8
+
+
+def test_department_has_8_plus_skills() -> None:
+    skills = load_skills_catalog(repo_root())["skills"]
+    counts: dict[str, int] = {}
+    for skill in skills:
+        dept = skill["department"]
+        counts[dept] = counts.get(dept, 0) + 1
+    assert counts["game"] >= 8
+    assert counts["finance"] >= 8
+    assert counts["drama"] >= 8
+
+
+def test_workflow_listing() -> None:
+    skills_cfg = load_skills_catalog(repo_root())
+    rows = list_workflows(skills_cfg, department="finance")
+    assert rows
+    assert all(row["department"] == "finance" for row in rows)
+
+
+def test_skill_catalog_module_filters_and_requires_skill() -> None:
+    skills_cfg = load_skills_catalog(repo_root())
+
+    rows = list_skill_rows(skills_cfg, department="finance", phase="design")
+    assert rows
+    assert all(row["department"] == "finance" for row in rows)
+    assert all(row["phase"] == "design" for row in rows)
+
+    skill = require_skill_config(skills_cfg, department="game", skill_id="game-core-loop-spec")
+    assert skill["id"] == "game-core-loop-spec"
+    assert skill["department"] == "game"
+
+    with pytest.raises(ValueError, match="Unknown skill 'game-core-loop-spec' for department 'finance'"):
+        require_skill_config(skills_cfg, department="finance", skill_id="game-core-loop-spec")
+
+
+def test_blueprint_tool_catalog_and_instance_runtime_files(tmp_path) -> None:
+    root = repo_root()
+    company = load_company_config(root)
+    skills = load_skills_catalog(root)
+    blueprint = build_company_blueprint(
+        root=root,
+        brief={
+            "company_name": "Tool Ready Studio",
+            "business_type": "product",
+            "delivery_model": "platform",
+            "regulation_level": "medium",
+            "primary_artifacts": ["spec", "prototype", "build"],
+        },
+        company_cfg=company,
+        skills_cfg=skills,
+    )
+
+    tool_rows = blueprint["tool_catalog"]["tools"]
+    skill_rows = blueprint["skill_catalog"]["skills"]
+    assert tool_rows
+    assert skill_rows
+    assert {row["source_tool_id"] for row in tool_rows} >= {"filesystem", "git"}
+    assert {row["id"] for row in tool_rows} == {row["tool_id"] for row in blueprint["tool_bindings"]}
+    assert {row["id"] for row in tool_rows} == {row["tool_id"] for row in blueprint["tool_readiness"]}
+    assert all(row["strategy"] and row["source_type"] and row["source_id"] for row in skill_rows)
+    assert all(isinstance(row["provenance"], dict) for row in skill_rows)
+    assert all(row["readiness"] == "ready" for row in skill_rows)
+    assert all(row["validation_status"] == "validated" for row in skill_rows)
+    assert all(row["strategy"] and row["source_type"] and row["source_id"] for row in tool_rows)
+    assert all(isinstance(row["provenance"], dict) for row in tool_rows)
+
+    instance_root = instantiate_company_from_blueprint(
+        root=root,
+        blueprint=blueprint,
+        output_root=tmp_path / "companies",
+    )
+    persisted_tool_catalog = json.loads((instance_root / "org-versions" / "v1" / "tool-catalog.json").read_text(encoding="utf-8"))
+    persisted_tool_bindings = json.loads((instance_root / "runtime" / "tool-bindings.json").read_text(encoding="utf-8"))
+    persisted_tool_readiness = json.loads((instance_root / "runtime" / "tool-readiness.json").read_text(encoding="utf-8"))
+
+    assert persisted_tool_catalog["tools"] != blueprint["tool_catalog"]["tools"]
+    assert all(row["readiness"] == "ready" for row in persisted_tool_catalog["tools"])
+    assert all(row["validation_status"] == "validated" for row in persisted_tool_catalog["tools"])
+    assert all(row["missing_requirements"] == [] for row in persisted_tool_catalog["tools"])
+    assert all(row["binding_state"] == "bound" for row in persisted_tool_bindings["tool_bindings"])
+    assert all(row["missing_requirements"] == [] for row in persisted_tool_bindings["tool_bindings"])
+    assert all(row["status"] == "ready" for row in persisted_tool_readiness["tool_readiness"])
+    assert all(row["validation_status"] == "validated" for row in persisted_tool_readiness["tool_readiness"])
+    assert all(row["missing_requirements"] == [] for row in persisted_tool_readiness["tool_readiness"])
+    assert all((instance_root / "generated" / "tools" / f"{row['id']}.json").exists() for row in persisted_tool_catalog["tools"])
+
+    instance_company, _instance_skills = load_materialized_company_runtime(instance_root, repo_root=root)
+    assert instance_company["tooling"]["tool_catalog"]["tools"] == persisted_tool_catalog["tools"]
+    assert instance_company["tooling"]["tool_bindings"] == persisted_tool_bindings["tool_bindings"]
+    assert instance_company["tooling"]["tool_readiness"] == persisted_tool_readiness["tool_readiness"]
+    assert {row["tool_id"] for row in instance_company["tooling"]["tool_definitions"]} == {
+        row["id"] for row in persisted_tool_catalog["tools"]
+    }
+
+
+def test_build_company_blueprint_selects_runtime_strategies_from_constraints() -> None:
+    root = repo_root()
+    company = load_company_config(root)
+    skills = load_skills_catalog(root)
+    blueprint = build_company_blueprint(
+        root=root,
+        brief={
+            "company_name": "Constraint Risk Forge",
+            "business_type": "finance",
+            "delivery_model": "analysis",
+            "regulation_level": "high",
+            "primary_artifacts": ["memo", "risk_report"],
+            "constraints": {
+                "prefer_online_skill_search": True,
+                "require_online_tool_search": True,
+            },
+        },
+        company_cfg=company,
+        skills_cfg=skills,
+    )
+
+    skill_rows = blueprint["skill_catalog"]["skills"]
+    tool_rows = blueprint["tool_catalog"]["tools"]
+    tool_by_source = {row["source_tool_id"]: row for row in tool_rows}
+
+    assert skill_rows
+    assert all(row["strategy"] == "hybrid_search" for row in skill_rows)
+    assert all(row["source_type"] == "hybrid_reference_set" for row in skill_rows)
+    assert all(row["provenance"]["strategy_inputs"]["prefer_online"] is True for row in skill_rows)
+    assert tool_by_source["market-data"]["strategy"] == "online_search"
+    assert tool_by_source["news-search"]["strategy"] == "online_search"
+    assert tool_by_source["browser-docs"]["strategy"] == "online_search"
+    assert tool_by_source["spreadsheet-sql"]["strategy"] == "local_search"
+    assert tool_by_source["market-data"]["provenance"]["strategy_inputs"]["require_online"] is True
+    assert any(
+        str(reference.get("provenance", {}).get("source", "")).strip() == "online_registry"
+        for reference in blueprint["matched_references"]
+        if isinstance(reference, dict)
+    )
+
+
+def test_build_company_blueprint_discovers_remote_reference_entries_for_online_skill_search() -> None:
+    root = repo_root()
+    company = load_company_config(root)
+    skills = load_skills_catalog(root)
+    blueprint = build_company_blueprint(
+        root=root,
+        brief={
+            "company_name": "Remote Reference Forge",
+            "business_type": "product",
+            "delivery_model": "platform",
+            "regulation_level": "medium",
+            "primary_artifacts": ["spec", "telemetry"],
+            "constraints": {
+                "require_online_skill_search": True,
+            },
+        },
+        company_cfg=company,
+        skills_cfg=skills,
+    )
+
+    remote_references = [
+        row
+        for row in blueprint["matched_references"]
+        if isinstance(row, dict)
+        and str(row.get("provenance", {}).get("source", "")).strip() == "online_registry"
+    ]
+    assert remote_references
+    assert blueprint["primary_reference"]["reference_id"].endswith("-online")
+    assert all(row["strategy"] == "online_search" for row in blueprint["skill_catalog"]["skills"])
+
+
+def test_instantiate_company_persists_online_tool_discovery_probe(tmp_path, monkeypatch) -> None:
+    root = repo_root()
+    monkeypatch.setenv("OPENTOWER_MARKET_DATA_API_KEY", "synthetic-key")
+    company = load_company_config(root)
+    skills = load_skills_catalog(root)
+    blueprint = build_company_blueprint(
+        root=root,
+        brief={
+            "company_name": "Online Tool Probe Forge",
+            "business_type": "finance",
+            "delivery_model": "analysis",
+            "regulation_level": "high",
+            "primary_artifacts": ["memo", "risk_report"],
+            "constraints": {
+                "require_online_tool_search": True,
+            },
+        },
+        company_cfg=company,
+        skills_cfg=skills,
+    )
+    instance_root = instantiate_company_from_blueprint(
+        root=root,
+        blueprint=blueprint,
+        output_root=tmp_path / "companies",
+    )
+
+    persisted_tool_catalog = json.loads((instance_root / "org-versions" / "v1" / "tool-catalog.json").read_text(encoding="utf-8"))
+    persisted_tool_bindings = json.loads((instance_root / "runtime" / "tool-bindings.json").read_text(encoding="utf-8"))
+    persisted_tool_readiness = json.loads((instance_root / "runtime" / "tool-readiness.json").read_text(encoding="utf-8"))
+
+    discovered_rows = [
+        row
+        for row in persisted_tool_catalog["tools"]
+        if isinstance(row, dict) and str(row.get("discovery_provider_id", "")).strip()
+    ]
+    assert discovered_rows
+    assert any(str(row.get("binding_target_hint", "")).startswith("https://") for row in discovered_rows)
+    assert any(
+        str(row.get("resolution_source", "")).strip() == "online_registry_probe"
+        and str(row.get("remote_probe_status", "")).strip() == "reachable"
+        for row in persisted_tool_bindings["tool_bindings"]
+        if isinstance(row, dict) and str(row.get("provider_id", "")).strip()
+    )
+    assert any(
+        str(row.get("remote_probe_status", "")).strip() == "reachable"
+        for row in persisted_tool_readiness["tool_readiness"]
+        if isinstance(row, dict) and str(row.get("provider_id", "")).strip()
+    )
+
+
+def test_load_materialized_runtime_rejects_invalid_generated_tool_definition(tmp_path) -> None:
+    root = repo_root()
+    instance_root, _instance_company, _instance_skills = create_generated_instance(
+        root=root,
+        tmp_path=tmp_path,
+        company_name="Broken Tool Definition Forge",
+    )
+    tool_definition_path = next((instance_root / "generated" / "tools").glob("*.json"))
+    payload = json.loads(tool_definition_path.read_text(encoding="utf-8"))
+    payload["tool_id"] = "wrong-tool-id"
+    tool_definition_path.write_text(json.dumps(payload, ensure_ascii=False, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+
+    with pytest.raises(ValueError, match="tool_id mismatch"):
+        load_materialized_company_runtime(instance_root, repo_root=root)
+
+
+def test_build_migration_audit_reports_current_demo_shape() -> None:
+    root = repo_root()
+    company = load_company_config(root)
+    skills = load_skills_catalog(root)
+    payload = build_migration_audit(root=root, company_cfg=company, skills_cfg=skills)
+    assert payload["global_config_files"] == ["org/company.yaml", "org/skills.yaml"]
+    assert payload["current_department_ids"] == ["game", "finance", "drama"]
+    assert payload["current_demos"][0]["reference_seed_level"] == "provisional_reference"
+    assert payload["skill_counts_by_department"]["drama"] >= 8
+    assert payload["runtime_findings"]["production_path_references"]
+    assert any(item["path"] == "runtime/opentower_cli/config_loader.py" for item in payload["runtime_findings"]["global_config_references"])
+    migration_map = payload["migration_map"]
+    assert any(
+        item["path"] == "runtime/opentower_cli/config_loader.py" and item["target"] == "org/company.yaml"
+        for item in migration_map["repo_global_config_loads"]
+    )
+    assert any(
+        item["path"] == "runtime/opentower_cli/runtime_layout.py" and item["target"] == "production/session-logs"
+        for item in migration_map["shared_runtime_storage_sites"]
+    )
+    assert any(
+        item["path"] == "runtime/opentower_cli/platform_bootstrap.py" and item["target"] == "game"
+        for item in migration_map["hardcoded_department_routing_sites"]
+    )
+
+
+def test_build_reference_seed_packages_marks_provisional_level() -> None:
+    root = repo_root()
+    company = load_company_config(root)
+    skills = load_skills_catalog(root)
+    packages = build_reference_seed_packages(root=root, company_cfg=company, skills_cfg=skills)
+    assert len(packages) == 5
+    by_id = {package["source_department_id"]: package for package in packages}
+    assert by_id["game"]["reference_level"] == "provisional_reference"
+    assert by_id["finance"]["proposed_family"] == "regulated_analysis_risk"
+    assert by_id["drama"]["proposed_family"] == "narrative_content_studio"
+    assert by_id["delivery-bootstrap-core"]["proposed_family"] == "project_delivery_firm"
+    assert by_id["operations-bootstrap-core"]["proposed_family"] == "operations_heavy_operator"
+    assert isinstance(by_id["game"]["skills"][0], dict)
+    assert by_id["game"]["skill_catalog"]["skills"][0]["id"].startswith("game-")
+
+
+def test_provisional_seed_packages_are_reusable_as_external_skill_catalogs(tmp_path) -> None:
+    root = repo_root()
+    company = load_company_config(root)
+    skills = load_skills_catalog(root)
+    exported_seed = json.loads(
+        json.dumps(
+            next(
+                package
+                for package in build_reference_seed_packages(root=root, company_cfg=company, skills_cfg=skills)
+                if package["source_department_id"] == "game"
+            )
+        )
+    )
+    exported_seed["reference_id"] = "external-game-seed"
+    exported_seed["source_department_id"] = "external-game-seed"
+    exported_seed["source_department_name"] = "External Game Seed"
+    exported_seed["match_score"] = 10.0
+    for row in exported_seed["skills"]:
+        row["department"] = "external-game-seed"
+    for row in exported_seed["skill_catalog"]["skills"]:
+        row["department"] = "external-game-seed"
+    reference_file = write_json(tmp_path / "external-seed.json", {"references": [exported_seed]})
+    rollout_manifest = tmp_path / "external-seed-rollout.json"
+    seed_rollout_manifest(root, manifest_path=rollout_manifest, default_active=True)
+
+    blueprint = build_company_blueprint(
+        root=root,
+        brief={
+            "company_name": "Seed Export Studio",
+            "business_type": "product",
+            "delivery_model": "platform",
+            "regulation_level": "medium",
+            "primary_artifacts": ["spec", "telemetry", "prototype"],
+            "constraints": {
+                "reference_library_file": str(reference_file),
+                "rollout_manifest_file": str(rollout_manifest),
+            },
+        },
+        company_cfg=company,
+        skills_cfg=skills,
+    )
+    assert blueprint["primary_reference"]["reference_id"] == "external-game-seed"
+    assert blueprint["reference_source_department_id"] == "external-game-seed"
+
+
+def test_build_company_blueprint_prefers_self_contained_reference_package_on_department_id_collision(tmp_path) -> None:
+    root = repo_root()
+    company = load_company_config(root)
+    skills = load_skills_catalog(root)
+    reference = build_external_reference_package(
+        root=root,
+        base_department_id="game",
+        reference_id="collision-game-authoritative",
+        source_department_id="game",
+        proposed_family="interactive_product_studio",
+        applicability_boundaries=["Use for interactive product companies with rapid shipping loops."],
+        match_score=10.0,
+    )
+    reference["department_snapshot"]["name"] = "Collision Snapshot Game Studio"
+    reference["skill_catalog"]["skills"][0]["summary"] = "Collision summary from the authoritative reference package."
+    reference_file = write_json(tmp_path / "collision-reference.json", {"references": [reference]})
+    rollout_manifest = tmp_path / "collision-rollout.json"
+    seed_rollout_manifest(root, manifest_path=rollout_manifest, default_active=True)
+
+    blueprint = build_company_blueprint(
+        root=root,
+        brief={
+            "company_name": "Collision Studio",
+            "business_type": "product",
+            "delivery_model": "platform",
+            "regulation_level": "medium",
+            "primary_artifacts": ["spec", "telemetry", "prototype"],
+            "constraints": {
+                "reference_library_file": str(reference_file),
+                "rollout_manifest_file": str(rollout_manifest),
+            },
+        },
+        company_cfg=company,
+        skills_cfg=skills,
+    )
+
+    assert blueprint["primary_reference"]["reference_id"] == "collision-game-authoritative"
+    assert blueprint["reference_source_department_id"] == "game"
+    assert any(
+        row["summary"] == "Collision summary from the authoritative reference package."
+        for row in blueprint["skill_catalog"]["skills"]
+    )
+
+
+def test_platform_audit_cli_writes_report(tmp_path, monkeypatch, capsys) -> None:
+    monkeypatch.setattr(cli_mod, "_repo_root", lambda: repo_root())
+    output = tmp_path / "audit.json"
+    rc = cli_mod.main(["platform-audit", "--output", str(output)])
+    captured = capsys.readouterr()
+    assert rc == 0
+    assert "migration_audit:" in captured.out
+    payload = json.loads(output.read_text(encoding="utf-8"))
+    assert payload["current_department_ids"] == ["game", "finance", "drama"]
+
+
+def test_extract_reference_seeds_cli_writes_packages(tmp_path, monkeypatch, capsys) -> None:
+    monkeypatch.setattr(cli_mod, "_repo_root", lambda: repo_root())
+    output_dir = tmp_path / "reference-seeds"
+    rc = cli_mod.main(["extract-reference-seeds", "--output-dir", str(output_dir)])
+    captured = capsys.readouterr()
+    assert rc == 0
+    assert "reference_seed_count: 5" in captured.out
+    game_payload = json.loads((output_dir / "game" / "reference-package.json").read_text(encoding="utf-8"))
+    assert game_payload["reference_level"] == "provisional_reference"
+    assert (output_dir / "index.json").exists()
+
+
+def test_write_reference_fixtures_exports_deterministic_manifests(tmp_path) -> None:
+    root = repo_root()
+    company = load_company_config(root)
+    skills = load_skills_catalog(root)
+    written = write_reference_fixtures(
+        root=root,
+        company_cfg=company,
+        skills_cfg=skills,
+        output_dir=tmp_path / "fixtures",
+    )
+    assert any(path.name == "fixture-manifest.json" for path in written)
+    fixture_manifest = json.loads((tmp_path / "fixtures" / "game" / "fixture-manifest.json").read_text(encoding="utf-8"))
+    assert fixture_manifest["fixture_id"] == "game-fixture"
+    assert fixture_manifest["generated_at_utc"] == DETERMINISTIC_EXPORT_TIMESTAMP
+    expected_manifest = json.loads((tmp_path / "fixtures" / "game" / "expected-output-manifest.json").read_text(encoding="utf-8"))
+    assert "instance-root-skeleton/memories/working" in expected_manifest["required_dirs"]
+    assert expected_manifest["fixture_root"] == "game"
+    assert (tmp_path / "fixtures" / "game" / "sample-inputs" / "company-brief.json").exists()
+
+
+def test_materialize_legacy_department_instance_creates_isolated_roots(tmp_path) -> None:
+    root = repo_root()
+    company = load_company_config(root)
+    skills = load_skills_catalog(root)
+    game_department = next(row for row in company["departments"] if row["id"] == "game")
+    game_skill = next(row for row in skills["skills"] if row["department"] == "game")
+    game_root = materialize_legacy_department_instance(
+        root=root,
+        company_cfg=company,
+        skills_cfg=skills,
+        department_id="game",
+        company_id="company-game",
+        output_root=tmp_path,
+    )
+    finance_root = materialize_legacy_department_instance(
+        root=root,
+        company_cfg=company,
+        skills_cfg=skills,
+        department_id="finance",
+        company_id="company-finance",
+        output_root=tmp_path,
+    )
+    payload = verify_materialized_instances([game_root, finance_root])
+    assert payload["unique_roots"] is True
+    assert payload["required_dirs_present"] is True
+    assert (game_root / "instance.json").exists()
+    assert (game_root / "active-org-version.json").exists()
+    assert (game_root / "lifecycle.json").exists()
+    assert (game_root / "generated" / "agents" / f"{game_department['owner']}.md").exists()
+    assert (game_root / "generated" / "skills" / game_skill["id"] / "SKILL.md").exists()
+    assert (game_root / "generated" / "tools").exists()
+    assert (game_root / "runtime" / "tool-bindings.json").exists()
+    assert (game_root / "runtime" / "tool-readiness.json").exists()
+    assert (finance_root / "compatibility" / "legacy-department.json").exists()
+
+
+def test_materialized_seed_instance_supports_reorg_lifecycle(tmp_path) -> None:
+    root = repo_root()
+    company = load_company_config(root)
+    skills = load_skills_catalog(root)
+    company_root = materialize_legacy_department_instance(
+        root=root,
+        company_cfg=company,
+        skills_cfg=skills,
+        department_id="game",
+        company_id="seed-reorg-game",
+        output_root=tmp_path / "companies",
+    )
+    validate_payload(root, "instance", json.loads((company_root / "instance.json").read_text(encoding="utf-8")))
+    validate_payload(root, "blueprint", json.loads((company_root / "blueprint.json").read_text(encoding="utf-8")))
+
+    instance_company, instance_skills = load_materialized_company_runtime(company_root)
+    _skill_cfg, run_id, _evidence_ids = complete_reviewed_run_in_instance(
+        root=root,
+        tmp_path=tmp_path,
+        instance_root=company_root,
+        instance_company=instance_company,
+        instance_skills=instance_skills,
+        objective="Create governed reorg evidence for a materialized seed instance",
+    )
+    ctx = load_or_init_kernel(instance_runtime_layout(company_root), instance_company)
+    current_org = json.loads(ctx.view_path("org_shape_record").read_text(encoding="utf-8"))["records"]["org-shape-current"]
+    current_owner = current_org["data"]["decision_rights"]["org_owner"]
+
+    proposal = propose_reorg(
+        ctx,
+        actor="seed-reorg-analyst",
+        change_type="boundary_change",
+        rationale="Add a live-ops coordination pod to the materialized seed company.",
+        expected_kpi_impact={"throughput_delta": 0.1},
+        rollback_plan={"steps": ["restore previous org snapshot"]},
+        changes={
+            "org_graph": {
+                **current_org["data"]["org_graph"],
+                "departments": [
+                    *current_org["data"]["org_graph"]["departments"],
+                    {
+                        "department_id": "seed-live-ops",
+                        "name": "Seed Live Ops",
+                        "owner": current_owner,
+                        "agents": [current_owner],
+                    },
+                ],
+            },
+            "role_charters": current_org["data"]["role_charters"],
+            "decision_rights": current_org["data"]["decision_rights"],
+        },
+        evidence_scope_type="company",
+    )
+    assert proposal["ledger_evidence"]["source_run_ids"] == [run_id]
+    review_reorg_with_evidence(
+        ctx,
+        proposal=proposal,
+        reviewer="seed-reorg-reviewer",
+        rationale="Approved for compatibility seed lifecycle coverage.",
+        approve=True,
+    )
+    applied = apply_reorg(ctx, proposal_id=proposal["proposal_id"], actor="seed-reorg-operator")
+    assert applied["status"] == "applied"
+    assert json.loads((company_root / "active-org-version.json").read_text(encoding="utf-8"))["org_version_id"] == "v2"
+
+    reloaded_company, reloaded_skills = load_materialized_company_runtime(company_root, repo_root=root)
+    assert reloaded_company["company"]["company_id"] == "seed-reorg-game"
+    assert any(row["id"] == "seed-live-ops" for row in reloaded_company["departments"])
+    assert any(row["department"] == "game" for row in reloaded_skills["skills"])
+
+
+def test_materialize_legacy_department_instance_rejects_existing_non_empty_root(tmp_path) -> None:
+    root = repo_root()
+    company = load_company_config(root)
+    skills = load_skills_catalog(root)
+    company_root = materialize_legacy_department_instance(
+        root=root,
+        company_cfg=company,
+        skills_cfg=skills,
+        department_id="game",
+        company_id="seed-repeat-game",
+        output_root=tmp_path / "companies",
+    )
+    stale_marker = company_root / "stale.txt"
+    stale_marker.write_text("retain seed runtime marker", encoding="utf-8")
+
+    with pytest.raises(ValueError, match="Instance root already exists and is not empty"):
+        materialize_legacy_department_instance(
+            root=root,
+            company_cfg=company,
+            skills_cfg=skills,
+            department_id="game",
+            company_id="seed-repeat-game",
+            output_root=tmp_path / "companies",
+        )
+
+
+def test_materialized_company_paths_reject_unsafe_company_ids(tmp_path) -> None:
+    root = repo_root()
+    company = load_company_config(root)
+    skills = load_skills_catalog(root)
+
+    with pytest.raises(ValueError, match="company_id must be a single relative path component"):
+        resolve_materialized_company_root(root=root, company_id="../escape-company")
+
+    with pytest.raises(ValueError, match="company_id must be a single relative path component"):
+        materialize_legacy_department_instance(
+            root=root,
+            company_cfg=company,
+            skills_cfg=skills,
+            department_id="game",
+            company_id="../escape-company",
+            output_root=tmp_path / "companies",
+        )
+
+    assert not (tmp_path / "escape-company").exists()
+
+
+def test_reference_seed_exports_are_byte_identical_across_repeated_runs(tmp_path) -> None:
+    root = repo_root()
+    company = load_company_config(root)
+    skills = load_skills_catalog(root)
+    first_dir = tmp_path / "seed-export-a"
+    second_dir = tmp_path / "seed-export-b"
+    write_reference_seed_packages(root=root, company_cfg=company, skills_cfg=skills, output_dir=first_dir)
+    write_reference_seed_packages(root=root, company_cfg=company, skills_cfg=skills, output_dir=second_dir)
+
+    first_files = sorted(path.relative_to(first_dir).as_posix() for path in first_dir.rglob("*") if path.is_file())
+    second_files = sorted(path.relative_to(second_dir).as_posix() for path in second_dir.rglob("*") if path.is_file())
+    assert first_files == second_files
+    for rel_path in first_files:
+        assert (first_dir / rel_path).read_bytes() == (second_dir / rel_path).read_bytes()
+
+
+def test_reference_fixture_exports_are_byte_identical_across_repeated_runs(tmp_path) -> None:
+    root = repo_root()
+    company = load_company_config(root)
+    skills = load_skills_catalog(root)
+    first_dir = tmp_path / "fixture-export-a"
+    second_dir = tmp_path / "fixture-export-b"
+    write_reference_fixtures(root=root, company_cfg=company, skills_cfg=skills, output_dir=first_dir)
+    write_reference_fixtures(root=root, company_cfg=company, skills_cfg=skills, output_dir=second_dir)
+
+    first_files = sorted(path.relative_to(first_dir).as_posix() for path in first_dir.rglob("*") if path.is_file())
+    second_files = sorted(path.relative_to(second_dir).as_posix() for path in second_dir.rglob("*") if path.is_file())
+    assert first_files == second_files
+    for rel_path in first_files:
+        assert (first_dir / rel_path).read_bytes() == (second_dir / rel_path).read_bytes()
+
+
+def test_export_reference_fixtures_and_verify_migration_adapter_cli(tmp_path, monkeypatch, capsys) -> None:
+    monkeypatch.setattr(cli_mod, "_repo_root", lambda: repo_root())
+    fixtures_dir = tmp_path / "fixtures"
+    rc = cli_mod.main(["export-reference-fixtures", "--output-dir", str(fixtures_dir)])
+    captured = capsys.readouterr()
+    assert rc == 0
+    assert "reference_fixture_count: 3" in captured.out
+
+    adapter_root = tmp_path / "companies"
+    rc = cli_mod.main(
+        [
+            "verify-migration-adapter",
+            "--department",
+            "game",
+            "--department",
+            "finance",
+            "--output-dir",
+            str(adapter_root),
+        ]
+    )
+    captured = capsys.readouterr()
+    assert rc == 0
+    assert "instance_count: 2" in captured.out
+    assert "unique_roots: true" in captured.out
+
+
+def test_dispatch_cli_with_company_root_writes_instance_scoped_state(tmp_path, monkeypatch, capsys) -> None:
+    root = repo_root()
+    monkeypatch.setattr(cli_mod, "_repo_root", lambda: root)
+    company = load_company_config(root)
+    skills = load_skills_catalog(root)
+    company_root = materialize_legacy_department_instance(
+        root=root,
+        company_cfg=company,
+        skills_cfg=skills,
+        department_id="game",
+        company_id="dispatch-game",
+        output_root=tmp_path / "companies",
+    )
+
+    rc = cli_mod.main(
+        [
+            "dispatch",
+            "--company-root",
+            str(company_root),
+            "--department",
+            "game",
+            "--skill",
+            "game-concept-lab",
+            "--objective",
+            "adapter-check",
+        ]
+    )
+    captured = capsys.readouterr()
+    assert rc == 0
+    assert str(company_root / "logs" / "session-logs").replace("\\", "/") in captured.out.replace("\\", "/")
+    log_files = list((company_root / "logs" / "session-logs").glob("*.json"))
+    assert len(log_files) == 1
+    run_id = log_files[0].stem
+    assert not (root / "production" / "session-logs" / f"{run_id}.json").exists()
+    assert (company_root / "runs" / "session-state" / "active.md").exists()
+
+
+def test_dispatch_cli_execute_uses_dispatched_org_version_after_reorg(tmp_path, monkeypatch, capsys) -> None:
+    monkeypatch.setattr(cli_mod, "_repo_root", lambda: repo_root())
+    root = repo_root()
+    instance_root, instance_company, instance_skills = create_generated_instance(
+        root=root,
+        tmp_path=tmp_path,
+        company_name="Dispatch Execute Reorg Forge",
+    )
+    skill_cfg, _reviewed_run_id, _evidence_ids = complete_reviewed_run_in_instance(
+        root=root,
+        tmp_path=tmp_path,
+        instance_root=instance_root,
+        instance_company=instance_company,
+        instance_skills=instance_skills,
+        objective="Seed scorecard evidence before dispatch execute reorg",
+        skill_id=instance_skills["skills"][0]["id"],
+    )
+    layout = instance_runtime_layout(instance_root)
+    ctx = load_or_init_kernel(layout, instance_company)
+    current_org = json.loads(ctx.view_path("org_shape_record").read_text(encoding="utf-8"))["records"]["org-shape-current"]
+    renamed_skill = {
+        **skill_cfg,
+        "id": f"{skill_cfg['id']}-v2",
+        "command": f"/{skill_cfg['id']}-v2",
+        "source_skill_id": str(skill_cfg.get("source_skill_id", "")).strip() or skill_cfg["id"],
+    }
+    updated_skills = [
+        renamed_skill if row["id"] == skill_cfg["id"] else row
+        for row in instance_skills["skills"]
+    ]
+    proposal = propose_reorg(
+        ctx,
+        actor="dispatch-execute-reorg-analyst",
+        change_type="workflow_rewire",
+        rationale="Rename the live skill after dispatch and verify execute stays pinned to the dispatched snapshot.",
+        expected_kpi_impact={"throughput_delta": 0.05},
+        rollback_plan={"steps": ["restore previous org snapshot"]},
+        changes={
+            "org_graph": current_org["data"]["org_graph"],
+            "role_charters": current_org["data"]["role_charters"],
+            "decision_rights": current_org["data"]["decision_rights"],
+            "skill_catalog": {"skills": updated_skills},
+            "blueprint_overrides": {"skills": [row["id"] for row in updated_skills]},
+        },
+        evidence_scope_type="company",
+    )
+    review_reorg_with_evidence(
+        ctx,
+        proposal=proposal,
+        reviewer="dispatch-execute-reorg-reviewer",
+        rationale="Approved for dispatch execute org-version coverage.",
+        approve=True,
+    )
+
+    class FakeClient:
+        def __init__(self) -> None:
+            self.calls = 0
+
+        def create_message(self, *, system: str, user_text: str, model: str | None = None, max_tokens: int = 1400, temperature: float = 0.2):
+            self.calls += 1
+            return AnthropicMessageResponse(
+                id=f"msg-{self.calls}",
+                model=model or "claude-sonnet-4-20250514",
+                text=f"Summary\n\ndispatch execute turn {self.calls}",
+                stop_reason="end_turn",
+                usage={"input_tokens": 40, "output_tokens": 20},
+                raw={},
+            )
+
+    observed: dict[str, Any] = {}
+    real_execute_workflow = cli_mod.execute_workflow
+
+    def fake_dispatch(**kwargs: Any):
+        result = dispatch(**kwargs)
+        apply_reorg(ctx, proposal_id=proposal["proposal_id"], actor="dispatch-execute-reorg-operator")
+        return result
+
+    def fake_execute_workflow(
+        *,
+        repo_root: Path,
+        company_cfg: dict[str, Any],
+        skill_cfg: dict[str, Any],
+        department: str,
+        objective: str,
+        run_id: str,
+        max_tokens: int = 1400,
+        temperature: float = 0.2,
+        runtime_layout=None,
+        kernel_ctx=None,
+        **_: Any,
+    ):
+        observed["org_version_id"] = getattr(kernel_ctx, "org_version_id", None)
+        return real_execute_workflow(
+            repo_root=repo_root,
+            company_cfg=company_cfg,
+            skill_cfg=skill_cfg,
+            department=department,
+            objective=objective,
+            run_id=run_id,
+            max_tokens=max_tokens,
+            temperature=temperature,
+            runtime_layout=runtime_layout,
+            kernel_ctx=kernel_ctx,
+            client=FakeClient(),
+        )
+
+    monkeypatch.setattr(cli_mod, "dispatch", fake_dispatch)
+    monkeypatch.setattr(cli_mod, "execute_workflow", fake_execute_workflow)
+
+    rc = cli_mod.main(
+        [
+            "dispatch",
+            "--company-root",
+            str(instance_root),
+            "--department",
+            skill_cfg["department"],
+            "--skill",
+            skill_cfg["id"],
+            "--objective",
+            "Pin dispatch execute to dispatched org version",
+            "--execute",
+        ]
+    )
+    captured = capsys.readouterr().out
+    assert rc == 0
+    run_id = next(line.split(": ", 1)[1].strip() for line in captured.splitlines() if line.startswith("run_id: "))
+    assert observed["org_version_id"] == "v1"
+
+    reloaded_company, _reloaded_skills = load_materialized_company_runtime(instance_root, repo_root=root)
+    reloaded_ctx = load_or_init_kernel(layout, reloaded_company)
+    run_record = json.loads(reloaded_ctx.view_path("run_outcome").read_text(encoding="utf-8"))["records"][f"run-{run_id}"]
+    assert run_record["org_version_id"] == "v1"
+    assert run_record["data"]["skill_id"] == skill_cfg["id"]
+
+
+def test_dispatch_rejects_generated_skill_with_invalid_stage_metadata(tmp_path) -> None:
+    root = repo_root()
+    instance_root, instance_company, instance_skills = create_generated_instance(
+        root=root,
+        tmp_path=tmp_path,
+        company_name="Invalid Stage Forge",
+    )
+    layout = instance_runtime_layout(instance_root)
+    broken_skill = dict(instance_skills["skills"][0])
+    broken_skill["stage_id"] = "not-a-loop"
+    broken_skills = {"skills": [broken_skill, *instance_skills["skills"][1:]]}
+
+    with pytest.raises(ValueError, match="does not belong to selected family loop"):
+        dispatch(
+            company_cfg=instance_company,
+            skills_cfg=broken_skills,
+            department=broken_skill["department"],
+            skill_id=broken_skill["id"],
+            objective="reject invalid stage binding",
+            root=root,
+            runtime_layout=layout,
+        )
+
+
+def test_cli_dispatch_execute_prints_progress(capsys, monkeypatch, tmp_path) -> None:
+    class FakeClient:
+        def __init__(self) -> None:
+            self.calls = 0
+
+        def create_message(self, *, system: str, user_text: str, model: str | None = None, max_tokens: int = 1400, temperature: float = 0.2):
+            self.calls += 1
+            return AnthropicMessageResponse(
+                id=f"msg-progress-{self.calls}",
+                model=model or "claude-sonnet-4-20250514",
+                text=f"Summary\n\nprogress turn {self.calls}",
+                stop_reason="end_turn",
+                usage={"input_tokens": 30, "output_tokens": 15},
+                raw={},
+            )
+
+    real_execute_workflow = cli_mod.execute_workflow
+
+    def fake_execute_workflow(
+        *,
+        repo_root: Path,
+        company_cfg: dict[str, Any],
+        skill_cfg: dict[str, Any],
+        department: str,
+        objective: str,
+        run_id: str,
+        max_tokens: int = 1400,
+        temperature: float = 0.2,
+        state_root: Path | None = None,
+        runtime_layout=None,
+        kernel_ctx=None,
+        progress_callback=None,
+        **_: Any,
+    ):
+        return real_execute_workflow(
+            repo_root=repo_root,
+            company_cfg=company_cfg,
+            skill_cfg=skill_cfg,
+            department=department,
+            objective=objective,
+            run_id=run_id,
+            max_tokens=max_tokens,
+            temperature=temperature,
+            state_root=tmp_path,
+            runtime_layout=runtime_layout,
+            kernel_ctx=kernel_ctx,
+            client=FakeClient(),
+            progress_callback=progress_callback,
+        )
+
+    monkeypatch.setattr(cli_mod, "execute_workflow", fake_execute_workflow)
+
+    rc = cli_mod.main(
+        [
+            "dispatch",
+            "--department",
+            "game",
+            "--skill",
+            "game-core-loop-spec",
+            "--objective",
+            "Show terminal progress",
+            "--execute",
+        ]
+    )
+    captured = capsys.readouterr().out
+    assert rc == 0
+    assert "execution: stage=design provider=anthropic turns=3" in captured
+    assert "progress: [1/3] game-systems-architect 正在处理 design" in captured
+    assert "progress: [1/3] game-systems-architect 已完成 design" in captured
+    assert "progress: [3/3] game-qa-lead 已完成 design" in captured
+    assert "transcript_file:" in captured
+    assert "final_output_file:" in captured
+    assert "group_chat_file:" in captured
+
+
+def test_department_agents_listing_excludes_skill_markers() -> None:
+    company = load_company_config(repo_root())
+    rows = list_agents(company, "game")
+    assert rows
+    assert all(not row.startswith("skills:") for row in rows)
+
+
+def test_workflow_unknown_department_returns_controlled_error(capsys) -> None:
+    rc = cli_mod.main(["workflow", "--department", "unknown"])
+    captured = capsys.readouterr()
+    assert rc == 2
+    assert "Unknown department" in captured.out
+
+
+def test_source_tree_module_entrypoint() -> None:
+    proc = subprocess.run(
+        [sys.executable, "-m", "opentower_cli", "hierarchy"],
+        cwd=repo_root(),
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert proc.returncode == 0
+    assert "OpenTower Reference Group" in proc.stdout
+
+
+def test_skill_docs_and_required_docs_exist() -> None:
+    root = repo_root()
+    skills = load_skills_catalog(root)["skills"]
+    for skill in skills:
+        assert skill["command"] == f"/{skill['id']}"
+        assert (root / ".claude" / "skills" / skill["id"] / "SKILL.md").exists()
+    for rel_path in (
+        ".claude/docs/agent-coordination-map.md",
+        ".claude/docs/agent-upgrade-path.md",
+        ".claude/docs/agentic-workflow-playbook.md",
+        ".claude/docs/skills-reference.md",
+    ):
+        assert (root / rel_path).exists()
+
+
+def test_platform_docs_and_schemas_exist_and_are_parseable() -> None:
+    root = repo_root()
+    docs = [
+        "docs/platform/family-taxonomy.md",
+        "docs/platform/reference-promotion.md",
+        "docs/platform/architecture-discovery.md",
+        "docs/platform/collaboration-kernel.md",
+        "docs/platform/conflict-policy.md",
+        "docs/platform/memory-model.md",
+        "docs/platform/budget-policy.md",
+        "docs/platform/evidence-gating.md",
+        "docs/platform/artifact-registry.md",
+        "docs/platform/lifecycle-control.md",
+        "docs/platform/replay-recovery.md",
+        "docs/platform/reference-operations.md",
+        "docs/platform/rollout-gates.md",
+        "docs/platform/platform-implementation-notes.md",
+    ]
+    schemas = [
+        "docs/platform/schemas/architecture-discovery.json",
+        "docs/platform/schemas/blueprint.json",
+        "docs/platform/schemas/instance.json",
+        "docs/platform/schemas/memory.json",
+        "docs/platform/schemas/artifact.json",
+        "docs/platform/schemas/budget.json",
+        "docs/platform/schemas/conflict.json",
+        "docs/platform/schemas/performance.json",
+        "docs/platform/schemas/reorg.json",
+    ]
+    for rel_path in docs:
+        assert (root / rel_path).exists()
+    for rel_path in schemas:
+        payload = json.loads((root / rel_path).read_text(encoding="utf-8"))
+        assert payload["type"] == "object"
+        assert payload.get("properties")
+
+
+def test_discover_architecture_cli_is_deterministic(tmp_path, monkeypatch, capsys) -> None:
+    monkeypatch.setattr(cli_mod, "_repo_root", lambda: repo_root())
+    brief_path = write_json(
+        tmp_path / "product-brief.json",
+        {
+            "company_name": "Signal Forge",
+            "business_type": "product",
+            "delivery_model": "platform",
+            "regulation_level": "medium",
+            "primary_artifacts": ["spec", "telemetry", "prototype"],
+            "brief": "Build an interactive product platform with rapid telemetry loops.",
+        },
+    )
+
+    rc = cli_mod.main(["discover-architecture", "--brief-file", str(brief_path)])
+    first = json.loads(capsys.readouterr().out)
+    assert rc == 0
+
+    rc = cli_mod.main(["discover-architecture", "--brief-file", str(brief_path)])
+    second = json.loads(capsys.readouterr().out)
+    assert rc == 0
+    assert first == second
+    assert first["selected_family"] == "interactive_product_studio"
+
+
+def test_discover_architecture_distinguishes_supported_families(tmp_path, monkeypatch, capsys) -> None:
+    monkeypatch.setattr(cli_mod, "_repo_root", lambda: repo_root())
+    cases = [
+        (
+            "product.json",
+            {
+                "company_name": "Arc Loop",
+                "business_type": "product",
+                "delivery_model": "product",
+                "regulation_level": "medium",
+                "primary_artifacts": ["spec", "telemetry"],
+            },
+            "interactive_product_studio",
+        ),
+        (
+            "regulated.json",
+            {
+                "company_name": "North Risk",
+                "business_type": "regulated",
+                "delivery_model": "regulated_analysis",
+                "regulation_level": "high",
+                "primary_artifacts": ["risk_report", "model"],
+            },
+            "regulated_analysis_risk",
+        ),
+        (
+            "content.json",
+            {
+                "company_name": "Velvet Arc",
+                "business_type": "content",
+                "delivery_model": "studio",
+                "regulation_level": "low",
+                "primary_artifacts": ["script", "media"],
+            },
+            "narrative_content_studio",
+        ),
+    ]
+    for filename, payload, expected_family in cases:
+        brief_path = write_json(tmp_path / filename, payload)
+        rc = cli_mod.main(["discover-architecture", "--brief-file", str(brief_path)])
+        discovered = json.loads(capsys.readouterr().out)
+        assert rc == 0
+        assert discovered["selected_family"] == expected_family
+
+
+def test_discover_architecture_supports_default_bootstrap_reference_seeds_for_delivery_and_operations_families(tmp_path, monkeypatch, capsys) -> None:
+    monkeypatch.setattr(cli_mod, "_repo_root", lambda: repo_root())
+    cases = [
+        (
+            "delivery.json",
+            {
+                "company_name": "Northbound Delivery",
+                "business_type": "delivery",
+                "delivery_model": "project",
+                "regulation_level": "medium",
+                "primary_artifacts": ["proposal", "plan"],
+            },
+            "project_delivery_firm",
+        ),
+        (
+            "operations.json",
+            {
+                "company_name": "Relay Ops",
+                "business_type": "operations",
+                "delivery_model": "operations",
+                "regulation_level": "medium",
+                "primary_artifacts": ["runbook", "dashboard"],
+            },
+            "operations_heavy_operator",
+        ),
+    ]
+    expected_reference_ids = {
+        "project_delivery_firm": "delivery-bootstrap-core-provisional-seed",
+        "operations_heavy_operator": "operations-bootstrap-core-provisional-seed",
+    }
+    for filename, payload, expected_family in cases:
+        brief_path = write_json(tmp_path / filename, payload)
+        rc = cli_mod.main(["discover-architecture", "--brief-file", str(brief_path)])
+        discovered = json.loads(capsys.readouterr().out)
+        assert rc == 0
+        assert discovered["selected_family"] == expected_family
+        assert discovered["matched_references"][0]["reference_id"] == expected_reference_ids[expected_family]
+        assert discovered["matched_references"][0]["reference_level"] == "provisional_reference"
+
+
+def test_create_company_supports_external_promoted_reference_packages_for_unseeded_families(tmp_path, monkeypatch, capsys) -> None:
+    monkeypatch.setattr(cli_mod, "_repo_root", lambda: repo_root())
+    root = repo_root()
+    write_json(
+        tmp_path / "reference-library.json",
+        {
+            "references": [
+                build_external_reference_package(
+                    root=root,
+                    base_department_id="game",
+                    reference_id="external-delivery-reference",
+                    source_department_id="external-delivery-core",
+                    proposed_family="project_delivery_firm",
+                    applicability_boundaries=["Only for project delivery firms."],
+                ),
+                build_external_reference_package(
+                    root=root,
+                    base_department_id="finance",
+                    reference_id="external-operations-reference",
+                    source_department_id="external-operations-core",
+                    proposed_family="operations_heavy_operator",
+                    applicability_boundaries=["Only for operations-heavy operators."],
+                ),
+            ]
+        },
+    )
+    cases = [
+        (
+            "delivery-brief.json",
+            {
+                "company_name": "Northbound Delivery",
+                "business_type": "delivery",
+                "delivery_model": "project",
+                "regulation_level": "medium",
+                "primary_artifacts": ["proposal", "plan"],
+                "constraints": {"reference_library_file": "reference-library.json"},
+            },
+            "project_delivery_firm",
+            "external-delivery-reference",
+            "northbound-delivery-delivery-core",
+        ),
+        (
+            "operations-brief.json",
+            {
+                "company_name": "Relay Ops",
+                "business_type": "operations",
+                "delivery_model": "operations",
+                "regulation_level": "medium",
+                "primary_artifacts": ["runbook", "dashboard"],
+                "constraints": {"reference_library_file": "reference-library.json"},
+            },
+            "operations_heavy_operator",
+            "external-operations-reference",
+            "relay-ops-operations-core",
+        ),
+    ]
+    for filename, payload, expected_family, expected_reference_id, expected_department_id in cases:
+        brief_path = write_json(tmp_path / filename, payload)
+        output_path = tmp_path / f"{Path(filename).stem}-blueprint.json"
+        rc = cli_mod.main(["create-company", "--brief-file", str(brief_path), "--dry-run", "--output", str(output_path)])
+        blueprint = json.loads(capsys.readouterr().out)
+        assert rc == 0
+        assert blueprint["selected_family"] == expected_family
+        assert blueprint["primary_reference"]["reference_id"] == expected_reference_id
+        assert blueprint["reference_source_department_id"].startswith("external-")
+        assert blueprint["source_department_id"] == expected_department_id
+
+
+def test_discover_architecture_falls_back_to_default_bootstrap_seed_when_external_reference_is_unmaterializable_for_delivery_family(tmp_path, monkeypatch, capsys) -> None:
+    monkeypatch.setattr(cli_mod, "_repo_root", lambda: repo_root())
+    root = repo_root()
+    broken_reference = build_external_reference_package(
+        root=root,
+        base_department_id="game",
+        reference_id="broken-delivery-reference",
+        source_department_id="broken-delivery-core",
+        proposed_family="project_delivery_firm",
+        applicability_boundaries=["Only for project delivery firms."],
+    )
+    broken_reference["skill_catalog"] = {"skills": []}
+    write_json(tmp_path / "reference-library.json", {"references": [broken_reference]})
+    brief_path = write_json(
+        tmp_path / "delivery-brief.json",
+        {
+            "company_name": "Northbound Delivery",
+            "business_type": "delivery",
+            "delivery_model": "project",
+            "regulation_level": "medium",
+            "primary_artifacts": ["proposal", "plan"],
+            "constraints": {"reference_library_file": "reference-library.json"},
+        },
+    )
+
+    rc = cli_mod.main(["discover-architecture", "--brief-file", str(brief_path)])
+    payload = json.loads(capsys.readouterr().out)
+    assert rc == 0
+    assert payload["selected_family"] == "project_delivery_firm"
+    assert payload["matched_references"][0]["reference_id"] == "delivery-bootstrap-core-provisional-seed"
+    assert all(row["reference_id"] != "broken-delivery-reference" for row in payload["matched_references"])
+
+
+def test_discover_architecture_skips_unmaterializable_external_reference_when_lower_ranked_seed_is_usable(tmp_path, monkeypatch, capsys) -> None:
+    monkeypatch.setattr(cli_mod, "_repo_root", lambda: repo_root())
+    root = repo_root()
+    broken_reference = build_external_reference_package(
+        root=root,
+        base_department_id="game",
+        reference_id="broken-delivery-reference",
+        source_department_id="broken-delivery-core",
+        proposed_family="project_delivery_firm",
+        applicability_boundaries=["Only for project delivery firms."],
+        match_score=10.0,
+    )
+    broken_reference["skill_catalog"] = {"skills": []}
+    usable_reference = build_external_reference_package(
+        root=root,
+        base_department_id="finance",
+        reference_id="usable-delivery-reference",
+        source_department_id="usable-delivery-core",
+        proposed_family="project_delivery_firm",
+        applicability_boundaries=["Only for project delivery firms."],
+        match_score=9.0,
+    )
+    write_json(
+        tmp_path / "reference-library.json",
+        {"references": [broken_reference, usable_reference]},
+    )
+    brief_path = write_json(
+        tmp_path / "delivery-brief.json",
+        {
+            "company_name": "Northbound Delivery",
+            "business_type": "delivery",
+            "delivery_model": "project",
+            "regulation_level": "medium",
+            "primary_artifacts": ["proposal", "plan"],
+            "constraints": {"reference_library_file": "reference-library.json"},
+        },
+    )
+
+    rc = cli_mod.main(["discover-architecture", "--brief-file", str(brief_path)])
+    payload = json.loads(capsys.readouterr().out)
+    assert rc == 0
+    assert payload["selected_family"] == "project_delivery_firm"
+    assert payload["matched_references"][0]["reference_id"] == "usable-delivery-reference"
+    assert all(row["reference_id"] != "broken-delivery-reference" for row in payload["matched_references"])
+
+
+def test_dispatch_cli_allows_valid_small_generated_instance_from_self_contained_reference(tmp_path, monkeypatch, capsys) -> None:
+    monkeypatch.setattr(cli_mod, "_repo_root", lambda: repo_root())
+    root = repo_root()
+    reference = build_external_reference_package(
+        root=root,
+        base_department_id="game",
+        reference_id="tiny-delivery-reference",
+        source_department_id="tiny-delivery-core",
+        proposed_family="project_delivery_firm",
+        applicability_boundaries=["Only for compact delivery firms."],
+    )
+    selected_phases = ["discover", "design", "build", "validate", "improve"]
+    reference["skill_catalog"]["skills"] = [
+        next(row for row in reference["skill_catalog"]["skills"] if row["phase"] == phase)
+        for phase in selected_phases
+    ]
+    reference["skill_catalog"]["skills"][0]["summary"] = "Discovery: validate market fit\nKeep YAML-safe metadata."
+    write_json(tmp_path / "tiny-reference-library.json", {"references": [reference]})
+
+    blueprint = build_company_blueprint(
+        root=root,
+        brief={
+            "company_name": "TinyCo",
+            "business_type": "delivery",
+            "delivery_model": "project",
+            "regulation_level": "medium",
+            "primary_artifacts": ["proposal", "plan"],
+            "constraints": {"reference_library_file": str(tmp_path / "tiny-reference-library.json")},
+        },
+        company_cfg=load_company_config(root),
+        skills_cfg=load_skills_catalog(root),
+    )
+    assert len(blueprint["skill_catalog"]["skills"]) == 5
+
+    from opentower_cli.company_builder import instantiate_company_from_blueprint
+
+    instance_root = instantiate_company_from_blueprint(
+        root=root,
+        blueprint=blueprint,
+        output_root=tmp_path / "companies",
+    )
+    runtime_company, runtime_skills = load_materialized_company_runtime(instance_root, repo_root=root)
+    runtime_skill = runtime_skills["skills"][0]
+
+    rc = cli_mod.main(
+        [
+            "dispatch",
+            "--company-root",
+            str(instance_root),
+            "--department",
+            runtime_skill["department"],
+            "--skill",
+            runtime_skill["id"],
+            "--objective",
+            "Dispatch tiny delivery workflow",
+        ]
+    )
+    dispatch_output = capsys.readouterr().out
+    assert rc == 0
+    assert cli_output_value(dispatch_output, "department") == runtime_skill["department"]
+    assert cli_output_value(dispatch_output, "skill") == runtime_skill["id"]
+
+
+def test_discover_architecture_prefers_promoted_reference_over_provisional(tmp_path, monkeypatch, capsys) -> None:
+    monkeypatch.setattr(cli_mod, "_repo_root", lambda: repo_root())
+    write_json(
+        tmp_path / "reference-library.json",
+        {
+            "references": [
+                {
+                    "reference_id": "signal-forge-promoted-reference",
+                    "reference_level": "promoted_reference",
+                    "source_department_id": "game",
+                    "proposed_family": "interactive_product_studio",
+                    "match_score": 9.5,
+                    "adaptation_rationale": ["Promoted exemplar for telemetry-heavy product studios."],
+                    "applicability_boundaries": ["Use for interactive product companies with rapid shipping loops."],
+                }
+            ]
+        },
+    )
+    brief_path = write_json(
+        tmp_path / "promoted-brief.json",
+        {
+            "company_name": "Signal Forge",
+            "business_type": "product",
+            "delivery_model": "platform",
+            "regulation_level": "medium",
+            "primary_artifacts": ["spec", "telemetry", "prototype"],
+            "constraints": {
+                "reference_library_file": "reference-library.json",
+            },
+        },
+    )
+
+    rc = cli_mod.main(["discover-architecture", "--brief-file", str(brief_path)])
+    payload = json.loads(capsys.readouterr().out)
+    assert rc == 0
+    assert payload["matched_references"][0]["reference_id"] == "signal-forge-promoted-reference"
+    assert payload["matched_references"][0]["reference_level"] == "promoted_reference"
+    assert payload["matched_references"][1]["reference_level"] == "provisional_reference"
+
+
+def test_discover_architecture_filters_incompatible_promoted_reference(tmp_path, monkeypatch, capsys) -> None:
+    monkeypatch.setattr(cli_mod, "_repo_root", lambda: repo_root())
+    root = repo_root()
+    write_json(
+        tmp_path / "reference-library.json",
+        {
+            "references": [
+                build_external_reference_package(
+                    root=root,
+                    base_department_id="finance",
+                    reference_id="blocked-regulated-reference",
+                    source_department_id="external-risk-core",
+                    proposed_family="regulated_analysis_risk",
+                    applicability_boundaries=["Not for regulated or finance companies."],
+                )
+            ]
+        },
+    )
+    brief_path = write_json(
+        tmp_path / "regulated-brief.json",
+        {
+            "company_name": "North Risk",
+            "business_type": "regulated",
+            "delivery_model": "regulated_analysis",
+            "regulation_level": "high",
+            "primary_artifacts": ["risk_report", "model"],
+            "constraints": {"reference_library_file": "reference-library.json"},
+        },
+    )
+
+    rc = cli_mod.main(["discover-architecture", "--brief-file", str(brief_path)])
+    payload = json.loads(capsys.readouterr().out)
+    assert rc == 0
+    assert payload["selected_family"] == "regulated_analysis_risk"
+    assert payload["matched_references"][0]["reference_id"] == "finance-provisional-seed"
+    assert all(row["reference_id"] != "blocked-regulated-reference" for row in payload["matched_references"])
