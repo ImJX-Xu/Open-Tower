@@ -12,13 +12,22 @@ from typing import Any, Callable
 import yaml
 
 from .anthropic_client import AnthropicMessagesClient, DEFAULT_MODEL as ANTHROPIC_DEFAULT_MODEL
-from .collaboration_kernel import KernelContext, plan_agent_turn, record_agent_turn_usage, record_execution, record_execution_failure
+from .collaboration_kernel import (
+    KernelContext,
+    load_or_init_kernel,
+    plan_agent_turn,
+    record_agent_turn_usage,
+    record_dispatch,
+    record_execution,
+    record_execution_failure,
+)
 from .ollama_client import DEFAULT_MODEL as OLLAMA_DEFAULT_MODEL
 from .ollama_client import OllamaMessagesClient
 from .openai_compatible_client import DEFAULT_MODEL as OPENAI_COMPATIBLE_DEFAULT_MODEL
 from .openai_compatible_client import OpenAICompatibleMessagesClient
 from .provider_runtime import active_provider_name
 from .runtime_layout import RuntimeLayout, repo_runtime_layout
+from .tool_broker import ToolBrokerBlockedError, broker_tooling_turn
 
 
 ProgressCallback = Callable[[dict[str, Any]], None]
@@ -395,10 +404,131 @@ def _emit_progress(progress_callback: ProgressCallback | None, payload: dict[str
         return
 
 
+def _write_execution_log_snapshot(
+    *,
+    layout: RuntimeLayout,
+    run_id: str,
+    execution_payload: dict[str, Any],
+) -> None:
+    log_file = layout.log_file(run_id)
+    if not log_file.exists():
+        return
+    payload = json.loads(log_file.read_text(encoding="utf-8"))
+    current_execution = payload.get("execution", {})
+    if not isinstance(current_execution, dict):
+        current_execution = {}
+    current_execution.update(execution_payload)
+    payload["execution"] = current_execution
+    log_file.write_text(json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8")
+
+
+def _derived_cycle_id(*, department: str, skill_cfg: dict[str, Any], run_id: str) -> str:
+    loop_id = str(skill_cfg.get("loop_id", "")).strip()
+    stage_id = str(skill_cfg.get("stage_id", skill_cfg.get("phase", ""))).strip()
+    if loop_id:
+        return f"{loop_id}:{stage_id}:{run_id}"
+    return f"{department}:{stage_id or str(skill_cfg.get('phase', '')).strip()}:{run_id}"
+
+
+def _ensure_dispatch_seed(
+    *,
+    layout: RuntimeLayout,
+    company_cfg: dict[str, Any],
+    skill_cfg: dict[str, Any],
+    department: str,
+    objective: str,
+    run_id: str,
+    ctx: KernelContext,
+) -> None:
+    run_view = json.loads(ctx.view_path("run_outcome").read_text(encoding="utf-8"))
+    records = run_view.get("records", {}) if isinstance(run_view, dict) else {}
+    if isinstance(records, dict) and isinstance(records.get(f"run-{run_id}"), dict):
+        return
+    log_file = layout.log_file(run_id)
+    if not log_file.exists():
+        payload = {
+            "run_id": run_id,
+            "timestamp_utc": _utc_now().isoformat(),
+            "department": department,
+            "skill_id": skill_cfg.get("id"),
+            "skill_command": skill_cfg.get("command"),
+            "phase": skill_cfg.get("phase"),
+            "objective": objective,
+            "assigned_agents": skill_cfg.get("default_agents", []),
+            "handoff_chain": skill_cfg.get("handoff_chain", []),
+            "escalation_path": skill_cfg.get("escalation_path", []),
+            "acceptance_checks": skill_cfg.get("acceptance_checks", []),
+            "expected_output": skill_cfg.get("output", []),
+            "selected_family": skill_cfg.get("selected_family"),
+            "operating_loops": skill_cfg.get("operating_loops", []),
+            "loop_id": skill_cfg.get("loop_id"),
+            "stage_id": skill_cfg.get("stage_id", skill_cfg.get("phase")),
+            "cycle_id": _derived_cycle_id(department=department, skill_cfg=skill_cfg, run_id=run_id),
+            "stage_required_artifacts": _string_list(skill_cfg.get("stage_required_artifacts")),
+            "stage_required_reviews": _string_list(skill_cfg.get("stage_required_reviews")),
+            "runtime_context": layout.describe(),
+        }
+        log_file.parent.mkdir(parents=True, exist_ok=True)
+        log_file.write_text(json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8")
+    record_dispatch(
+        layout=layout,
+        company_cfg=company_cfg,
+        department=department,
+        skill_cfg=skill_cfg,
+        run_id=run_id,
+        objective=objective,
+        log_file=log_file,
+        cycle_id=_derived_cycle_id(department=department, skill_cfg=skill_cfg, run_id=run_id),
+        ctx=ctx,
+    )
+
+
 def _string_list(value: Any) -> list[str]:
     if not isinstance(value, list):
         return []
     return [str(item).strip() for item in value if str(item).strip()]
+
+
+def _compact_tool_runtime_context(*, company_cfg: dict[str, Any], skill_cfg: dict[str, Any]) -> str:
+    tooling = company_cfg.get("tooling", {})
+    if not isinstance(tooling, dict):
+        return "Tool runtime metadata:\nNo materialized tool definitions loaded."
+    definitions = tooling.get("tool_definitions", [])
+    if not isinstance(definitions, list) or not definitions:
+        return "Tool runtime metadata:\nNo materialized tool definitions loaded."
+    selected_family = str(skill_cfg.get("selected_family", "")).strip()
+    lines = ["Tool runtime metadata:"]
+    matched = 0
+    for definition in definitions:
+        if not isinstance(definition, dict):
+            continue
+        catalog = definition.get("catalog", {})
+        binding = definition.get("binding", {})
+        readiness = definition.get("readiness", {})
+        if not isinstance(catalog, dict):
+            continue
+        row_family = str(catalog.get("selected_family", "")).strip()
+        if selected_family and row_family and row_family != selected_family:
+            continue
+        tool_id = str(definition.get("tool_id", catalog.get("id", ""))).strip()
+        if not tool_id:
+            continue
+        matched += 1
+        capabilities = ", ".join(_string_list(catalog.get("capabilities"))) or "-"
+        missing_requirements = ", ".join(
+            _string_list(readiness.get("missing_requirements", catalog.get("missing_requirements")))
+        ) or "none"
+        lines.extend(
+            [
+                f"- {tool_id}: kind={catalog.get('kind', '-')}, readiness={readiness.get('status', catalog.get('readiness', '-'))}, binding_state={binding.get('binding_state', '-')}",
+                f"  strategy={catalog.get('strategy', '-')}, source_type={catalog.get('source_type', '-')}, binding_target={binding.get('binding_target', '-')}",
+                f"  capabilities={capabilities}",
+                f"  missing_requirements={missing_requirements}",
+            ]
+        )
+    if matched == 0:
+        return "Tool runtime metadata:\nNo materialized tool definitions matched this workflow family."
+    return "\n".join(lines)
 
 
 def _compact_skill_context(skill_cfg: dict[str, Any]) -> str:
@@ -445,6 +575,7 @@ def _system_prompt(
     agent_id: str,
     agent_meta: dict[str, Any],
     agent_body: str,
+    skill_cfg: dict[str, Any],
     skill_meta: dict[str, Any],
     skill_body: str,
 ) -> str:
@@ -463,6 +594,7 @@ def _system_prompt(
             f"Agent definition:\n{agent_body}",
             f"Skill metadata:\n{json.dumps(skill_meta, ensure_ascii=False, indent=2)}",
             f"Skill definition:\n{skill_body}",
+            _compact_tool_runtime_context(company_cfg=company_cfg, skill_cfg=skill_cfg),
         ]
     )
 
@@ -476,15 +608,25 @@ def _user_prompt(
     current_agent: str,
     turn_index: int,
     total_turns: int,
+    tool_prompt_context: str | None = None,
 ) -> str:
-    return "\n\n".join(
+    sections = [
+        f"Department: {department}",
+        f"Objective: {objective}",
+        f"Current handoff position: {turn_index}/{total_turns}",
+        f"Current agent: {current_agent}",
+        "Workflow metadata:",
+        _compact_skill_context(skill_cfg),
+    ]
+    if tool_prompt_context:
+        sections.extend(
+            [
+                "Tool broker resolution:",
+                tool_prompt_context,
+            ]
+        )
+    sections.extend(
         [
-            f"Department: {department}",
-            f"Objective: {objective}",
-            f"Current handoff position: {turn_index}/{total_turns}",
-            f"Current agent: {current_agent}",
-            "Workflow metadata:",
-            _compact_skill_context(skill_cfg),
             "Previous handoff outputs:",
             _format_previous_turns(turns),
             "Instructions:",
@@ -494,6 +636,7 @@ def _user_prompt(
             "4. Include explicit acceptance evidence against the listed checks.",
         ]
     )
+    return "\n\n".join(sections)
 
 
 @dataclass
@@ -542,12 +685,23 @@ def execute_workflow(
             provider_name = "anthropic"
     layout = runtime_layout or repo_runtime_layout(state_root or repo_root)
     layout.ensure_dirs()
-    definition_blueprint = kernel_ctx.blueprint if kernel_ctx is not None else None
+    active_kernel_ctx = kernel_ctx or load_or_init_kernel(layout, company_cfg)
+    definition_blueprint = active_kernel_ctx.blueprint
     handoff_chain = list(skill_cfg.get("handoff_chain", []))
     if not handoff_chain:
         handoff_chain = list(skill_cfg.get("default_agents", []))
 
     turns: list[AgentTurn] = []
+    tooling_sessions: list[dict[str, Any]] = []
+    _ensure_dispatch_seed(
+        layout=layout,
+        company_cfg=company_cfg,
+        skill_cfg=skill_cfg,
+        department=department,
+        objective=objective,
+        run_id=run_id,
+        ctx=active_kernel_ctx,
+    )
     skill_meta, skill_body = _load_definition_resource(
         repo_root=repo_root,
         company_root=layout.company_root,
@@ -573,6 +727,83 @@ def execute_workflow(
     try:
         for index, agent_id in enumerate(handoff_chain, start=1):
             current_agent_id = agent_id
+            try:
+                tool_session = broker_tooling_turn(
+                    layout=layout,
+                    company_cfg=company_cfg,
+                    skill_cfg=skill_cfg,
+                    department=department,
+                    run_id=run_id,
+                    agent_id=agent_id,
+                    turn_index=index,
+                    total_turns=len(handoff_chain),
+                    ctx=active_kernel_ctx,
+                )
+            except ToolBrokerBlockedError as exc:
+                tooling_sessions.append(exc.session)
+                _write_execution_log_snapshot(
+                    layout=layout,
+                    run_id=run_id,
+                    execution_payload={
+                        "provider": provider_name,
+                        "turn_count": len(turns),
+                        "planned_turn_count": len(handoff_chain),
+                        "blocked_by_tooling": True,
+                        "blocked_agent_id": agent_id,
+                        "blocked_turn_index": index,
+                        "runtime_context": layout.describe(),
+                        "turns": [asdict(turn) for turn in turns],
+                        "tooling_sessions": tooling_sessions,
+                    },
+                )
+                _emit_progress(
+                    progress_callback,
+                    {
+                        "event": "tooling_blocked",
+                        "run_id": run_id,
+                        "department": department,
+                        "skill_id": str(skill_cfg.get("id", "")).strip(),
+                        "phase": str(skill_cfg.get("phase", "")).strip(),
+                        "stage_id": str(skill_cfg.get("stage_id", skill_cfg.get("phase", ""))).strip(),
+                        "loop_id": str(skill_cfg.get("loop_id", "")).strip(),
+                        "provider": provider_name,
+                        "turn_index": index,
+                        "turn_count": len(handoff_chain),
+                        "agent_id": agent_id,
+                        "status": str(exc.session.get("status", "")).strip(),
+                    },
+                )
+                raise
+            tooling_sessions.append(tool_session)
+            _write_execution_log_snapshot(
+                layout=layout,
+                run_id=run_id,
+                execution_payload={
+                    "provider": provider_name,
+                    "turn_count": len(turns),
+                    "planned_turn_count": len(handoff_chain),
+                    "runtime_context": layout.describe(),
+                    "turns": [asdict(turn) for turn in turns],
+                    "tooling_sessions": tooling_sessions,
+                },
+            )
+            _emit_progress(
+                progress_callback,
+                {
+                    "event": "tooling_resolved",
+                    "run_id": run_id,
+                    "department": department,
+                    "skill_id": str(skill_cfg.get("id", "")).strip(),
+                    "phase": str(skill_cfg.get("phase", "")).strip(),
+                    "stage_id": str(skill_cfg.get("stage_id", skill_cfg.get("phase", ""))).strip(),
+                    "loop_id": str(skill_cfg.get("loop_id", "")).strip(),
+                    "provider": provider_name,
+                    "turn_index": index,
+                    "turn_count": len(handoff_chain),
+                    "agent_id": agent_id,
+                    "status": str(tool_session.get("status", "")).strip(),
+                },
+            )
             agent_meta, agent_body = _load_definition_resource(
                 repo_root=repo_root,
                 company_root=layout.company_root,
@@ -586,6 +817,7 @@ def execute_workflow(
                 agent_id=agent_id,
                 agent_meta=agent_meta,
                 agent_body=agent_body,
+                skill_cfg=skill_cfg,
                 skill_meta=skill_meta,
                 skill_body=skill_body,
             )
@@ -597,6 +829,7 @@ def execute_workflow(
                 current_agent=agent_id,
                 turn_index=index,
                 total_turns=len(handoff_chain),
+                tool_prompt_context=str(tool_session.get("prompt_context", "")).strip() or None,
             )
             turn_budget = plan_agent_turn(
                 layout,
@@ -605,7 +838,7 @@ def execute_workflow(
                 agent_id=agent_id,
                 requested_max_tokens=max_tokens,
                 planned_input_tokens=_estimate_prompt_tokens(system_prompt, user_prompt),
-                ctx=kernel_ctx,
+                ctx=active_kernel_ctx,
             )
             turn_max_tokens = max_tokens
             if turn_budget["decision"] == "degrade":
@@ -641,7 +874,7 @@ def execute_workflow(
                 run_id=run_id,
                 agent_id=agent_id,
                 usage=response.usage,
-                ctx=kernel_ctx,
+                ctx=active_kernel_ctx,
             )
             turns.append(
                 AgentTurn(
@@ -736,6 +969,7 @@ def execute_workflow(
                 "stage_required_reviews": _string_list(skill_cfg.get("stage_required_reviews")),
                 "runtime_context": layout.describe(),
                 "turns": [asdict(turn) for turn in turns],
+                "tooling_sessions": tooling_sessions,
             }
             log_file.write_text(json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8")
 
@@ -759,7 +993,8 @@ def execute_workflow(
             transcript_file=transcript_file,
             final_output_file=final_output_file,
             turns=[asdict(turn) for turn in turns],
-            ctx=kernel_ctx,
+            tooling_sessions=tooling_sessions,
+            ctx=active_kernel_ctx,
         )
         _emit_progress(
             progress_callback,
@@ -786,6 +1021,8 @@ def execute_workflow(
             turns=turns,
             final_output=final_output,
         )
+    except ToolBrokerBlockedError:
+        raise
     except Exception:
         failure_actor = current_agent_id or str(skill_cfg.get("department", "")).strip() or department
         try:
@@ -795,7 +1032,7 @@ def execute_workflow(
                 run_id=run_id,
                 actor=failure_actor,
                 error_message=str(sys.exc_info()[1]),
-                ctx=kernel_ctx,
+                ctx=active_kernel_ctx,
             )
         except Exception:
             pass

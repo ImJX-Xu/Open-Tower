@@ -15,6 +15,7 @@ from .catalog_contract import (
 from .path_compat import ensure_safe_path_component, path_from_user_input
 from .platform_bootstrap import FAMILY_BY_DEPARTMENT, INSTANCE_SKELETON_DIRS, build_reference_seed_packages
 from .schema_validator import validate_payload
+from .strategy_selector import skill_strategy_decision
 from .tool_catalog import (
     build_family_tool_catalog,
     default_tool_bindings,
@@ -50,6 +51,88 @@ def _write_generated_tool_definition_files(
 ) -> None:
     for row in tool_definition_payloads(tool_rows, binding_rows, readiness_rows):
         _write_json(company_root / "generated" / "tools" / f"{row['tool_id']}.json", row["payload"])
+
+
+def _generated_tool_definition_path(company_root: Path, tool_id: str) -> Path:
+    return company_root / "generated" / "tools" / f"{ensure_safe_path_component(tool_id, label='tool_id')}.json"
+
+
+def _validate_generated_tool_definition(
+    *,
+    path: Path,
+    payload: dict[str, Any],
+    tool_id: str,
+    catalog_row: dict[str, Any],
+    binding_row: dict[str, Any],
+    readiness_row: dict[str, Any],
+) -> dict[str, Any]:
+    payload_tool_id = str(payload.get("tool_id", "")).strip()
+    if payload_tool_id != tool_id:
+        raise ValueError(
+            f"Generated tool definition '{path.as_posix()}' tool_id mismatch: {payload_tool_id or '<missing>'} != {tool_id}"
+        )
+    catalog_payload = payload.get("catalog", {})
+    if not isinstance(catalog_payload, dict) or str(catalog_payload.get("id", "")).strip() != tool_id:
+        raise ValueError(f"Generated tool definition '{path.as_posix()}' is missing a matching catalog payload for '{tool_id}'")
+    binding_payload = payload.get("binding", {})
+    if not isinstance(binding_payload, dict) or str(binding_payload.get("tool_id", "")).strip() != tool_id:
+        raise ValueError(f"Generated tool definition '{path.as_posix()}' is missing a matching binding payload for '{tool_id}'")
+    readiness_payload = payload.get("readiness", {})
+    if not isinstance(readiness_payload, dict) or str(readiness_payload.get("tool_id", "")).strip() != tool_id:
+        raise ValueError(f"Generated tool definition '{path.as_posix()}' is missing a matching readiness payload for '{tool_id}'")
+    if catalog_payload != catalog_row:
+        raise ValueError(f"Generated tool definition '{path.as_posix()}' does not match runtime tool catalog for '{tool_id}'")
+    if binding_payload != binding_row:
+        raise ValueError(f"Generated tool definition '{path.as_posix()}' does not match runtime tool binding for '{tool_id}'")
+    if readiness_payload != readiness_row:
+        raise ValueError(f"Generated tool definition '{path.as_posix()}' does not match runtime tool readiness for '{tool_id}'")
+    return payload
+
+
+def _load_generated_tool_definitions(
+    company_root: Path,
+    *,
+    tool_catalog: dict[str, Any],
+    binding_rows: list[dict[str, Any]],
+    readiness_rows: list[dict[str, Any]],
+) -> list[dict[str, Any]]:
+    tool_rows = tool_catalog.get("tools", []) if isinstance(tool_catalog, dict) else []
+    if not isinstance(tool_rows, list) or not tool_rows:
+        return []
+    binding_by_tool = {
+        str(row.get("tool_id", "")).strip(): row
+        for row in binding_rows
+        if isinstance(row, dict) and str(row.get("tool_id", "")).strip()
+    }
+    readiness_by_tool = {
+        str(row.get("tool_id", "")).strip(): row
+        for row in readiness_rows
+        if isinstance(row, dict) and str(row.get("tool_id", "")).strip()
+    }
+    definitions: list[dict[str, Any]] = []
+    for row in tool_rows:
+        if not isinstance(row, dict):
+            continue
+        tool_id = str(row.get("id", "")).strip()
+        if not tool_id:
+            continue
+        definition_path = _generated_tool_definition_path(company_root, tool_id)
+        if not definition_path.exists():
+            raise ValueError(f"Missing generated tool definition for '{tool_id}': {definition_path.as_posix()}")
+        payload = _read_json(definition_path)
+        if not isinstance(payload, dict):
+            raise ValueError(f"Generated tool definition must be a mapping: {definition_path.as_posix()}")
+        definitions.append(
+            _validate_generated_tool_definition(
+                path=definition_path,
+                payload=payload,
+                tool_id=tool_id,
+                catalog_row=row,
+                binding_row=binding_by_tool.get(tool_id, {}),
+                readiness_row=readiness_by_tool.get(tool_id, {}),
+            )
+        )
+    return definitions
 
 
 def _stable_unique_strings(values: list[Any]) -> list[str]:
@@ -200,6 +283,29 @@ def _legacy_seed_blueprint(
     )
     leading_kpis = _stable_unique_strings(list(profile.get("kpi_profile", {}).get("leading_indicators", []))) or ["throughput"]
     evidence_profile = dict(profile.get("evidence_profile", {})) if isinstance(profile.get("evidence_profile"), dict) else {}
+    legacy_skill_strategy = skill_strategy_decision(
+        brief={"company_id": company_id, "constraints": {}},
+        matched_references=[
+            {
+                "reference_id": seed_reference_id,
+                "provenance": {"source": "local_reference_library"},
+            }
+        ],
+        selected_family=selected_family,
+    )
+    skill_strategy = str(legacy_skill_strategy.get("strategy", DEFAULT_SKILL_STRATEGY)).strip() or DEFAULT_SKILL_STRATEGY
+    skill_source_type = (
+        str(legacy_skill_strategy.get("source_type", DEFAULT_SKILL_SOURCE_TYPE)).strip() or DEFAULT_SKILL_SOURCE_TYPE
+    )
+    skill_source_id = str(legacy_skill_strategy.get("source_id", seed_reference_id)).strip() or seed_reference_id
+    strategy_rationale = [
+        str(item).strip()
+        for item in legacy_skill_strategy.get("strategy_rationale", [])
+        if str(item).strip()
+    ]
+    strategy_inputs = legacy_skill_strategy.get("strategy_inputs", {})
+    if not isinstance(strategy_inputs, dict):
+        strategy_inputs = {}
 
     normalized_skill_rows: list[dict[str, Any]] = []
     for row in skill_rows:
@@ -239,9 +345,9 @@ def _legacy_seed_blueprint(
                 **build_catalog_contract_fields(
                     company_id=company_id,
                     selected_family=selected_family,
-                    strategy=DEFAULT_SKILL_STRATEGY,
-                    source_type=DEFAULT_SKILL_SOURCE_TYPE,
-                    source_id=skill_id,
+                    strategy=skill_strategy,
+                    source_type=skill_source_type,
+                    source_id=skill_source_id,
                     readiness=DEFAULT_SKILL_READINESS,
                     validation_status=DEFAULT_SKILL_VALIDATION_STATUS,
                     validated_at_utc=generated_at_utc,
@@ -249,6 +355,8 @@ def _legacy_seed_blueprint(
                     extra_provenance={
                         "compatibility_mode": "legacy_department_seed",
                         "source_department_id": department_id,
+                        "strategy_rationale": list(strategy_rationale),
+                        "strategy_inputs": dict(strategy_inputs),
                     },
                 ),
             }
@@ -373,6 +481,7 @@ def _legacy_seed_blueprint(
             "tools": build_family_tool_catalog(
                 company_id=company_id,
                 family_id=selected_family,
+                brief={"company_id": company_id, "constraints": {}},
                 generated_at_utc=generated_at_utc,
             )
         },
@@ -412,10 +521,18 @@ def _tool_runtime_payload(company_root: Path, org_version_id: str | None = None)
     readiness_path = company_root / "runtime" / "tool-readiness.json"
     binding_payload = _read_json(bindings_path) if bindings_path.exists() else {"tool_bindings": []}
     readiness_payload = _read_json(readiness_path) if readiness_path.exists() else {"tool_readiness": []}
+    tool_bindings = binding_payload.get("tool_bindings", [])
+    tool_readiness = readiness_payload.get("tool_readiness", [])
     return {
         "tool_catalog": tool_catalog,
-        "tool_bindings": binding_payload.get("tool_bindings", []),
-        "tool_readiness": readiness_payload.get("tool_readiness", []),
+        "tool_bindings": tool_bindings,
+        "tool_readiness": tool_readiness,
+        "tool_definitions": _load_generated_tool_definitions(
+            company_root,
+            tool_catalog=tool_catalog,
+            binding_rows=tool_bindings if isinstance(tool_bindings, list) else [],
+            readiness_rows=tool_readiness if isinstance(tool_readiness, list) else [],
+        ),
     }
 
 

@@ -11,6 +11,7 @@ from .catalog_contract import (
     DEFAULT_TOOL_VALIDATION_STATUS,
     build_catalog_contract_fields,
 )
+from .strategy_selector import tool_strategy_decision
 
 
 DEFAULT_TOOL_MISSING_REQUIREMENT = "binding_resolution_pending"
@@ -164,13 +165,22 @@ def build_family_tool_catalog(
     *,
     company_id: str,
     family_id: str,
+    brief: dict[str, Any] | None = None,
     generated_at_utc: str | None = None,
 ) -> list[dict[str, Any]]:
     seed_ids = FAMILY_TOOL_SEED_IDS.get(family_id, [])
     rows: list[dict[str, Any]] = []
     validated_at_utc = generated_at_utc or ""
+    effective_brief = brief if isinstance(brief, dict) else {"company_id": company_id, "constraints": {}}
     for seed_id in seed_ids:
         seed = TOOL_SEED_LIBRARY[seed_id]
+        decision = tool_strategy_decision(
+            brief=effective_brief,
+            family_id=family_id,
+            seed_id=seed_id,
+            required_runtime=list(seed["required_runtime"]),
+            required_credentials=list(seed["required_credentials"]),
+        )
         rows.append(
             {
                 "id": f"{company_id}-{seed_id}",
@@ -185,9 +195,9 @@ def build_family_tool_catalog(
                 **build_catalog_contract_fields(
                     company_id=company_id,
                     selected_family=family_id,
-                    strategy=DEFAULT_TOOL_STRATEGY,
-                    source_type=DEFAULT_TOOL_SOURCE_TYPE,
-                    source_id=seed_id,
+                    strategy=str(decision.get("strategy", DEFAULT_TOOL_STRATEGY)).strip() or DEFAULT_TOOL_STRATEGY,
+                    source_type=str(decision.get("source_type", DEFAULT_TOOL_SOURCE_TYPE)).strip() or DEFAULT_TOOL_SOURCE_TYPE,
+                    source_id=str(decision.get("source_id", seed_id)).strip() or seed_id,
                     readiness=DEFAULT_TOOL_READINESS,
                     validation_status=DEFAULT_TOOL_VALIDATION_STATUS,
                     validated_at_utc=validated_at_utc,
@@ -195,6 +205,16 @@ def build_family_tool_catalog(
                     extra_provenance={
                         "source_tool_id": seed_id,
                         "catalog_kind": seed["kind"],
+                        "strategy_rationale": [
+                            str(item).strip()
+                            for item in decision.get("strategy_rationale", [])
+                            if str(item).strip()
+                        ],
+                        "strategy_inputs": (
+                            decision.get("strategy_inputs", {})
+                            if isinstance(decision.get("strategy_inputs"), dict)
+                            else {}
+                        ),
                     },
                 ),
             }

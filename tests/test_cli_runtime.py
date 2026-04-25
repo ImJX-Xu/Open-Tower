@@ -92,6 +92,7 @@ from opentower_cli.skill_catalog import list_skill_rows, require_skill_config
 from opentower_cli import simulation_suite as simulation_suite_mod
 from opentower_cli.simulation_suite import SIMULATION_CASES, run_simulations
 from opentower_cli.schema_validator import validate_payload
+from opentower_cli.tool_broker import ToolBrokerBlockedError
 from opentower_cli.workflow_executor import execute_workflow
 
 
@@ -592,6 +593,61 @@ def test_blueprint_tool_catalog_and_instance_runtime_files(tmp_path) -> None:
     assert instance_company["tooling"]["tool_catalog"]["tools"] == persisted_tool_catalog["tools"]
     assert instance_company["tooling"]["tool_bindings"] == persisted_tool_bindings["tool_bindings"]
     assert instance_company["tooling"]["tool_readiness"] == persisted_tool_readiness["tool_readiness"]
+    assert {row["tool_id"] for row in instance_company["tooling"]["tool_definitions"]} == {
+        row["id"] for row in persisted_tool_catalog["tools"]
+    }
+
+
+def test_build_company_blueprint_selects_runtime_strategies_from_constraints() -> None:
+    root = repo_root()
+    company = load_company_config(root)
+    skills = load_skills_catalog(root)
+    blueprint = build_company_blueprint(
+        root=root,
+        brief={
+            "company_name": "Constraint Risk Forge",
+            "business_type": "finance",
+            "delivery_model": "analysis",
+            "regulation_level": "high",
+            "primary_artifacts": ["memo", "risk_report"],
+            "constraints": {
+                "prefer_online_skill_search": True,
+                "require_online_tool_search": True,
+            },
+        },
+        company_cfg=company,
+        skills_cfg=skills,
+    )
+
+    skill_rows = blueprint["skill_catalog"]["skills"]
+    tool_rows = blueprint["tool_catalog"]["tools"]
+    tool_by_source = {row["source_tool_id"]: row for row in tool_rows}
+
+    assert skill_rows
+    assert all(row["strategy"] == "hybrid_search" for row in skill_rows)
+    assert all(row["source_type"] == "hybrid_reference_set" for row in skill_rows)
+    assert all(row["provenance"]["strategy_inputs"]["prefer_online"] is True for row in skill_rows)
+    assert tool_by_source["market-data"]["strategy"] == "online_search"
+    assert tool_by_source["news-search"]["strategy"] == "online_search"
+    assert tool_by_source["browser-docs"]["strategy"] == "online_search"
+    assert tool_by_source["spreadsheet-sql"]["strategy"] == "local_search"
+    assert tool_by_source["market-data"]["provenance"]["strategy_inputs"]["require_online"] is True
+
+
+def test_load_materialized_runtime_rejects_invalid_generated_tool_definition(tmp_path) -> None:
+    root = repo_root()
+    instance_root, _instance_company, _instance_skills = create_generated_instance(
+        root=root,
+        tmp_path=tmp_path,
+        company_name="Broken Tool Definition Forge",
+    )
+    tool_definition_path = next((instance_root / "generated" / "tools").glob("*.json"))
+    payload = json.loads(tool_definition_path.read_text(encoding="utf-8"))
+    payload["tool_id"] = "wrong-tool-id"
+    tool_definition_path.write_text(json.dumps(payload, ensure_ascii=False, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+
+    with pytest.raises(ValueError, match="tool_id mismatch"):
+        load_materialized_company_runtime(instance_root, repo_root=root)
 
 
 def test_build_migration_audit_reports_current_demo_shape() -> None:
@@ -5117,7 +5173,7 @@ def test_execute_workflow_persists_kernel_state_for_generated_instance(tmp_path)
     assert run_record["data"]["completion_state"] == "awaiting_evidence"
     assert run_record["data"]["policy_check_results"]["missing_artifacts"] == skill_cfg["stage_required_artifacts"]
     assert set(run_record["data"]["attached_artifact_ids"])
-    assert len(run_record["data"]["attached_artifact_ids"]) == 3
+    assert len(run_record["data"]["attached_artifact_ids"]) == 3 + len(skill_cfg["handoff_chain"])
     checkpoints = list_checkpoints(ctx, run_id=dispatch_result.run_id)
     assert [row["data"]["checkpoint_kind"] for row in checkpoints] == ["dispatch", "execution"]
     assert checkpoints[-1]["data"]["recoverable"] is True
@@ -7795,7 +7851,7 @@ def test_review_run_outcome_requires_contract_artifacts_and_reviews(tmp_path) ->
     run_view = json.loads(ctx.view_path("run_outcome").read_text(encoding="utf-8"))["records"]
     assert run_view[f"run-{dispatch_result.run_id}"]["data"]["completion_state"] == "awaiting_evidence"
     initial_attached_artifact_ids = run_view[f"run-{dispatch_result.run_id}"]["data"]["attached_artifact_ids"]
-    assert len(initial_attached_artifact_ids) == 3
+    assert len(initial_attached_artifact_ids) == 3 + len(skill_cfg["handoff_chain"])
     assert run_view[f"run-{dispatch_result.run_id}"]["data"]["policy_check_results"]["required_artifact_ids"] == []
     assert run_view[f"run-{dispatch_result.run_id}"]["data"]["policy_check_results"]["missing_artifacts"] == skill_cfg["stage_required_artifacts"]
     evidence_ids: list[str] = []
@@ -8973,6 +9029,259 @@ def test_execute_workflow_writes_transcript_and_output(tmp_path) -> None:
     assert log_payload["execution"]["turn_count"] == len(skill_cfg["handoff_chain"])
     assert log_payload["execution"]["provider"] == "anthropic"
     assert log_payload["execution"]["group_chat_file"] == execution.group_chat_file.as_posix()
+
+
+def test_execute_workflow_includes_materialized_tool_definitions_in_system_prompt(tmp_path) -> None:
+    class FakeClient:
+        def __init__(self) -> None:
+            self.calls: list[tuple[str, str, str]] = []
+
+        def create_message(self, *, system: str, user_text: str, model: str | None = None, max_tokens: int = 1400, temperature: float = 0.2):
+            self.calls.append((system, user_text, model or ""))
+            return AnthropicMessageResponse(
+                id=f"msg-tool-prompt-{len(self.calls)}",
+                model=model or "claude-sonnet-4-20250514",
+                text=f"Summary\n\nprompt turn {len(self.calls)}",
+                stop_reason="end_turn",
+                usage={"input_tokens": 100, "output_tokens": 50},
+                raw={},
+            )
+
+    root = repo_root()
+    instance_root, instance_company, instance_skills = create_generated_instance(
+        root=root,
+        tmp_path=tmp_path,
+        company_name="Prompt Tool Forge",
+        business_type="finance",
+        delivery_model="analysis",
+        regulation_level="high",
+        primary_artifacts=["memo", "risk_report"],
+    )
+    skill_cfg = instance_skills["skills"][0]
+    layout = instance_runtime_layout(instance_root)
+    dispatch_result = dispatch(
+        company_cfg=instance_company,
+        skills_cfg=instance_skills,
+        department=skill_cfg["department"],
+        skill_id=skill_cfg["id"],
+        objective="Use tool runtime context in prompt",
+        root=root,
+        runtime_layout=layout,
+    )
+    client = FakeClient()
+    execute_workflow(
+        repo_root=root,
+        company_cfg=instance_company,
+        skill_cfg=skill_cfg,
+        department=skill_cfg["department"],
+        objective="Use tool runtime context in prompt",
+        run_id=dispatch_result.run_id,
+        client=client,
+        runtime_layout=layout,
+    )
+
+    assert client.calls
+    system_prompt = client.calls[0][0]
+    assert "Tool runtime metadata:" in system_prompt
+    assert "market-data" in system_prompt
+    assert "binding_state=bound" in system_prompt
+    assert "capabilities=quotes, timeseries, instrument_lookup" in system_prompt
+
+
+def test_execute_workflow_records_tooling_sessions_and_tool_records(tmp_path) -> None:
+    class FakeClient:
+        def __init__(self) -> None:
+            self.calls = 0
+
+        def create_message(self, *, system: str, user_text: str, model: str | None = None, max_tokens: int = 1400, temperature: float = 0.2):
+            self.calls += 1
+            return AnthropicMessageResponse(
+                id=f"msg-tooling-{self.calls}",
+                model=model or "claude-sonnet-4-20250514",
+                text=f"Summary\n\nturn {self.calls}",
+                stop_reason="end_turn",
+                usage={"input_tokens": 80, "output_tokens": 30},
+                raw={},
+            )
+
+    root = repo_root()
+    instance_root, instance_company, instance_skills = create_generated_instance(
+        root=root,
+        tmp_path=tmp_path,
+        company_name="Tool Session Forge",
+    )
+    skill_cfg = instance_skills["skills"][0]
+    layout = instance_runtime_layout(instance_root)
+    dispatch_result = dispatch(
+        company_cfg=instance_company,
+        skills_cfg=instance_skills,
+        department=skill_cfg["department"],
+        skill_id=skill_cfg["id"],
+        objective="Record tooling sessions",
+        root=root,
+        runtime_layout=layout,
+    )
+    execute_workflow(
+        repo_root=root,
+        company_cfg=instance_company,
+        skill_cfg=skill_cfg,
+        department=skill_cfg["department"],
+        objective="Record tooling sessions",
+        run_id=dispatch_result.run_id,
+        client=FakeClient(),
+        runtime_layout=layout,
+    )
+
+    ctx = load_or_init_kernel(layout, instance_company)
+    run_record = json.loads(ctx.view_path("run_outcome").read_text(encoding="utf-8"))["records"][f"run-{dispatch_result.run_id}"]
+    assert run_record["data"]["tooling_status"] == "ready"
+    assert run_record["data"]["tooling_session_count"] == len(skill_cfg["handoff_chain"])
+    assert len(run_record["data"]["tooling_sessions"]) == len(skill_cfg["handoff_chain"])
+    assert len(run_record["data"]["tooling_artifact_ids"]) == len(skill_cfg["handoff_chain"])
+    assert all(Path(session["artifact_file"]).exists() for session in run_record["data"]["tooling_sessions"])
+
+    resolution_records = json.loads(ctx.view_path("tool_resolution_record").read_text(encoding="utf-8"))["records"]
+    output_records = json.loads(ctx.view_path("tool_output_record").read_text(encoding="utf-8"))["records"]
+    assert len(resolution_records) == len(skill_cfg["handoff_chain"])
+    assert len(output_records) == len(skill_cfg["handoff_chain"])
+
+    log_payload = json.loads((instance_root / "logs" / "session-logs" / f"{dispatch_result.run_id}.json").read_text(encoding="utf-8"))
+    assert len(log_payload["execution"]["tooling_sessions"]) == len(skill_cfg["handoff_chain"])
+
+
+def test_execute_workflow_degraded_tooling_records_incident_and_backlog(tmp_path) -> None:
+    class FakeClient:
+        def __init__(self) -> None:
+            self.calls = 0
+
+        def create_message(self, *, system: str, user_text: str, model: str | None = None, max_tokens: int = 1400, temperature: float = 0.2):
+            self.calls += 1
+            return AnthropicMessageResponse(
+                id=f"msg-tooling-degraded-{self.calls}",
+                model=model or "claude-sonnet-4-20250514",
+                text=f"Summary\n\ndegraded turn {self.calls}",
+                stop_reason="end_turn",
+                usage={"input_tokens": 60, "output_tokens": 25},
+                raw={},
+            )
+
+    root = repo_root()
+    instance_root, instance_company, instance_skills = create_generated_instance(
+        root=root,
+        tmp_path=tmp_path,
+        company_name="Degraded Tool Forge",
+    )
+    first_definition = instance_company["tooling"]["tool_definitions"][0]
+    first_definition["catalog"]["readiness"] = "degraded"
+    first_definition["catalog"]["missing_requirements"] = ["binding_resolution_pending"]
+    first_definition["binding"]["binding_state"] = "degraded"
+    first_definition["binding"]["missing_requirements"] = ["binding_resolution_pending"]
+    first_definition["readiness"]["status"] = "degraded"
+    first_definition["readiness"]["missing_requirements"] = ["binding_resolution_pending"]
+
+    skill_cfg = instance_skills["skills"][0]
+    layout = instance_runtime_layout(instance_root)
+    dispatch_result = dispatch(
+        company_cfg=instance_company,
+        skills_cfg=instance_skills,
+        department=skill_cfg["department"],
+        skill_id=skill_cfg["id"],
+        objective="Force degraded tooling",
+        root=root,
+        runtime_layout=layout,
+    )
+    execute_workflow(
+        repo_root=root,
+        company_cfg=instance_company,
+        skill_cfg=skill_cfg,
+        department=skill_cfg["department"],
+        objective="Force degraded tooling",
+        run_id=dispatch_result.run_id,
+        client=FakeClient(),
+        runtime_layout=layout,
+    )
+
+    ctx = load_or_init_kernel(layout, instance_company)
+    run_record = json.loads(ctx.view_path("run_outcome").read_text(encoding="utf-8"))["records"][f"run-{dispatch_result.run_id}"]
+    assert run_record["data"]["tooling_status"] == "degraded"
+    assert run_record["data"]["tooling_degraded_turn_count"] > 0
+
+    incidents = list_incidents(ctx, run_id=dispatch_result.run_id)
+    assert any(incident["data"]["category"] == "tooling" for incident in incidents)
+    assert any(incident["data"]["source_event_type"] == "tooling_degraded" for incident in incidents)
+
+    backlog_records = json.loads(ctx.view_path("backlog_item").read_text(encoding="utf-8"))["records"]
+    assert any(record_id.startswith("backlog-tooling-") for record_id in backlog_records)
+
+
+def test_execute_workflow_blocks_when_external_tool_quota_blocks_required_tooling(tmp_path) -> None:
+    class ShouldNotRunClient:
+        def create_message(self, *, system: str, user_text: str, model: str | None = None, max_tokens: int = 1400, temperature: float = 0.2):
+            raise AssertionError("Model call should not happen when tooling is blocked")
+
+    root = repo_root()
+    instance_root, instance_company, instance_skills = create_generated_instance(
+        root=root,
+        tmp_path=tmp_path,
+        company_name="Quota Block Forge",
+        business_type="finance",
+        delivery_model="analysis",
+        regulation_level="high",
+        primary_artifacts=["memo", "risk_report"],
+    )
+    base_skill = instance_skills["skills"][0]
+    skill_cfg = {
+        **base_skill,
+        "tool_policy": {
+            "execution_mode": "required",
+            "required_tool_capabilities": ["news_search"],
+        },
+    }
+    layout = instance_runtime_layout(instance_root)
+    dispatch_result = dispatch(
+        company_cfg=instance_company,
+        skills_cfg={"skills": [skill_cfg]},
+        department=skill_cfg["department"],
+        skill_id=skill_cfg["id"],
+        objective="Require external news tooling",
+        root=root,
+        runtime_layout=layout,
+    )
+    ctx = load_or_init_kernel(layout, instance_company)
+    external_quota_budget = next(
+        row for row in budget_report(ctx)
+        if row["scope"] == "company" and row["resource_type"] == "external_tool_quota"
+    )
+    update_budget_definition(
+        ctx,
+        budget_id=external_quota_budget["budget_id"],
+        actor=ctx.owner_role,
+        changes={"limit": 1.0},
+    )
+
+    with pytest.raises(ToolBrokerBlockedError, match="Tooling blocked run"):
+        execute_workflow(
+            repo_root=root,
+            company_cfg=instance_company,
+            skill_cfg=skill_cfg,
+            department=skill_cfg["department"],
+            objective="Require external news tooling",
+            run_id=dispatch_result.run_id,
+            client=ShouldNotRunClient(),
+            runtime_layout=layout,
+        )
+
+    run_record = json.loads(ctx.view_path("run_outcome").read_text(encoding="utf-8"))["records"][f"run-{dispatch_result.run_id}"]
+    assert run_record["data"]["completion_state"] == "blocked"
+    assert run_record["data"]["review_status"] == "blocked"
+    assert run_record["data"]["tooling_status"] == "blocked"
+    assert run_record["data"]["policy_check_results"]["tooling_blocked"] is True
+
+    incidents = list_incidents(ctx, run_id=dispatch_result.run_id)
+    assert any(incident["data"]["category"] == "tooling" for incident in incidents)
+
+    log_payload = json.loads((instance_root / "logs" / "session-logs" / f"{dispatch_result.run_id}.json").read_text(encoding="utf-8"))
+    assert log_payload["execution"]["blocked_by_tooling"] is True
 
 
 def test_execute_workflow_emits_progress_events(tmp_path) -> None:

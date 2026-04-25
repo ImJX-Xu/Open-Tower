@@ -24,6 +24,7 @@ from .platform_bootstrap import INSTANCE_SKELETON_DIRS
 from .reference_library import combined_reference_entries
 from .rollout_control import require_family_activation
 from .schema_validator import validate_payload
+from .strategy_selector import skill_strategy_decision
 from .tool_catalog import (
     build_family_tool_catalog,
     default_tool_bindings,
@@ -1273,11 +1274,23 @@ def _generated_skill_rows(
     source_skill_rows: list[dict[str, Any]],
     agent_id_map: dict[str, str],
     generated_at_utc: str,
+    strategy_payload: dict[str, Any],
 ) -> tuple[list[dict[str, Any]], dict[str, str]]:
     generated_rows: list[dict[str, Any]] = []
     skill_id_map: dict[str, str] = {}
     operating_loops = list(FAMILY_PROFILES[selected_family]["operating_loops"])
     loop_id = _generated_loop_id(company_id, selected_family)
+    strategy = str(strategy_payload.get("strategy", DEFAULT_SKILL_STRATEGY)).strip() or DEFAULT_SKILL_STRATEGY
+    source_type = str(strategy_payload.get("source_type", DEFAULT_SKILL_SOURCE_TYPE)).strip() or DEFAULT_SKILL_SOURCE_TYPE
+    source_id = str(strategy_payload.get("source_id", company_id)).strip() or company_id
+    strategy_rationale = [
+        str(item).strip()
+        for item in strategy_payload.get("strategy_rationale", [])
+        if str(item).strip()
+    ]
+    strategy_inputs = strategy_payload.get("strategy_inputs", {})
+    if not isinstance(strategy_inputs, dict):
+        strategy_inputs = {}
     for row in source_skill_rows:
         source_skill_id = str(row["id"])
         generated_skill_id = _generated_identifier(company_id, source_skill_id)
@@ -1306,9 +1319,9 @@ def _generated_skill_rows(
                 **build_catalog_contract_fields(
                     company_id=company_id,
                     selected_family=selected_family,
-                    strategy=DEFAULT_SKILL_STRATEGY,
-                    source_type=DEFAULT_SKILL_SOURCE_TYPE,
-                    source_id=source_skill_id,
+                    strategy=strategy,
+                    source_type=source_type,
+                    source_id=source_id,
                     readiness=DEFAULT_SKILL_READINESS,
                     validation_status=DEFAULT_SKILL_VALIDATION_STATUS,
                     validated_at_utc=generated_at_utc,
@@ -1316,6 +1329,8 @@ def _generated_skill_rows(
                     extra_provenance={
                         "source_skill_id": source_skill_id,
                         "department_id": department_id,
+                        "strategy_rationale": list(strategy_rationale),
+                        "strategy_inputs": dict(strategy_inputs),
                     },
                 ),
             }
@@ -1428,6 +1443,11 @@ def build_company_blueprint(
     profile = FAMILY_PROFILES[family_id]
     generated_department_id = _generated_department_id(company_id, family_id)
     generated_at_utc = _utc_now_iso()
+    skill_strategy = skill_strategy_decision(
+        brief=normalized,
+        matched_references=references,
+        selected_family=family_id,
+    )
 
     source_agents = list(source_department.get("agents", []))
     source_owner = str(source_department.get("owner", "")).strip()
@@ -1447,10 +1467,12 @@ def build_company_blueprint(
         source_skill_rows=source_skill_rows,
         agent_id_map=agent_id_map,
         generated_at_utc=generated_at_utc,
+        strategy_payload=skill_strategy,
     )
     generated_tool_rows = build_family_tool_catalog(
         company_id=company_id,
         family_id=family_id,
+        brief=normalized,
         generated_at_utc=generated_at_utc,
     )
     generated_tool_bindings = default_tool_bindings(generated_tool_rows)

@@ -25,6 +25,8 @@ AUTHORITATIVE_RECORD_TYPES = {
     "org_shape_record": "org-shapes.json",
     "approval_record": "approvals.json",
     "artifact_record": "artifacts.json",
+    "tool_resolution_record": "tool-resolutions.json",
+    "tool_output_record": "tool-outputs.json",
     "kpi_snapshot": "kpi-snapshots.json",
     "run_outcome": "run-outcomes.json",
     "checkpoint_record": "checkpoints.json",
@@ -40,6 +42,8 @@ CONFLICT_POLICY_BY_RECORD_TYPE = {
     "policy_record": "serial_controlled",
     "approval_record": "serial_controlled",
     "artifact_record": "append_only_artifact",
+    "tool_resolution_record": "append_only_observation",
+    "tool_output_record": "append_only_observation",
     "kpi_snapshot": "append_only_observation",
     "run_outcome": "regulated_high_risk",
     "checkpoint_record": "append_only_observation",
@@ -1660,6 +1664,86 @@ def record_execution_failure(
     )
 
 
+def record_tooling_incident(
+    ctx: KernelContext,
+    *,
+    run_id: str,
+    actor: str,
+    resolution: dict[str, Any],
+    related_record_ids: list[str] | None = None,
+    related_artifact_ids: list[str] | None = None,
+) -> dict[str, Any]:
+    run_record = _run_record(ctx, run_id)
+    run_data = run_record.get("data", {}) if isinstance(run_record, dict) else {}
+    status = str(resolution.get("status", "")).strip() or "degraded"
+    severity = "P1" if status == "blocked" else "P2"
+    title = "Tooling blocked workflow execution" if status == "blocked" else "Tooling degraded workflow execution"
+    checkpoint_id = None
+    try:
+        latest_checkpoint = latest_recoverable_checkpoint(ctx, run_id=run_id)
+        checkpoint_id = str(latest_checkpoint.get("record_id", "")).strip() or str(
+            latest_checkpoint.get("data", {}).get("checkpoint_id", "")
+        ).strip()
+    except ValueError:
+        checkpoint_id = None
+    objective_context = _run_objective_context(ctx, run_id=run_id)
+    blocking_reasons = _stable_unique_ids(
+        [str(item).strip() for item in resolution.get("blocking_reasons", []) if str(item).strip()]
+    )
+    missing_capabilities = _stable_unique_ids(
+        [str(item).strip() for item in resolution.get("missing_required_capabilities", []) if str(item).strip()]
+    )
+    blocked_tool_ids = _stable_unique_ids(
+        [str(item).strip() for item in resolution.get("blocked_tool_ids", []) if str(item).strip()]
+    )
+    related_records = _stable_unique_ids(
+        ([str(run_record.get("record_id", "")).strip()] if isinstance(run_record, dict) else [])
+        + objective_context["objective_record_ids"]
+        + objective_context["backlog_record_ids"]
+        + [str(item).strip() for item in (related_record_ids or []) if str(item).strip()]
+    )
+    related_artifacts = _stable_unique_ids(
+        [str(item).strip() for item in run_data.get("attached_artifact_ids", []) if str(item).strip()]
+        + [str(item).strip() for item in (related_artifact_ids or []) if str(item).strip()]
+    )
+    root_cause_parts = blocking_reasons + missing_capabilities + blocked_tool_ids
+    root_cause = ", ".join(root_cause_parts) if root_cause_parts else str(resolution.get("summary", "")).strip() or "tooling_resolution_degraded"
+    return _upsert_incident_record(
+        ctx,
+        incident_id=f"incident-tooling-{run_id}",
+        actor=actor,
+        severity=severity,
+        category="tooling",
+        title=title,
+        root_cause=root_cause,
+        status="open",
+        run_id=run_id,
+        checkpoint_id=checkpoint_id,
+        related_record_ids=related_records,
+        related_artifact_ids=related_artifacts,
+        affected_state={
+            "tooling_status": status,
+            "turn_index": int(resolution.get("turn_index", 0) or 0),
+            "agent_id": str(resolution.get("agent_id", "")).strip(),
+            "blocked_tool_ids": blocked_tool_ids,
+            "degraded_tool_ids": _stable_unique_ids(
+                [str(item).strip() for item in resolution.get("degraded_tool_ids", []) if str(item).strip()]
+            ),
+            "missing_required_capabilities": missing_capabilities,
+            "quota_decision": str(resolution.get("quota_decision", "")).strip(),
+            "completion_state": str(run_data.get("completion_state", "")).strip(),
+            "review_status": str(run_data.get("review_status", "")).strip(),
+            "stage_id": str(run_data.get("stage_id", "")).strip(),
+            "cycle_id": str(run_data.get("cycle_id", "")).strip(),
+        },
+        follow_up_tasks=_stable_unique_ids(
+            [str(item).strip() for item in resolution.get("remediation_actions", []) if str(item).strip()]
+        )
+        or ["repair_tool_bindings", "re-run_blocked_stage"],
+        source_event_type="tooling_blocked" if status == "blocked" else "tooling_degraded",
+    )
+
+
 def _record_conflict(
     ctx: KernelContext,
     *,
@@ -1935,6 +2019,39 @@ def _tool_runtime_context(company_cfg: dict[str, Any], *, selected_family: str) 
             "ready_tool_ids": [],
             "degraded_tool_ids": [],
             "missing_tool_ids": [],
+        }
+    tool_definitions = tooling.get("tool_definitions", [])
+    if isinstance(tool_definitions, list) and tool_definitions:
+        selected_tool_ids: list[str] = []
+        ready_tool_ids: list[str] = []
+        degraded_tool_ids: list[str] = []
+        missing_tool_ids: list[str] = []
+        for definition in tool_definitions:
+            if not isinstance(definition, dict):
+                continue
+            catalog = definition.get("catalog", {})
+            readiness = definition.get("readiness", {})
+            if not isinstance(catalog, dict):
+                continue
+            tool_id = str(definition.get("tool_id", catalog.get("id", ""))).strip()
+            row_family = str(catalog.get("selected_family", "")).strip()
+            if not tool_id:
+                continue
+            if selected_family and row_family and row_family != selected_family:
+                continue
+            selected_tool_ids.append(tool_id)
+            readiness_status = str(readiness.get("status", catalog.get("readiness", ""))).strip()
+            if readiness_status == "ready":
+                ready_tool_ids.append(tool_id)
+            elif readiness_status == "degraded":
+                degraded_tool_ids.append(tool_id)
+            else:
+                missing_tool_ids.append(tool_id)
+        return {
+            "selected_tool_ids": selected_tool_ids,
+            "ready_tool_ids": ready_tool_ids,
+            "degraded_tool_ids": degraded_tool_ids,
+            "missing_tool_ids": missing_tool_ids,
         }
     catalog_rows = tooling.get("tool_catalog", {}).get("tools", [])
     if not isinstance(catalog_rows, list):
@@ -5258,6 +5375,20 @@ def _apply_run_outcome_validator(
     policy_check_results["provenance_issues"] = provenance_issues
     policy_check_results["unsupported_claims"] = unsupported_claims
     policy_check_results["grounding_ok"] = not unsupported_claims
+    requested_tooling_status = (
+        str(normalized_data.get("tooling_status", "")).strip()
+        or str(prior_policy.get("tooling_status", "")).strip()
+    )
+    tooling_blocking_reasons = _stable_unique_ids(
+        _ordered_string_list(normalized_data.get("tooling_blocking_reasons"))
+        + _ordered_string_list(prior_policy.get("tooling_blocking_reasons"))
+    )
+    tooling_blocked = requested_tooling_status == "blocked" or int(
+        normalized_data.get("tooling_blocked_turn_count", prior_policy.get("tooling_blocked_turn_count", 0)) or 0
+    ) > 0
+    policy_check_results["tooling_status"] = requested_tooling_status or ("blocked" if tooling_blocked else "ready")
+    policy_check_results["tooling_blocking_reasons"] = tooling_blocking_reasons
+    policy_check_results["tooling_blocked"] = tooling_blocked
     validation_errors: list[str] = []
     if artifact_validation_errors:
         validation_errors.extend(artifact_validation_errors)
@@ -5268,6 +5399,8 @@ def _apply_run_outcome_validator(
         validation_errors.extend(provenance_issues)
     if unsupported_claims:
         validation_errors.append("unsupported_claims")
+    if tooling_blocked:
+        validation_errors.append("tooling_blocked")
     policy_check_results["validation_errors"] = _stable_unique_ids(validation_errors)
     rejected = str(normalized_data.get("review_status", "")).strip() == "rejected"
     effective_completion_state, effective_review_status = _completion_state_from_policy(
@@ -5327,6 +5460,53 @@ def _skill_owner(company_cfg: dict[str, Any], department: str) -> str:
     if target and target.get("owner"):
         return str(target["owner"])
     return "system"
+
+
+def _tooling_summary(tooling_sessions: list[dict[str, Any]]) -> dict[str, Any]:
+    statuses = [str(row.get("status", "")).strip() for row in tooling_sessions if isinstance(row, dict)]
+    if any(status == "blocked" for status in statuses):
+        tooling_status = "blocked"
+    elif any(status == "degraded" for status in statuses):
+        tooling_status = "degraded"
+    elif tooling_sessions:
+        tooling_status = "ready"
+    else:
+        tooling_status = ""
+    return {
+        "tooling_status": tooling_status,
+        "tooling_artifact_ids": _stable_unique_ids(
+            [str(row.get("artifact_id", "")).strip() for row in tooling_sessions if isinstance(row, dict)]
+        ),
+        "tooling_incident_ids": _stable_unique_ids(
+            [str(row.get("incident_id", "")).strip() for row in tooling_sessions if isinstance(row, dict)]
+        ),
+        "tooling_resolution_record_ids": _stable_unique_ids(
+            [str(row.get("tool_resolution_record_id", "")).strip() for row in tooling_sessions if isinstance(row, dict)]
+        ),
+        "tooling_output_record_ids": _stable_unique_ids(
+            [str(row.get("tool_output_record_id", "")).strip() for row in tooling_sessions if isinstance(row, dict)]
+        ),
+        "tooling_session_count": len([row for row in tooling_sessions if isinstance(row, dict)]),
+        "tooling_degraded_turn_count": len(
+            [row for row in tooling_sessions if isinstance(row, dict) and str(row.get("status", "")).strip() == "degraded"]
+        ),
+        "tooling_blocked_turn_count": len(
+            [row for row in tooling_sessions if isinstance(row, dict) and str(row.get("status", "")).strip() == "blocked"]
+        ),
+        "tooling_external_usage": round(
+            sum(float(row.get("external_tool_usage", 0.0) or 0.0) for row in tooling_sessions if isinstance(row, dict)),
+            4,
+        ),
+        "tooling_blocking_reasons": _stable_unique_ids(
+            [
+                str(reason).strip()
+                for row in tooling_sessions
+                if isinstance(row, dict)
+                for reason in row.get("blocking_reasons", [])
+                if str(reason).strip()
+            ]
+        ),
+    }
 
 
 def collect_budget_states(
@@ -5589,6 +5769,7 @@ def record_execution(
     transcript_file: Path,
     final_output_file: Path,
     turns: list[dict[str, Any]],
+    tooling_sessions: list[dict[str, Any]] | None = None,
     ctx: KernelContext | None = None,
 ) -> dict[str, Any]:
     ctx = ctx or load_or_init_kernel(layout, company_cfg)
@@ -5621,6 +5802,17 @@ def record_execution(
         for turn in turns
         if str(turn.get("agent_id", "")).strip()
     ]
+    existing_tooling_sessions = (
+        existing_run_record.get("data", {}).get("tooling_sessions", [])
+        if isinstance(existing_run_record, dict)
+        else []
+    )
+    active_tooling_sessions = [
+        dict(row)
+        for row in (tooling_sessions if tooling_sessions is not None else existing_tooling_sessions)
+        if isinstance(row, dict)
+    ]
+    tooling_summary = _tooling_summary(active_tooling_sessions)
     transcript_artifact = register_artifact(
         ctx,
         artifact_type="transcript",
@@ -5675,7 +5867,9 @@ def record_execution(
         ]
     )
     attached_artifact_ids = _stable_unique_ids(
-        existing_attached_artifact_ids + [transcript_artifact["artifact_id"], final_output_artifact["artifact_id"]]
+        existing_attached_artifact_ids
+        + tooling_summary["tooling_artifact_ids"]
+        + [transcript_artifact["artifact_id"], final_output_artifact["artifact_id"]]
     )
     gate = _evaluate_evidence_gate(
         ctx,
@@ -5748,6 +5942,8 @@ def record_execution(
             "stage_id": stage_contract["stage_id"],
             "cycle_id": stage_contract["cycle_id"],
             "selected_tool_ids": tool_context["selected_tool_ids"],
+            "tooling_status": tooling_summary["tooling_status"],
+            "tooling_artifact_ids": tooling_summary["tooling_artifact_ids"],
             **lineage_provenance,
         },
         data={
@@ -5771,6 +5967,17 @@ def record_execution(
             "stage_required_artifacts": stage_contract["stage_required_artifacts"],
             "stage_required_reviews": stage_contract["stage_required_reviews"],
             "tool_context": tool_context,
+            "tooling_sessions": active_tooling_sessions,
+            "tooling_status": tooling_summary["tooling_status"],
+            "tooling_artifact_ids": tooling_summary["tooling_artifact_ids"],
+            "tooling_incident_ids": tooling_summary["tooling_incident_ids"],
+            "tooling_resolution_record_ids": tooling_summary["tooling_resolution_record_ids"],
+            "tooling_output_record_ids": tooling_summary["tooling_output_record_ids"],
+            "tooling_session_count": tooling_summary["tooling_session_count"],
+            "tooling_degraded_turn_count": tooling_summary["tooling_degraded_turn_count"],
+            "tooling_blocked_turn_count": tooling_summary["tooling_blocked_turn_count"],
+            "tooling_external_usage": tooling_summary["tooling_external_usage"],
+            "tooling_blocking_reasons": tooling_summary["tooling_blocking_reasons"],
             "provenance": {
                 "semantic_retrieval_id": retrieval["retrieval"]["retrieval_id"],
                 "skill_id": skill_cfg["id"],
@@ -5808,6 +6015,11 @@ def record_execution(
             "token_usage_by_agent": token_usage_by_agent,
             "turn_count_by_agent": turn_count_by_agent,
             "acceptance_check_count": len(skill_cfg.get("acceptance_checks", [])),
+            "tooling_session_count": tooling_summary["tooling_session_count"],
+            "tooling_degraded_turn_count": tooling_summary["tooling_degraded_turn_count"],
+            "tooling_blocked_turn_count": tooling_summary["tooling_blocked_turn_count"],
+            "tooling_external_usage": tooling_summary["tooling_external_usage"],
+            "tooling_status": tooling_summary["tooling_status"],
         },
     )
     episodic_memory = write_memory_entry(

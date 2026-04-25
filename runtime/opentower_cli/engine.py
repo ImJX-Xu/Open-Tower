@@ -109,6 +109,64 @@ def _dispatch_tool_context(*, company_cfg: dict[str, Any], selected_family: str)
             "missing_tools": [],
             "tool_rows": [],
         }
+    tool_definitions = tooling.get("tool_definitions", [])
+    if isinstance(tool_definitions, list) and tool_definitions:
+        rows: list[dict[str, Any]] = []
+        ready_tools: list[str] = []
+        degraded_tools: list[str] = []
+        missing_tools: list[str] = []
+        for definition in tool_definitions:
+            if not isinstance(definition, dict):
+                continue
+            catalog = definition.get("catalog", {})
+            binding = definition.get("binding", {})
+            readiness = definition.get("readiness", {})
+            if not isinstance(catalog, dict):
+                continue
+            tool_id = str(definition.get("tool_id", catalog.get("id", ""))).strip()
+            row_family = str(catalog.get("selected_family", "")).strip()
+            if not tool_id:
+                continue
+            if selected_family and row_family and row_family != selected_family:
+                continue
+            readiness_status = str(readiness.get("status", catalog.get("readiness", ""))).strip()
+            missing_requirements = [
+                str(item).strip()
+                for item in readiness.get("missing_requirements", catalog.get("missing_requirements", []))
+                if str(item).strip()
+            ]
+            entry = {
+                "tool_id": tool_id,
+                "source_id": catalog.get("source_id", catalog.get("source_tool_id")),
+                "kind": str(catalog.get("kind", "")).strip(),
+                "summary": str(catalog.get("summary", "")).strip(),
+                "capabilities": [
+                    str(item).strip()
+                    for item in catalog.get("capabilities", [])
+                    if str(item).strip()
+                ],
+                "strategy": str(catalog.get("strategy", "")).strip(),
+                "source_type": str(catalog.get("source_type", "")).strip(),
+                "binding_state": str(binding.get("binding_state", "")).strip(),
+                "binding_target": str(binding.get("binding_target", "")).strip(),
+                "readiness": readiness_status,
+                "validation_status": str(readiness.get("validation_status", catalog.get("validation_status", ""))).strip(),
+                "missing_requirements": missing_requirements,
+            }
+            rows.append(entry)
+            if readiness_status == "ready":
+                ready_tools.append(tool_id)
+            elif readiness_status == "degraded":
+                degraded_tools.append(tool_id)
+            else:
+                missing_tools.append(tool_id)
+        return {
+            "selected_tools": [row["tool_id"] for row in rows],
+            "ready_tools": ready_tools,
+            "degraded_tools": degraded_tools,
+            "missing_tools": missing_tools,
+            "tool_rows": rows,
+        }
     catalog_rows = tooling.get("tool_catalog", {}).get("tools", [])
     if not isinstance(catalog_rows, list):
         catalog_rows = []
