@@ -1,3 +1,5 @@
+import os
+
 from tests.cli_runtime_helpers import *  # noqa: F401,F403
 
 def test_repo_global_execution_preserves_dispatch_stage_fallbacks(tmp_path) -> None:
@@ -1667,3 +1669,153 @@ def test_codex_home_flavor_preference(monkeypatch) -> None:
 def test_translate_posix_path_for_shell_flavor() -> None:
     assert _translate_posix_path_for_flavor("/c/Users/alice/.codex", "wsl") == "/mnt/c/Users/alice/.codex"
     assert _translate_posix_path_for_flavor("/mnt/d/Code/.codex", "gitbash") == "/d/Code/.codex"
+
+
+def _init_live_humanize_repo(tmp_path: Path) -> Path:
+    repo = tmp_path / "humanize-live"
+    (repo / "plans").mkdir(parents=True)
+    (repo / ".gitignore").write_text(".humanize/\n", encoding="utf-8")
+    (repo / "plans" / "plan.md").write_text(
+        "# Plan\n\n"
+        "## Goal\n"
+        "Exercise the Windows humanize setup/gate path.\n\n"
+        "## Acceptance Criteria\n"
+        "- Command completes.\n"
+        "- Loop files are created.\n",
+        encoding="utf-8",
+    )
+    subprocess.run(["git", "init"], cwd=repo, check=True, capture_output=True, text=True)
+    subprocess.run(["git", "config", "user.email", "test@example.com"], cwd=repo, check=True, capture_output=True, text=True)
+    subprocess.run(["git", "config", "user.name", "Test User"], cwd=repo, check=True, capture_output=True, text=True)
+    subprocess.run(["git", "add", ".gitignore", "plans/plan.md"], cwd=repo, check=True, capture_output=True, text=True)
+    subprocess.run(["git", "commit", "-m", "init"], cwd=repo, check=True, capture_output=True, text=True)
+    return repo
+
+
+def _live_cli_env(repo: Path, fake_bin: Path | None = None) -> dict[str, str]:
+    env = os.environ.copy()
+    runtime_root = repo_root() / "runtime"
+    env["PYTHONPATH"] = str(runtime_root)
+    env["OPENTOWER_REPO_ROOT"] = str(repo)
+    if fake_bin is not None:
+        env["PATH"] = str(fake_bin) + os.pathsep + env.get("PATH", "")
+    return env
+
+
+def _write_fake_codex(fake_bin: Path) -> None:
+    fake_bin.mkdir(parents=True, exist_ok=True)
+    (fake_bin / "codex.cmd").write_text(
+        "@echo off\r\n"
+        "setlocal enabledelayedexpansion\r\n"
+        "set MODE=\r\n"
+        ":scan\r\n"
+        "if \"%~1\"==\"\" goto done\r\n"
+        "if /I \"%~1\"==\"exec\" set MODE=exec\r\n"
+        "if /I \"%~1\"==\"review\" set MODE=review\r\n"
+        "shift\r\n"
+        "goto scan\r\n"
+        ":done\r\n"
+        "if /I \"%MODE%\"==\"exec\" (\r\n"
+        "  echo COMPLETE\r\n"
+        "  exit /b 0\r\n"
+        ")\r\n"
+        "if /I \"%MODE%\"==\"review\" exit /b 0\r\n"
+        "exit /b 0\r\n",
+        encoding="utf-8",
+    )
+
+
+def test_windows_humanize_setup_rlcr_runs_via_python_subprocess(tmp_path) -> None:
+    if os.name != "nt":
+        pytest.skip("Windows-specific RLCR subprocess coverage")
+
+    repo = _init_live_humanize_repo(tmp_path)
+    proc = subprocess.run(
+        [
+            sys.executable,
+            "-m",
+            "opentower_cli",
+            "humanize-setup-rlcr",
+            "--plan",
+            "plans/plan.md",
+            "--track-plan-file",
+            "--skip-quiz",
+        ],
+        cwd=repo,
+        env=_live_cli_env(repo),
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+        check=False,
+    )
+
+    assert proc.returncode == 0, proc.stderr or proc.stdout
+    loop_dirs = sorted((repo / ".humanize" / "rlcr").glob("*"))
+    assert len(loop_dirs) == 1
+    assert (loop_dirs[0] / "state.md").exists()
+    assert (loop_dirs[0] / "round-0-prompt.md").exists()
+    assert "start-rlcr-loop activated" in proc.stdout
+
+
+def test_windows_humanize_gate_completes_via_python_subprocess(tmp_path) -> None:
+    if os.name != "nt":
+        pytest.skip("Windows-specific RLCR subprocess coverage")
+
+    repo = _init_live_humanize_repo(tmp_path)
+    fake_bin = tmp_path / "fake-bin"
+    _write_fake_codex(fake_bin)
+
+    setup_proc = subprocess.run(
+        [
+            sys.executable,
+            "-m",
+            "opentower_cli",
+            "humanize-setup-rlcr",
+            "--plan",
+            "plans/plan.md",
+            "--track-plan-file",
+            "--skip-quiz",
+        ],
+        cwd=repo,
+        env=_live_cli_env(repo, fake_bin),
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+        check=False,
+    )
+    assert setup_proc.returncode == 0, setup_proc.stderr or setup_proc.stdout
+
+    loop_dir = next((repo / ".humanize" / "rlcr").glob("*"))
+    (loop_dir / "round-0-summary.md").write_text(
+        "# Round 0 Summary\n\n"
+        "## Work Completed\n"
+        "- Completed the disposable Windows gate smoke path.\n\n"
+        "## Files Changed\n"
+        "- none\n\n"
+        "## Validation\n"
+        "- fake codex review in subprocess\n\n"
+        "## Remaining Items\n"
+        "- none\n\n"
+        "## BitLesson Delta\n"
+        "Action: none\n"
+        "Lesson ID(s): NONE\n"
+        "Notes: no project-specific lesson update was needed\n",
+        encoding="utf-8",
+    )
+
+    gate_proc = subprocess.run(
+        [sys.executable, "-m", "opentower_cli", "humanize-gate"],
+        cwd=repo,
+        env=_live_cli_env(repo, fake_bin),
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+        check=False,
+    )
+
+    assert gate_proc.returncode == 0, gate_proc.stderr or gate_proc.stdout
+    assert "ALLOW: stop gate passed." in gate_proc.stdout
+    assert (loop_dir / "complete-state.md").exists()

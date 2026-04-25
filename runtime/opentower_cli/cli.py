@@ -101,6 +101,9 @@ class StartupDefaults:
 
 
 def _repo_root() -> Path:
+    override = str(os.environ.get("OPENTOWER_REPO_ROOT", "") or "").strip()
+    if override:
+        return Path(override).expanduser().resolve()
     return Path(__file__).resolve().parents[2]
 
 
@@ -1081,6 +1084,18 @@ def main(argv: Sequence[str] | None = None, *, apply_startup_defaults: bool = Tr
             )
 
         if args.command == "humanize-setup-rlcr":
+            if os.name == "nt":
+                from .humanize_runtime import HumanizeSetupOptions, setup_rlcr
+
+                return setup_rlcr(
+                    root,
+                    HumanizeSetupOptions(
+                        plan=_repo_relative(args.plan, root),
+                        track_plan_file=bool(args.track_plan_file),
+                        skip_impl=bool(args.skip_impl),
+                        skip_quiz=bool(args.skip_quiz),
+                    ),
+                )
             try:
                 runtime = _detect_shell_runtime("setup-rlcr-loop.sh", require_prereqs=True)
             except RuntimeError as exc:
@@ -1099,6 +1114,10 @@ def main(argv: Sequence[str] | None = None, *, apply_startup_defaults: bool = Tr
             return _run_humanize_script(_shell_command_text(script, plan, *tail), root, runtime)
 
         if args.command == "humanize-gate":
+            if os.name == "nt":
+                from .humanize_runtime import gate_rlcr
+
+                return gate_rlcr(root)
             try:
                 runtime = _detect_shell_runtime("rlcr-stop-gate.sh", require_prereqs=True)
             except RuntimeError as exc:
