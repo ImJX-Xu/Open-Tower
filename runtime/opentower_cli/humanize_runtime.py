@@ -193,6 +193,13 @@ def _state_path(loop_dir: Path) -> Path:
     raise FileNotFoundError(f"No active state file found in {loop_dir}")
 
 
+def _parse_int(value: str | None, default: int) -> int:
+    try:
+        return int(str(value or "").strip())
+    except (TypeError, ValueError):
+        return default
+
+
 def _ensure_bitlesson_file(root: Path) -> None:
     bitlesson = root / ".humanize" / "bitlesson.md"
     if bitlesson.exists():
@@ -381,24 +388,32 @@ def _codex_command(*args: str) -> list[str]:
     return command
 
 
-def _run_codex_exec(*, root: Path, model: str, effort: str, prompt: str, stdout_file: Path, stderr_file: Path) -> tuple[int, str, str]:
+def _run_codex_exec(*, root: Path, model: str, effort: str, prompt: str, stdout_file: Path, stderr_file: Path, timeout: int) -> tuple[int, str, str]:
     cmd = _codex_command(*_codex_base_args(), "exec", "-m", model, "-c", f"model_reasoning_effort={effort}", "-C", str(root), "-")
-    proc = subprocess.run(
-        cmd,
-        input=prompt,
-        cwd=str(root),
-        capture_output=True,
-        text=True,
-        encoding="utf-8",
-        errors="replace",
-        check=False,
-    )
-    stdout_file.write_text(proc.stdout, encoding="utf-8")
-    stderr_file.write_text(proc.stderr, encoding="utf-8")
-    return proc.returncode, proc.stdout, proc.stderr
+    try:
+        proc = subprocess.run(
+            cmd,
+            input=prompt,
+            cwd=str(root),
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            timeout=timeout,
+            check=False,
+        )
+        stdout_file.write_text(proc.stdout, encoding="utf-8")
+        stderr_file.write_text(proc.stderr, encoding="utf-8")
+        return proc.returncode, proc.stdout, proc.stderr
+    except subprocess.TimeoutExpired as exc:
+        stdout = str(exc.stdout or "")
+        stderr = str(exc.stderr or "")
+        stdout_file.write_text(stdout, encoding="utf-8")
+        stderr_file.write_text(stderr, encoding="utf-8")
+        return 124, stdout, stderr
 
 
-def _run_codex_review(*, root: Path, base_branch: str, model: str, effort: str, log_file: Path) -> tuple[int, str]:
+def _run_codex_review(*, root: Path, base_branch: str, model: str, effort: str, log_file: Path, timeout: int) -> tuple[int, str]:
     cmd = _codex_command(
         *_codex_base_args(),
         "review",
@@ -411,18 +426,24 @@ def _run_codex_review(*, root: Path, base_branch: str, model: str, effort: str, 
         "-c",
         f"model_reasoning_effort={effort}",
     )
-    proc = subprocess.run(
-        cmd,
-        cwd=str(root),
-        capture_output=True,
-        text=True,
-        encoding="utf-8",
-        errors="replace",
-        check=False,
-    )
-    combined = proc.stdout + (("\n" + proc.stderr) if proc.stderr else "")
-    log_file.write_text(combined, encoding="utf-8")
-    return proc.returncode, combined
+    try:
+        proc = subprocess.run(
+            cmd,
+            cwd=str(root),
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            timeout=timeout,
+            check=False,
+        )
+        combined = proc.stdout + (("\n" + proc.stderr) if proc.stderr else "")
+        log_file.write_text(combined, encoding="utf-8")
+        return proc.returncode, combined
+    except subprocess.TimeoutExpired as exc:
+        combined = str(exc.stdout or "") + (("\n" + str(exc.stderr)) if exc.stderr else "")
+        log_file.write_text(combined, encoding="utf-8")
+        return 124, combined
 
 
 def _write_next_round(loop_dir: Path, state: dict[str, str], review_result: str, *, review_started: bool) -> Path:
@@ -525,6 +546,8 @@ def setup_rlcr(root: Path, options: HumanizeSetupOptions) -> int:
         "started_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
     }
     _write_frontmatter(loop_dir / "state.md", state)
+    if options.skip_impl:
+        (loop_dir / ".review-phase-started").write_text("build_finish_round=0\n", encoding="utf-8")
     (loop_dir / "goal-tracker.md").write_text(GOAL_TRACKER_TEMPLATE, encoding="utf-8")
     plan_text = (root / options.plan).read_text(encoding="utf-8") if plan_path.exists() else ""
     (loop_dir / "round-0-prompt.md").write_text(_render_round_prompt(loop_dir, 0, plan_text), encoding="utf-8")
@@ -547,21 +570,6 @@ def gate_rlcr(root: Path) -> int:
     state, _ = _parse_frontmatter(state_file)
     round_number = int(state["current_round"])
     summary_file = _summary_path(loop_dir, round_number)
-    if not summary_file.exists():
-        return _print_block(
-            f"Loop: Summary missing for round {round_number}",
-            f"Expected summary file: {summary_file.as_posix()}",
-        )
-    summary_text = summary_file.read_text(encoding="utf-8")
-    bitlesson_error = _bitlesson_delta_error(
-        summary_text,
-        allow_empty_none=_bool_from_frontmatter(state.get("bitlesson_allow_empty_none"), default=True),
-    )
-    if bitlesson_error:
-        return _print_block(
-            f"Loop: BitLesson Delta invalid (round {round_number})",
-            bitlesson_error,
-        )
     dirty = _git_status(root)
     offenders = _large_files(root, dirty)
     if offenders:
@@ -581,6 +589,49 @@ def gate_rlcr(root: Path) -> int:
         return _print_block("Loop: Blocked - git working tree is not clean", "\n".join(dirty))
 
     cache_dir = _cache_dir(root, loop_dir)
+    codex_timeout = _parse_int(state.get("codex_timeout"), 5400)
+    review_started = _bool_from_frontmatter(state.get("review_started"))
+
+    if review_started:
+        review_exit, review_output = _run_codex_review(
+            root=root,
+            base_branch=state["base_branch"],
+            model=state.get("codex_model", "gpt-5.4"),
+            effort="high",
+            log_file=cache_dir / f"round-{round_number + 1}-codex-review.log",
+            timeout=codex_timeout,
+        )
+        if review_exit != 0:
+            return _print_block(
+                "Loop: Blocked - codex review failed",
+                review_output.strip() or f"codex review exited with code {review_exit}",
+            )
+        if re.search(r"\[P[0-9]\]", review_output):
+            next_prompt = _write_next_round(loop_dir, state, review_output, review_started=True)
+            return _print_block(
+                f"Loop: Review Phase Round {round_number + 1} - Fix code review issues",
+                next_prompt.read_text(encoding="utf-8"),
+            )
+        _end_loop(loop_dir, state_file, "complete")
+        print("ALLOW: stop gate passed.")
+        return 0
+
+    if not summary_file.exists():
+        return _print_block(
+            f"Loop: Summary missing for round {round_number}",
+            f"Expected summary file: {summary_file.as_posix()}",
+        )
+    summary_text = summary_file.read_text(encoding="utf-8")
+    bitlesson_error = _bitlesson_delta_error(
+        summary_text,
+        allow_empty_none=_bool_from_frontmatter(state.get("bitlesson_allow_empty_none"), default=True),
+    )
+    if bitlesson_error:
+        return _print_block(
+            f"Loop: BitLesson Delta invalid (round {round_number})",
+            bitlesson_error,
+        )
+
     review_prompt_file = loop_dir / f"round-{round_number}-review-prompt.md"
     review_result_file = loop_dir / f"round-{round_number}-review-result.md"
     stdout_file = cache_dir / f"round-{round_number}-codex-run.out"
@@ -594,6 +645,7 @@ def gate_rlcr(root: Path) -> int:
         prompt=review_prompt,
         stdout_file=stdout_file,
         stderr_file=stderr_file,
+        timeout=codex_timeout,
     )
     if exit_code != 0:
         return _print_block(
@@ -622,6 +674,7 @@ def gate_rlcr(root: Path) -> int:
         model=state.get("codex_model", "gpt-5.4"),
         effort="high",
         log_file=cache_dir / f"round-{round_number + 1}-codex-review.log",
+        timeout=codex_timeout,
     )
     if review_exit != 0:
         return _print_block("Loop: Blocked - codex review failed", review_output.strip() or f"codex review exited with code {review_exit}")

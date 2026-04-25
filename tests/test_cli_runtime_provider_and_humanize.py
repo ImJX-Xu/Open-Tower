@@ -1,4 +1,5 @@
 import os
+import re
 
 from tests.cli_runtime_helpers import *  # noqa: F401,F403
 
@@ -1725,6 +1726,35 @@ def _write_fake_codex(fake_bin: Path) -> None:
     )
 
 
+def _write_slow_fake_codex(fake_bin: Path) -> None:
+    fake_bin.mkdir(parents=True, exist_ok=True)
+    (fake_bin / "codex.cmd").write_text(
+        "@echo off\r\n"
+        "setlocal enabledelayedexpansion\r\n"
+        "set MODE=\r\n"
+        ":scan\r\n"
+        "if \"%~1\"==\"\" goto done\r\n"
+        "if /I \"%~1\"==\"exec\" set MODE=exec\r\n"
+        "if /I \"%~1\"==\"review\" set MODE=review\r\n"
+        "shift\r\n"
+        "goto scan\r\n"
+        ":done\r\n"
+        "powershell -NoProfile -Command \"Start-Sleep -Seconds 2\" >nul 2>nul\r\n"
+        "if /I \"%MODE%\"==\"exec\" (\r\n"
+        "  echo COMPLETE\r\n"
+        "  exit /b 0\r\n"
+        ")\r\n"
+        "if /I \"%MODE%\"==\"review\" exit /b 0\r\n"
+        "exit /b 0\r\n",
+        encoding="utf-8",
+    )
+
+
+def _replace_state_value(state_path: Path, key: str, value: str) -> None:
+    text = state_path.read_text(encoding="utf-8")
+    state_path.write_text(re.sub(rf"^{re.escape(key)}: .*$", f"{key}: {value}", text, flags=re.MULTILINE), encoding="utf-8")
+
+
 def test_windows_humanize_setup_rlcr_runs_via_python_subprocess(tmp_path) -> None:
     if os.name != "nt":
         pytest.skip("Windows-specific RLCR subprocess coverage")
@@ -1819,3 +1849,116 @@ def test_windows_humanize_gate_completes_via_python_subprocess(tmp_path) -> None
     assert gate_proc.returncode == 0, gate_proc.stderr or gate_proc.stdout
     assert "ALLOW: stop gate passed." in gate_proc.stdout
     assert (loop_dir / "complete-state.md").exists()
+
+
+def test_windows_humanize_gate_skip_impl_starts_in_review_phase(tmp_path) -> None:
+    if os.name != "nt":
+        pytest.skip("Windows-specific RLCR subprocess coverage")
+
+    repo = _init_live_humanize_repo(tmp_path)
+    fake_bin = tmp_path / "fake-bin-skip-impl"
+    _write_fake_codex(fake_bin)
+
+    setup_proc = subprocess.run(
+        [
+            sys.executable,
+            "-m",
+            "opentower_cli",
+            "humanize-setup-rlcr",
+            "--plan",
+            "plans/plan.md",
+            "--track-plan-file",
+            "--skip-impl",
+            "--skip-quiz",
+        ],
+        cwd=repo,
+        env=_live_cli_env(repo, fake_bin),
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+        check=False,
+    )
+    assert setup_proc.returncode == 0, setup_proc.stderr or setup_proc.stdout
+
+    loop_dir = next((repo / ".humanize" / "rlcr").glob("*"))
+    assert (loop_dir / ".review-phase-started").exists()
+
+    gate_proc = subprocess.run(
+        [sys.executable, "-m", "opentower_cli", "humanize-gate"],
+        cwd=repo,
+        env=_live_cli_env(repo, fake_bin),
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+        check=False,
+    )
+
+    assert gate_proc.returncode == 0, gate_proc.stderr or gate_proc.stdout
+    assert "ALLOW: stop gate passed." in gate_proc.stdout
+    assert (loop_dir / "complete-state.md").exists()
+
+
+def test_windows_humanize_gate_reports_codex_timeout(tmp_path) -> None:
+    if os.name != "nt":
+        pytest.skip("Windows-specific RLCR subprocess coverage")
+
+    repo = _init_live_humanize_repo(tmp_path)
+    fake_bin = tmp_path / "fake-bin-timeout"
+    _write_slow_fake_codex(fake_bin)
+
+    setup_proc = subprocess.run(
+        [
+            sys.executable,
+            "-m",
+            "opentower_cli",
+            "humanize-setup-rlcr",
+            "--plan",
+            "plans/plan.md",
+            "--track-plan-file",
+            "--skip-quiz",
+        ],
+        cwd=repo,
+        env=_live_cli_env(repo, fake_bin),
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+        check=False,
+    )
+    assert setup_proc.returncode == 0, setup_proc.stderr or setup_proc.stdout
+
+    loop_dir = next((repo / ".humanize" / "rlcr").glob("*"))
+    state_path = loop_dir / "state.md"
+    _replace_state_value(state_path, "codex_timeout", "1")
+    (loop_dir / "round-0-summary.md").write_text(
+        "# Round 0 Summary\n\n"
+        "## Work Completed\n"
+        "- Trigger the timeout path.\n\n"
+        "## Files Changed\n"
+        "- none\n\n"
+        "## Validation\n"
+        "- timeout smoke\n\n"
+        "## Remaining Items\n"
+        "- none\n\n"
+        "## BitLesson Delta\n"
+        "Action: none\n"
+        "Lesson ID(s): NONE\n"
+        "Notes: no project-specific lesson update was needed\n",
+        encoding="utf-8",
+    )
+
+    gate_proc = subprocess.run(
+        [sys.executable, "-m", "opentower_cli", "humanize-gate"],
+        cwd=repo,
+        env=_live_cli_env(repo, fake_bin),
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+        check=False,
+    )
+
+    assert gate_proc.returncode == 10, gate_proc.stderr or gate_proc.stdout
+    assert "Codex summary review failed" in gate_proc.stdout
