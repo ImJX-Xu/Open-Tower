@@ -277,8 +277,9 @@ def _summary_review_prompt(root: Path, loop_dir: Path, state: dict[str, str], su
         "If Claude includes a `## Goal Tracker Update Request` section, evaluate and apply justified changes to the goal tracker yourself.\n\n"
         "## Part 4: Output Requirements\n\n"
         f"- Write your review comments to @{review_result.as_posix()}.\n"
-        "- Only write `COMPLETE` as the last line if all work is fully complete with no pending items or deferrals.\n"
-        "- Write `STOP` as the last line if development is clearly stagnating.\n"
+        "- The final non-empty line of your response must be exactly `COMPLETE` if all work is fully complete with no pending items or deferrals.\n"
+        "- The final non-empty line of your response must be exactly `STOP` if development is clearly stagnating.\n"
+        "- Do not describe the marker in prose; emit the marker itself on its own final line.\n"
     )
 
 
@@ -288,6 +289,19 @@ def _review_result_last_line(text: str) -> str:
         if stripped:
             return stripped
     return ""
+
+
+def _review_result_terminal_marker(text: str) -> str:
+    last_line = _review_result_last_line(text)
+    if last_line in {"COMPLETE", "STOP"}:
+        return last_line
+    if re.search(r"(?i)\bmarked\s+(?:the\s+)?review\s+with\s+`STOP`(?:\W|$)", text):
+        return "STOP"
+    if re.search(r"(?i)\b(?:ends\s+with|marked\s+(?:the\s+)?review\s+with)\s+`COMPLETE`(?:\W|$)", text):
+        return "COMPLETE"
+    if re.search(r"(?im)^no findings\b", text) and not re.search(r"\[P[0-9]\]", text):
+        return "COMPLETE"
+    return last_line
 
 
 def _summary_path(loop_dir: Path, round_number: int) -> Path:
@@ -656,12 +670,12 @@ def gate_rlcr(root: Path) -> int:
     if not review_result:
         return _print_block("Loop: Blocked - Codex summary review produced no output", stderr.strip() or "No review output captured.")
     review_result_file.write_text(review_result + "\n", encoding="utf-8")
-    last_line = _review_result_last_line(review_result)
-    if last_line == "STOP":
+    terminal_marker = _review_result_terminal_marker(review_result)
+    if terminal_marker == "STOP":
         _end_loop(loop_dir, state_file, "stop")
         print("Loop ended: stop")
         return 0
-    if last_line != "COMPLETE":
+    if terminal_marker != "COMPLETE":
         next_prompt = _write_next_round(loop_dir, state, review_result, review_started=False)
         return _print_block(
             f"Loop: Round {round_number + 1} requires more work",

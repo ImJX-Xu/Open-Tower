@@ -2,6 +2,7 @@ import os
 import re
 
 from tests.cli_runtime_helpers import *  # noqa: F401,F403
+from opentower_cli import humanize_runtime as humanize_runtime_mod
 
 def test_repo_global_execution_preserves_dispatch_stage_fallbacks(tmp_path) -> None:
     import shutil
@@ -1962,3 +1963,25 @@ def test_windows_humanize_gate_reports_codex_timeout(tmp_path) -> None:
 
     assert gate_proc.returncode == 10, gate_proc.stderr or gate_proc.stdout
     assert "Codex summary review failed" in gate_proc.stdout
+
+
+def test_review_result_terminal_marker_accepts_explicit_last_line() -> None:
+    review = "Everything checks out.\n\nCOMPLETE\n"
+    assert humanize_runtime_mod._review_result_terminal_marker(review) == "COMPLETE"
+
+
+def test_review_result_terminal_marker_accepts_complete_prose_fallback() -> None:
+    review = (
+        "No findings. I wrote the review to round-2-review-result.md.\n\n"
+        "The review result ends with `COMPLETE`.\n"
+    )
+    assert humanize_runtime_mod._review_result_terminal_marker(review) == "COMPLETE"
+
+
+def test_review_result_terminal_marker_accepts_stop_prose_fallback() -> None:
+    review = (
+        "Wrote the review to round-3-review-result.md.\n\n"
+        "Main result: round 3 appears to be a no-op.\n"
+        "I marked the review with `STOP`.\n"
+    )
+    assert humanize_runtime_mod._review_result_terminal_marker(review) == "STOP"
