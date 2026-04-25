@@ -1,0 +1,28 @@
+{
+  "$id": "opentower.platform.schema.conflict",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "required": [
+    "conflict_id",
+    "company_id",
+    "org_version_id",
+    "record_type",
+    "actors",
+    "competing_intents",
+    "resolution_path",
+    "status",
+    "created_at_utc"
+  ],
+  "properties": {
+    "conflict_id": { "type": "string" },
+    "company_id": { "type": "string" },
+    "org_version_id": { "type": "string" },
+    "record_type": { "type": "string" },
+    "actors": { "type": "array", "items": { "type": "string" } },
+    "competing_intents": { "type": "array", "items": { "type": "object" } },
+    "resolution_path": { "type": "string" },
+    "status": { "type": "string" },
+    "created_at_utc": { "type": "string" }
+  },
+  "additionalProperties": true
+}

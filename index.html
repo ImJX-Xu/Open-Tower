@@ -1,0 +1,115 @@
+﻿<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>代号：像素狂飙</title>
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <main class="cabinet">
+    <header class="marquee">
+      <div>
+        <p class="kicker">PIXEL ROAD RIOT</p>
+        <h1>代号：像素狂飙</h1>
+      </div>
+      <div class="token-line">
+        <span class="token">8-BIT</span>
+        <span class="token">BATTLE RACE</span>
+        <span class="token">1P</span>
+      </div>
+    </header>
+
+    <section class="playframe">
+      <div class="play-layout">
+        <aside class="side-panel side-left">
+          <div class="side-chip">
+            <span class="hud-label">进度</span>
+            <strong id="distance-label">0%</strong>
+          </div>
+          <div class="side-chip">
+            <span class="hud-label">耐久</span>
+            <strong id="health-label">8/8</strong>
+          </div>
+          <div class="side-chip side-meter-chip">
+            <span class="hud-label">势能</span>
+            <div class="meter-track side-meter-track">
+              <div id="momentum-fill" class="meter-fill"></div>
+            </div>
+          </div>
+        </aside>
+
+        <div class="center-stack">
+          <div class="edge-strip">
+            <div id="countdown-label" class="countdown countdown-edge hidden">3</div>
+          </div>
+          <section class="screen-shell">
+            <canvas id="game-canvas" width="1280" height="720" aria-label="代号：像素狂飙游戏画面"></canvas>
+          </section>
+        </div>
+
+        <aside class="side-panel side-right">
+          <div class="skill-rack side-skill-rack">
+            <div class="skill-chip" data-skill="bomb">
+              <span class="skill-key">Q</span>
+              <div class="skill-meta">
+                <span class="skill-name">爆弹</span>
+                <strong id="bomb-count">0</strong>
+              </div>
+            </div>
+            <div class="skill-chip" data-skill="wave">
+              <span class="skill-key">E</span>
+              <div class="skill-meta">
+                <span class="skill-name">光波</span>
+                <strong id="wave-count">0</strong>
+              </div>
+            </div>
+            <div class="skill-chip" data-skill="scatter">
+              <span class="skill-key">F</span>
+              <div class="skill-meta">
+                <span class="skill-name">霰弹</span>
+                <strong id="scatter-count">0</strong>
+              </div>
+            </div>
+          </div>
+        </aside>
+      </div>
+
+      <div class="hidden-legacy" aria-hidden="true">
+        <div id="score-card" data-tier="0"></div>
+        <span id="score-label">000000</span>
+        <span id="score-combo">READY</span>
+        <span id="rank-label">#4</span>
+        <span id="combo-signal">待机</span>
+        <span id="danger-signal">起跑</span>
+        <span id="boost-signal">预热</span>
+        <span id="momentum-text">稳住</span>
+        <span id="status-banner">待命</span>
+        <div id="combo-pill"></div>
+        <div id="danger-pill"></div>
+        <div id="boost-pill"></div>
+      </div>
+    </section>
+
+    <footer class="control-row">
+      <button id="start-button" class="arcade-button primary">开始</button>
+      <button id="restart-button" class="arcade-button">重来</button>
+      <button id="fullscreen-button" class="arcade-button">全屏</button>
+    </footer>
+  </main>
+
+  <div id="overlay" class="overlay hidden">
+    <div class="overlay-card">
+      <p class="overlay-kicker">ARCADE MODE</p>
+      <h2 id="overlay-title">代号：像素狂飙</h2>
+      <p id="overlay-message">稳住前段，拉出连段，再用冲刺和技能强压终盘。</p>
+      <div class="overlay-actions">
+        <button id="overlay-button" class="arcade-button primary">开始</button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="./app.js"></script>
+</body>
+</html>
+

@@ -1,0 +1,28 @@
+{
+  "$id": "opentower.platform.schema.architecture-discovery",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "required": [
+    "company_name",
+    "selected_family",
+    "rationale",
+    "required_control_roles",
+    "expected_operating_cadence",
+    "kpi_profile",
+    "evidence_profile",
+    "matched_references",
+    "normalized_brief"
+  ],
+  "properties": {
+    "company_name": { "type": "string" },
+    "selected_family": { "type": "string" },
+    "rationale": { "type": "object" },
+    "required_control_roles": { "type": "array", "items": { "type": "string" } },
+    "expected_operating_cadence": { "type": "object" },
+    "kpi_profile": { "type": "object" },
+    "evidence_profile": { "type": "object" },
+    "matched_references": { "type": "array", "items": { "type": "object" } },
+    "normalized_brief": { "type": "object" }
+  },
+  "additionalProperties": true
+}

@@ -1,0 +1,11 @@
+{
+  "company_name": "Arc Loop",
+  "business_type": "product",
+  "delivery_model": "product",
+  "regulation_level": "medium",
+  "primary_artifacts": [
+    "spec",
+    "telemetry"
+  ],
+  "brief": "Build an interactive product studio with telemetry-led iteration."
+}

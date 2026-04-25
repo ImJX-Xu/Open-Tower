@@ -1,0 +1,342 @@
+:root {
+  color-scheme: dark;
+  --bg-0: #060a12;
+  --bg-1: #10192b;
+  --panel: rgba(11, 18, 33, 0.9);
+  --panel-2: rgba(17, 28, 47, 0.94);
+  --line: rgba(87, 221, 255, 0.24);
+  --accent: #ff9a3c;
+  --accent-2: #57ddff;
+  --accent-3: #ff5c94;
+  --accent-4: #73f6d2;
+  --text: #f5f7ff;
+  --muted: #b7c4dc;
+  --shadow: 0 24px 60px rgba(0, 0, 0, 0.42);
+  font-family: "Segoe UI", "Microsoft YaHei UI", sans-serif;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  color: var(--text);
+  background:
+    radial-gradient(circle at top, rgba(255, 154, 60, 0.14), transparent 32%),
+    radial-gradient(circle at bottom right, rgba(87, 221, 255, 0.16), transparent 30%),
+    linear-gradient(180deg, #0a101c 0%, #060a12 100%);
+}
+
+button {
+  font: inherit;
+}
+
+.cabinet {
+  width: min(1280px, 100%);
+  display: grid;
+  gap: 22px;
+}
+
+.marquee,
+.playframe {
+  border: 1px solid var(--line);
+  border-radius: 24px;
+  background: linear-gradient(180deg, rgba(22, 31, 51, 0.94), rgba(10, 15, 28, 0.96));
+  box-shadow: var(--shadow);
+}
+
+.marquee {
+  display: flex;
+  justify-content: space-between;
+  align-items: end;
+  gap: 16px;
+  padding: 20px 24px;
+}
+
+.marquee h1 {
+  margin: 4px 0 0;
+  font-size: clamp(1.9rem, 3vw, 3rem);
+  line-height: 1.05;
+}
+
+.kicker,
+.overlay-kicker {
+  margin: 0;
+  color: var(--accent-2);
+  font-size: 0.85rem;
+  font-weight: 700;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+}
+
+.token-line {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 10px;
+}
+
+.token,
+.side-chip,
+.skill-chip {
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.08), rgba(255, 255, 255, 0.02));
+}
+
+.token {
+  border-radius: 999px;
+  padding: 8px 12px;
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+}
+
+.playframe {
+  padding: 20px;
+}
+
+.play-layout {
+  display: grid;
+  grid-template-columns: minmax(180px, 220px) minmax(0, 1fr) minmax(180px, 220px);
+  gap: 18px;
+  align-items: stretch;
+}
+
+.side-panel,
+.side-skill-rack {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.side-chip,
+.skill-chip {
+  border-radius: 18px;
+  padding: 14px 16px;
+  background-color: var(--panel);
+}
+
+.hud-label,
+.skill-name {
+  color: var(--muted);
+  font-size: 0.82rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.side-chip strong,
+.skill-meta strong {
+  display: block;
+  margin-top: 6px;
+  font-size: 1.3rem;
+}
+
+.meter-track {
+  margin-top: 10px;
+  width: 100%;
+  height: 12px;
+  border-radius: 999px;
+  overflow: hidden;
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.meter-fill {
+  width: 0;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, var(--accent-2), var(--accent));
+  box-shadow: 0 0 18px rgba(87, 221, 255, 0.35);
+}
+
+.center-stack {
+  min-width: 0;
+  display: grid;
+  gap: 12px;
+}
+
+.edge-strip {
+  min-height: 40px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.countdown {
+  min-width: 56px;
+  padding: 8px 14px;
+  border-radius: 999px;
+  text-align: center;
+  font-size: 1.6rem;
+  font-weight: 800;
+  color: #06101a;
+  background: linear-gradient(180deg, #fff2a5, #ffca57);
+  box-shadow: 0 10px 24px rgba(255, 202, 87, 0.25);
+}
+
+.screen-shell {
+  padding: 16px;
+  border-radius: 22px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  background:
+    linear-gradient(180deg, rgba(87, 221, 255, 0.06), transparent 30%),
+    linear-gradient(180deg, rgba(255, 154, 60, 0.08), rgba(15, 22, 37, 0.96));
+}
+
+#game-canvas {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: 16px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: #0a1220;
+  image-rendering: pixelated;
+}
+
+.skill-chip {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 76px;
+}
+
+.skill-key {
+  min-width: 40px;
+  min-height: 40px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 12px;
+  font-weight: 800;
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.skill-meta {
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.skill-chip[data-ready="true"] {
+  border-color: rgba(255, 154, 60, 0.28);
+  box-shadow: inset 0 0 0 1px rgba(255, 154, 60, 0.14);
+}
+
+.skill-chip[data-hot="true"] {
+  background:
+    linear-gradient(180deg, rgba(255, 92, 148, 0.22), rgba(255, 255, 255, 0.04)),
+    var(--panel);
+}
+
+.control-row {
+  display: flex;
+  justify-content: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.arcade-button {
+  min-width: 132px;
+  border: 0;
+  border-radius: 999px;
+  padding: 14px 22px;
+  color: var(--text);
+  cursor: pointer;
+  background: linear-gradient(180deg, #293a5d, #1a2740);
+  box-shadow: 0 14px 28px rgba(0, 0, 0, 0.24);
+}
+
+.arcade-button.primary {
+  color: #120e05;
+  background: linear-gradient(180deg, #ffd66a, #ff9a3c);
+}
+
+.overlay {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background: rgba(6, 10, 18, 0.7);
+  backdrop-filter: blur(8px);
+}
+
+.overlay-card {
+  width: min(460px, 100%);
+  display: grid;
+  gap: 14px;
+  padding: 28px;
+  border-radius: 24px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: linear-gradient(180deg, rgba(24, 37, 62, 0.96), rgba(10, 16, 28, 0.98));
+  box-shadow: var(--shadow);
+}
+
+.overlay-card h2,
+.overlay-card p {
+  margin: 0;
+}
+
+.overlay-actions {
+  display: flex;
+  justify-content: flex-start;
+}
+
+.hidden {
+  display: none !important;
+}
+
+.hidden-legacy {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+}
+
+@media (max-width: 1100px) {
+  .play-layout {
+    grid-template-columns: 1fr;
+  }
+
+  .side-panel,
+  .side-skill-rack {
+    flex-direction: row;
+    flex-wrap: wrap;
+  }
+
+  .side-chip,
+  .skill-chip {
+    flex: 1 1 180px;
+  }
+
+  .token-line {
+    justify-content: flex-start;
+  }
+}
+
+@media (max-width: 700px) {
+  body {
+    padding: 14px;
+  }
+
+  .marquee,
+  .playframe,
+  .overlay-card {
+    padding: 18px;
+  }
+
+  .control-row {
+    display: grid;
+    grid-template-columns: 1fr;
+  }
+
+  .arcade-button {
+    width: 100%;
+  }
+}

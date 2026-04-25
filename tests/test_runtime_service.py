@@ -1,0 +1,488 @@
+from __future__ import annotations
+
+from pathlib import Path
+from types import SimpleNamespace
+
+import pytest
+
+from opentower_cli import runtime_service as runtime_service_mod
+from opentower_cli.engine import DispatchResult
+from opentower_cli.runtime_service import (
+    DispatchExecutionBundle,
+    RuntimeBundle,
+    checkpoint_dispatch_context,
+    dispatch_and_maybe_execute,
+    load_dispatch_runtime,
+    load_repo_configs,
+    skill_config,
+    start_recovered_run,
+)
+
+
+def _dispatch_result(tmp_path: Path, *, run_id: str, skill_id: str = "game-core-loop-spec") -> DispatchResult:
+    return DispatchResult(
+        run_id=run_id,
+        department="game",
+        skill_id=skill_id,
+        objective="Ship it",
+        phase="design",
+        agents=["game-lead"],
+        handoff_chain=["game-lead"],
+        escalation_path=["ceo"],
+        acceptance_checks=["loop_clarity"],
+        selected_family="interactive_product_studio",
+        operating_loops=["design"],
+        loop_id="game:design",
+        stage_id="design",
+        cycle_id=f"game:design:{run_id}",
+        stage_required_artifacts=[],
+        stage_required_reviews=[],
+        log_file=tmp_path / f"{run_id}.json",
+    )
+
+
+def test_skill_config_returns_matching_skill_and_rejects_missing() -> None:
+    skills_cfg = {
+        "skills": [
+            {"id": "game-core-loop-spec", "department": "game"},
+            {"id": "game-core-loop-spec", "department": "finance"},
+        ]
+    }
+
+    matched = skill_config(skills_cfg, department="game", skill_id="game-core-loop-spec")
+    assert matched["department"] == "game"
+
+    with pytest.raises(ValueError, match="Unknown skill 'missing-skill' for department 'game'"):
+        skill_config(skills_cfg, department="game", skill_id="missing-skill")
+
+
+def test_load_repo_configs_uses_config_loader_and_integrity_check(monkeypatch, tmp_path) -> None:
+    observed: dict[str, object] = {}
+
+    def fake_load_company_config(root: Path):
+        observed["company_root"] = root
+        return {"company": {"name": "Repo Runtime"}}
+
+    def fake_load_skills_catalog(root: Path):
+        observed["skills_root"] = root
+        return {"skills": []}
+
+    def fake_validate_repository_integrity(root: Path, company_cfg: dict[str, object], skills_cfg: dict[str, object], **kwargs):
+        observed["validated"] = (root, company_cfg, skills_cfg, kwargs)
+
+    monkeypatch.setattr(runtime_service_mod, "load_company_config", fake_load_company_config)
+    monkeypatch.setattr(runtime_service_mod, "load_skills_catalog", fake_load_skills_catalog)
+    monkeypatch.setattr(runtime_service_mod, "validate_repository_integrity", fake_validate_repository_integrity)
+
+    company_cfg, skills_cfg = load_repo_configs(tmp_path)
+
+    assert company_cfg["company"]["name"] == "Repo Runtime"
+    assert skills_cfg == {"skills": []}
+    assert observed["company_root"] == tmp_path
+    assert observed["skills_root"] == tmp_path
+    assert observed["validated"][0] == tmp_path
+
+
+def test_load_dispatch_runtime_resolves_materialized_root(monkeypatch, tmp_path) -> None:
+    observed: dict[str, object] = {}
+    resolved_root = tmp_path / "companies" / "demo"
+
+    def fake_resolve_materialized_company_root(*, root: Path, company_id: str | None, company_root: Path | None):
+        observed["resolve"] = (root, company_id, company_root)
+        return resolved_root
+
+    def fake_load_materialized_company_runtime(runtime_root: Path, *, repo_root: Path):
+        observed["load"] = (runtime_root, repo_root)
+        return {"company": {"name": "Instance Runtime"}}, {"skills": []}
+
+    def fake_validate_repository_integrity(root: Path, company_cfg: dict[str, object], skills_cfg: dict[str, object], **kwargs):
+        observed["validated"] = (root, company_cfg, skills_cfg, kwargs)
+
+    monkeypatch.setattr(runtime_service_mod, "resolve_materialized_company_root", fake_resolve_materialized_company_root)
+    monkeypatch.setattr(runtime_service_mod, "load_materialized_company_runtime", fake_load_materialized_company_runtime)
+    monkeypatch.setattr(runtime_service_mod, "validate_repository_integrity", fake_validate_repository_integrity)
+
+    company_cfg, skills_cfg, runtime_root = load_dispatch_runtime(
+        root=tmp_path,
+        company_id="demo-company",
+        company_root="production/companies/demo-company",
+    )
+
+    assert company_cfg["company"]["name"] == "Instance Runtime"
+    assert skills_cfg == {"skills": []}
+    assert runtime_root == resolved_root
+    assert observed["resolve"] == (tmp_path, "demo-company", Path("production/companies/demo-company"))
+    assert observed["load"] == (resolved_root, tmp_path)
+    assert observed["validated"][3]["extra_definition_roots"] == [resolved_root / "generated"]
+    assert observed["validated"][3]["enforce_department_minimums"] is False
+
+
+def test_dispatch_and_maybe_execute_uses_preloaded_runtime_without_reloading(monkeypatch, tmp_path) -> None:
+    observed: dict[str, object] = {}
+    runtime = RuntimeBundle(
+        company_cfg={"company": {"name": "Preloaded Runtime"}},
+        skills_cfg={"skills": [{"id": "game-core-loop-spec", "department": "game"}]},
+        runtime_root=None,
+    )
+
+    def fail_load_runtime_bundle(**_: object):
+        raise AssertionError("load_runtime_bundle should not run when runtime is preloaded")
+
+    def fake_dispatch(**kwargs):
+        observed["dispatch_kwargs"] = kwargs
+        return _dispatch_result(tmp_path, run_id="run-123")
+
+    monkeypatch.setattr(runtime_service_mod, "load_runtime_bundle", fail_load_runtime_bundle)
+
+    result = dispatch_and_maybe_execute(
+        root=tmp_path,
+        department="game",
+        skill_id="game-core-loop-spec",
+        objective="Ship it",
+        runtime=runtime,
+        execute=False,
+        dispatch_impl=fake_dispatch,
+    )
+
+    assert isinstance(result, DispatchExecutionBundle)
+    assert result.runtime is runtime
+    assert result.execution_result is None
+    assert observed["dispatch_kwargs"]["company_cfg"]["company"]["name"] == "Preloaded Runtime"
+    assert observed["dispatch_kwargs"]["runtime_layout"] is None
+    assert observed["dispatch_kwargs"]["kernel_ctx"] is None
+
+
+def test_dispatch_and_maybe_execute_executes_with_instance_runtime(monkeypatch, tmp_path) -> None:
+    observed: dict[str, object] = {}
+
+    runtime_root = tmp_path / "instance-company"
+
+    def fake_load_runtime_bundle(*, root: Path, company_id: str | None = None, company_root: str | None = None) -> RuntimeBundle:
+        assert root == tmp_path
+        assert company_root == runtime_root.as_posix()
+        return RuntimeBundle(
+            company_cfg={"company": {"name": "Instance Runtime"}},
+            skills_cfg={
+                "skills": [
+                    {"id": "game-core-loop-spec", "department": "game"},
+                ]
+            },
+            runtime_root=runtime_root,
+        )
+
+    def fake_load_or_init_kernel(layout, company_cfg):
+        observed["kernel_layout"] = layout
+        observed["kernel_company"] = company_cfg
+        return SimpleNamespace(org_version_id="v1")
+
+    def fake_dispatch(**kwargs):
+        observed["dispatch_kwargs"] = kwargs
+        return _dispatch_result(tmp_path, run_id="run-456")
+
+    def fake_execute_workflow(**kwargs):
+        observed["execute_kwargs"] = kwargs
+        return SimpleNamespace(
+            transcript_file=tmp_path / "transcript.md",
+            final_output_file=tmp_path / "final.md",
+            group_chat_file=tmp_path / "group.md",
+        )
+
+    monkeypatch.setattr(runtime_service_mod, "load_runtime_bundle", fake_load_runtime_bundle)
+
+    result = dispatch_and_maybe_execute(
+        root=tmp_path,
+        department="game",
+        skill_id="game-core-loop-spec",
+        objective="Execute it",
+        company_root=runtime_root.as_posix(),
+        execute=True,
+        max_tokens=321,
+        temperature=0.7,
+        progress_callback="progress-hook",
+        dispatch_impl=fake_dispatch,
+        execute_workflow_impl=fake_execute_workflow,
+        kernel_loader=fake_load_or_init_kernel,
+    )
+
+    assert result.dispatch_result.run_id == "run-456"
+    assert result.execution_result is not None
+    assert observed["dispatch_kwargs"]["runtime_layout"].company_root == runtime_root
+    assert observed["dispatch_kwargs"]["kernel_ctx"].org_version_id == "v1"
+    assert observed["execute_kwargs"]["skill_cfg"]["id"] == "game-core-loop-spec"
+    assert observed["execute_kwargs"]["runtime_layout"].company_root == runtime_root
+    assert observed["execute_kwargs"]["kernel_ctx"].org_version_id == "v1"
+    assert observed["execute_kwargs"]["max_tokens"] == 321
+    assert observed["execute_kwargs"]["temperature"] == 0.7
+    assert observed["execute_kwargs"]["progress_callback"] == "progress-hook"
+
+
+def test_checkpoint_dispatch_context_requires_complete_dispatch_metadata() -> None:
+    checkpoint_record = {
+        "data": {
+            "run_id": "source-run",
+            "dispatch_context": {
+                "department": "game",
+                "skill_id": "game-core-loop-spec",
+            },
+        }
+    }
+
+    with pytest.raises(ValueError, match="Checkpoint is missing replay/resume dispatch context."):
+        checkpoint_dispatch_context(checkpoint_record)
+
+
+def test_start_recovered_run_reloads_checkpoint_snapshot_and_executes(monkeypatch, tmp_path) -> None:
+    observed: dict[str, object] = {}
+    events: list[str] = []
+    layout = SimpleNamespace(company_root=tmp_path / "company-root", root=tmp_path)
+    ctx = SimpleNamespace(org_version_id="current")
+    checkpoint_record = {
+        "record_id": "checkpoint-run-1-execution",
+        "data": {
+            "checkpoint_id": "checkpoint-run-1-execution",
+            "run_id": "source-run-1",
+            "org_version_id": "v1",
+            "dispatch_context": {
+                "department": "game",
+                "skill_id": "game-core-loop-spec",
+                "objective": "Recover from checkpoint",
+            },
+        },
+    }
+    snapshot_company = {"company": {"name": "Snapshot Runtime"}}
+    snapshot_skills = {"skills": [{"id": "game-core-loop-spec", "department": "game"}]}
+
+    def fake_load_snapshot(company_root: Path, *, org_version_id: str, repo_root: Path):
+        observed["snapshot"] = (company_root, org_version_id, repo_root)
+        return snapshot_company, snapshot_skills
+
+    def fake_kernel_loader(layout_arg, company_cfg_arg, *, org_version_id: str | None = None):
+        observed["kernel"] = (layout_arg, company_cfg_arg, org_version_id)
+        return SimpleNamespace(org_version_id=org_version_id or "current")
+
+    def fake_dispatch(**kwargs):
+        observed["dispatch_kwargs"] = kwargs
+        return _dispatch_result(tmp_path, run_id="run-789")
+
+    def fake_create_replay_lineage(kernel_ctx, *, source_checkpoint_id: str, target_run_id: str, actor: str):
+        observed["lineage_create"] = (kernel_ctx, source_checkpoint_id, target_run_id, actor)
+        return {"record_id": "lineage-1", "data": {"lineage_id": "lineage-1"}}
+
+    def fake_attach_run_lineage(kernel_ctx, **kwargs):
+        observed["attach"] = (kernel_ctx, kwargs)
+
+    def fake_hydrate_run_from_checkpoint(kernel_ctx, **kwargs):
+        observed["hydrate"] = (kernel_ctx, kwargs)
+
+    def fake_annotate_run_incidents_with_resolution(kernel_ctx, **kwargs):
+        events.append("annotate")
+        observed["annotate"] = (kernel_ctx, kwargs)
+
+    def fake_execute_workflow(**kwargs):
+        events.append("execute")
+        observed["execute_kwargs"] = kwargs
+        return SimpleNamespace(
+            transcript_file=tmp_path / "replay-transcript.md",
+            final_output_file=tmp_path / "replay-output.md",
+            group_chat_file=tmp_path / "replay-group.md",
+        )
+
+    monkeypatch.setattr(runtime_service_mod, "load_materialized_company_runtime_snapshot", fake_load_snapshot)
+    monkeypatch.setattr(runtime_service_mod, "create_replay_lineage", fake_create_replay_lineage)
+    monkeypatch.setattr(runtime_service_mod, "attach_run_lineage", fake_attach_run_lineage)
+    monkeypatch.setattr(runtime_service_mod, "hydrate_run_from_checkpoint", fake_hydrate_run_from_checkpoint)
+    monkeypatch.setattr(runtime_service_mod, "annotate_run_incidents_with_resolution", fake_annotate_run_incidents_with_resolution)
+
+    result, lineage, execution = start_recovered_run(
+        root=tmp_path,
+        layout=layout,
+        ctx=ctx,
+        company_cfg={"company": {"name": "Current Runtime"}},
+        skills_cfg={"skills": []},
+        checkpoint_record=checkpoint_record,
+        actor="replay-operator",
+        lineage_kind="replay",
+        execute=True,
+        max_tokens=222,
+        temperature=0.1,
+        dispatch_impl=fake_dispatch,
+        execute_workflow_impl=fake_execute_workflow,
+        kernel_loader=fake_kernel_loader,
+    )
+
+    assert result.run_id == "run-789"
+    assert lineage["record_id"] == "lineage-1"
+    assert execution is not None
+    assert observed["snapshot"] == (layout.company_root, "v1", tmp_path)
+    assert observed["dispatch_kwargs"]["company_cfg"] == snapshot_company
+    assert observed["dispatch_kwargs"]["skills_cfg"] == snapshot_skills
+    assert observed["dispatch_kwargs"]["kernel_ctx"].org_version_id == "v1"
+    assert observed["execute_kwargs"]["company_cfg"] == snapshot_company
+    assert observed["execute_kwargs"]["skill_cfg"]["id"] == "game-core-loop-spec"
+    assert observed["execute_kwargs"]["kernel_ctx"].org_version_id == "v1"
+    assert observed["execute_kwargs"]["max_tokens"] == 222
+    assert observed["execute_kwargs"]["temperature"] == 0.1
+    assert observed["attach"][1]["source_run_id"] == "source-run-1"
+    assert observed["hydrate"][1]["source_checkpoint_id"] == "checkpoint-run-1-execution"
+    assert observed["annotate"][1]["run_id"] == "source-run-1"
+    assert events == ["execute", "annotate"]
+
+
+def test_start_recovered_run_skips_incident_annotation_when_not_executing(monkeypatch, tmp_path) -> None:
+    observed: dict[str, object] = {}
+    layout = SimpleNamespace(company_root=tmp_path / "company-root", root=tmp_path)
+    ctx = SimpleNamespace(org_version_id="current")
+    checkpoint_record = {
+        "record_id": "checkpoint-run-1-execution",
+        "data": {
+            "checkpoint_id": "checkpoint-run-1-execution",
+            "run_id": "source-run-1",
+            "org_version_id": "v1",
+            "dispatch_context": {
+                "department": "game",
+                "skill_id": "game-core-loop-spec",
+                "objective": "Recover from checkpoint",
+            },
+        },
+    }
+    snapshot_company = {"company": {"name": "Snapshot Runtime"}}
+    snapshot_skills = {"skills": [{"id": "game-core-loop-spec", "department": "game"}]}
+
+    def fake_load_snapshot(company_root: Path, *, org_version_id: str, repo_root: Path):
+        observed["snapshot"] = (company_root, org_version_id, repo_root)
+        return snapshot_company, snapshot_skills
+
+    def fake_kernel_loader(layout_arg, company_cfg_arg, *, org_version_id: str | None = None):
+        observed["kernel"] = (layout_arg, company_cfg_arg, org_version_id)
+        return SimpleNamespace(org_version_id=org_version_id or "current")
+
+    def fake_dispatch(**kwargs):
+        observed["dispatch_kwargs"] = kwargs
+        return _dispatch_result(tmp_path, run_id="run-790")
+
+    def fake_create_resume_lineage(kernel_ctx, *, source_checkpoint_id: str, target_run_id: str, actor: str):
+        observed["lineage_create"] = (kernel_ctx, source_checkpoint_id, target_run_id, actor)
+        return {"record_id": "lineage-2", "data": {"lineage_id": "lineage-2"}}
+
+    def fake_attach_run_lineage(kernel_ctx, **kwargs):
+        observed["attach"] = (kernel_ctx, kwargs)
+
+    def fake_hydrate_run_from_checkpoint(kernel_ctx, **kwargs):
+        observed["hydrate"] = (kernel_ctx, kwargs)
+
+    def fake_annotate_run_incidents_with_resolution(kernel_ctx, **kwargs):
+        observed["annotate"] = (kernel_ctx, kwargs)
+
+    def fake_execute_workflow(**kwargs):
+        observed["execute_kwargs"] = kwargs
+        raise AssertionError("execute_workflow should not run when execute=False")
+
+    monkeypatch.setattr(runtime_service_mod, "load_materialized_company_runtime_snapshot", fake_load_snapshot)
+    monkeypatch.setattr(runtime_service_mod, "create_resume_lineage", fake_create_resume_lineage)
+    monkeypatch.setattr(runtime_service_mod, "attach_run_lineage", fake_attach_run_lineage)
+    monkeypatch.setattr(runtime_service_mod, "hydrate_run_from_checkpoint", fake_hydrate_run_from_checkpoint)
+    monkeypatch.setattr(runtime_service_mod, "annotate_run_incidents_with_resolution", fake_annotate_run_incidents_with_resolution)
+
+    result, lineage, execution = start_recovered_run(
+        root=tmp_path,
+        layout=layout,
+        ctx=ctx,
+        company_cfg={"company": {"name": "Current Runtime"}},
+        skills_cfg={"skills": []},
+        checkpoint_record=checkpoint_record,
+        actor="resume-operator",
+        lineage_kind="resume",
+        execute=False,
+        max_tokens=222,
+        temperature=0.1,
+        dispatch_impl=fake_dispatch,
+        execute_workflow_impl=fake_execute_workflow,
+        kernel_loader=fake_kernel_loader,
+    )
+
+    assert result.run_id == "run-790"
+    assert lineage["record_id"] == "lineage-2"
+    assert execution is None
+    assert observed["attach"][1]["source_run_id"] == "source-run-1"
+    assert observed["hydrate"][1]["source_checkpoint_id"] == "checkpoint-run-1-execution"
+    assert "execute_kwargs" not in observed
+    assert "annotate" not in observed
+
+
+def test_start_recovered_run_skips_incident_annotation_when_execution_fails(monkeypatch, tmp_path) -> None:
+    observed: dict[str, object] = {}
+    layout = SimpleNamespace(company_root=tmp_path / "company-root", root=tmp_path)
+    ctx = SimpleNamespace(org_version_id="current")
+    checkpoint_record = {
+        "record_id": "checkpoint-run-1-execution",
+        "data": {
+            "checkpoint_id": "checkpoint-run-1-execution",
+            "run_id": "source-run-1",
+            "org_version_id": "v1",
+            "dispatch_context": {
+                "department": "game",
+                "skill_id": "game-core-loop-spec",
+                "objective": "Recover from checkpoint",
+            },
+        },
+    }
+    snapshot_company = {"company": {"name": "Snapshot Runtime"}}
+    snapshot_skills = {"skills": [{"id": "game-core-loop-spec", "department": "game"}]}
+
+    def fake_load_snapshot(company_root: Path, *, org_version_id: str, repo_root: Path):
+        observed["snapshot"] = (company_root, org_version_id, repo_root)
+        return snapshot_company, snapshot_skills
+
+    def fake_kernel_loader(layout_arg, company_cfg_arg, *, org_version_id: str | None = None):
+        observed["kernel"] = (layout_arg, company_cfg_arg, org_version_id)
+        return SimpleNamespace(org_version_id=org_version_id or "current")
+
+    def fake_dispatch(**kwargs):
+        observed["dispatch_kwargs"] = kwargs
+        return _dispatch_result(tmp_path, run_id="run-791")
+
+    def fake_create_replay_lineage(kernel_ctx, *, source_checkpoint_id: str, target_run_id: str, actor: str):
+        observed["lineage_create"] = (kernel_ctx, source_checkpoint_id, target_run_id, actor)
+        return {"record_id": "lineage-3", "data": {"lineage_id": "lineage-3"}}
+
+    def fake_attach_run_lineage(kernel_ctx, **kwargs):
+        observed["attach"] = (kernel_ctx, kwargs)
+
+    def fake_hydrate_run_from_checkpoint(kernel_ctx, **kwargs):
+        observed["hydrate"] = (kernel_ctx, kwargs)
+
+    def fake_annotate_run_incidents_with_resolution(kernel_ctx, **kwargs):
+        observed["annotate"] = (kernel_ctx, kwargs)
+
+    def fake_execute_workflow(**kwargs):
+        observed["execute_kwargs"] = kwargs
+        raise RuntimeError("execution failed")
+
+    monkeypatch.setattr(runtime_service_mod, "load_materialized_company_runtime_snapshot", fake_load_snapshot)
+    monkeypatch.setattr(runtime_service_mod, "create_replay_lineage", fake_create_replay_lineage)
+    monkeypatch.setattr(runtime_service_mod, "attach_run_lineage", fake_attach_run_lineage)
+    monkeypatch.setattr(runtime_service_mod, "hydrate_run_from_checkpoint", fake_hydrate_run_from_checkpoint)
+    monkeypatch.setattr(runtime_service_mod, "annotate_run_incidents_with_resolution", fake_annotate_run_incidents_with_resolution)
+
+    with pytest.raises(RuntimeError, match="execution failed"):
+        start_recovered_run(
+            root=tmp_path,
+            layout=layout,
+            ctx=ctx,
+            company_cfg={"company": {"name": "Current Runtime"}},
+            skills_cfg={"skills": []},
+            checkpoint_record=checkpoint_record,
+            actor="replay-operator",
+            lineage_kind="replay",
+            execute=True,
+            max_tokens=222,
+            temperature=0.1,
+            dispatch_impl=fake_dispatch,
+            execute_workflow_impl=fake_execute_workflow,
+            kernel_loader=fake_kernel_loader,
+        )
+
+    assert observed["attach"][1]["source_run_id"] == "source-run-1"
+    assert observed["hydrate"][1]["source_checkpoint_id"] == "checkpoint-run-1-execution"
+    assert observed["execute_kwargs"]["run_id"] == "run-791"
+    assert "annotate" not in observed

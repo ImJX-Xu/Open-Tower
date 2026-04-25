@@ -1,0 +1,26 @@
+{
+  "$id": "opentower.platform.schema.memory",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "required": [
+    "memory_id",
+    "memory_type",
+    "company_id",
+    "org_version_id",
+    "owner_scope",
+    "retention_policy",
+    "retrieval_metadata",
+    "source_record_ids"
+  ],
+  "properties": {
+    "memory_id": { "type": "string" },
+    "memory_type": { "type": "string" },
+    "company_id": { "type": "string" },
+    "org_version_id": { "type": "string" },
+    "owner_scope": { "type": "string" },
+    "retention_policy": { "type": "object" },
+    "retrieval_metadata": { "type": "object" },
+    "source_record_ids": { "type": "array", "items": { "type": "string" } }
+  },
+  "additionalProperties": true
+}

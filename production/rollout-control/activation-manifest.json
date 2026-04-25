@@ -1,0 +1,92 @@
+{
+  "families": {
+    "interactive_product_studio": {
+      "activated_at_utc": "2026-01-01T00:00:00+00:00",
+      "activation_state": "active",
+      "family_id": "interactive_product_studio",
+      "fixture_set_id": "current-demo-fixtures",
+      "fixture_version": "2026-01-01T00:00:00+00:00",
+      "last_failed_at_utc": null,
+      "last_passed_at_utc": "2026-01-01T00:00:00+00:00",
+      "last_result_path": null,
+      "last_suite_id": "deterministic-core-safety-v1",
+      "last_suite_run_id": null,
+      "last_suite_status": "passed",
+      "notes": "Bootstrap-activated against deterministic fixture exports.",
+      "required_simulation_suite_ids": [
+        "deterministic-core-safety-v1"
+      ]
+    },
+    "narrative_content_studio": {
+      "activated_at_utc": "2026-01-01T00:00:00+00:00",
+      "activation_state": "active",
+      "family_id": "narrative_content_studio",
+      "fixture_set_id": "current-demo-fixtures",
+      "fixture_version": "2026-01-01T00:00:00+00:00",
+      "last_failed_at_utc": null,
+      "last_passed_at_utc": "2026-01-01T00:00:00+00:00",
+      "last_result_path": null,
+      "last_suite_id": "deterministic-core-safety-v1",
+      "last_suite_run_id": null,
+      "last_suite_status": "passed",
+      "notes": "Bootstrap-activated against deterministic fixture exports.",
+      "required_simulation_suite_ids": [
+        "deterministic-core-safety-v1"
+      ]
+    },
+    "operations_heavy_operator": {
+      "activated_at_utc": "2026-01-01T00:00:00+00:00",
+      "activation_state": "active",
+      "family_id": "operations_heavy_operator",
+      "fixture_set_id": "current-demo-fixtures",
+      "fixture_version": "2026-01-01T00:00:00+00:00",
+      "last_failed_at_utc": null,
+      "last_passed_at_utc": "2026-01-01T00:00:00+00:00",
+      "last_result_path": null,
+      "last_suite_id": "deterministic-core-safety-v1",
+      "last_suite_run_id": null,
+      "last_suite_status": "passed",
+      "notes": "Bootstrap-activated against deterministic fixture exports.",
+      "required_simulation_suite_ids": [
+        "deterministic-core-safety-v1"
+      ]
+    },
+    "project_delivery_firm": {
+      "activated_at_utc": "2026-01-01T00:00:00+00:00",
+      "activation_state": "active",
+      "family_id": "project_delivery_firm",
+      "fixture_set_id": "current-demo-fixtures",
+      "fixture_version": "2026-01-01T00:00:00+00:00",
+      "last_failed_at_utc": null,
+      "last_passed_at_utc": "2026-01-01T00:00:00+00:00",
+      "last_result_path": null,
+      "last_suite_id": "deterministic-core-safety-v1",
+      "last_suite_run_id": null,
+      "last_suite_status": "passed",
+      "notes": "Bootstrap-activated against deterministic fixture exports.",
+      "required_simulation_suite_ids": [
+        "deterministic-core-safety-v1"
+      ]
+    },
+    "regulated_analysis_risk": {
+      "activated_at_utc": "2026-01-01T00:00:00+00:00",
+      "activation_state": "active",
+      "family_id": "regulated_analysis_risk",
+      "fixture_set_id": "current-demo-fixtures",
+      "fixture_version": "2026-01-01T00:00:00+00:00",
+      "last_failed_at_utc": null,
+      "last_passed_at_utc": "2026-01-01T00:00:00+00:00",
+      "last_result_path": null,
+      "last_suite_id": "deterministic-core-safety-v1",
+      "last_suite_run_id": null,
+      "last_suite_status": "passed",
+      "notes": "Bootstrap-activated against deterministic fixture exports.",
+      "required_simulation_suite_ids": [
+        "deterministic-core-safety-v1"
+      ]
+    }
+  },
+  "fixture_set_id": "current-demo-fixtures",
+  "fixture_version": "2026-01-01T00:00:00+00:00",
+  "generated_at_utc": "2026-01-01T00:00:00+00:00"
+}

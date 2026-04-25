@@ -1,0 +1,26 @@
+{
+  "$id": "opentower.platform.schema.budget",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "required": [
+    "budget_id",
+    "scope",
+    "resource_type",
+    "limit",
+    "current_usage",
+    "policy_tier",
+    "owner_role",
+    "reset_window"
+  ],
+  "properties": {
+    "budget_id": { "type": "string" },
+    "scope": { "type": "string" },
+    "resource_type": { "type": "string" },
+    "limit": { "type": "number" },
+    "current_usage": { "type": "number" },
+    "policy_tier": { "type": "string" },
+    "owner_role": { "type": "string" },
+    "reset_window": { "type": "string" }
+  },
+  "additionalProperties": true
+}
