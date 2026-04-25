@@ -23,7 +23,10 @@
     "evidence_contract",
     "policy_constraints",
     "review_gates",
-    "skill_catalog"
+    "skill_catalog",
+    "tool_catalog",
+    "tool_bindings",
+    "tool_readiness"
   ],
   "properties": {
     "blueprint_id": { "type": "string", "minLength": 1 },
@@ -313,6 +316,128 @@
         }
       },
       "additionalProperties": true
+    },
+    "tool_catalog": {
+      "type": "object",
+      "required": ["tools"],
+      "properties": {
+        "tools": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "required": [
+              "id",
+              "source_tool_id",
+              "selected_family",
+              "kind",
+              "strategy",
+              "source_type",
+              "summary",
+              "capabilities",
+              "required_runtime",
+              "required_credentials",
+              "readiness",
+              "validation_status",
+              "missing_requirements"
+            ],
+            "properties": {
+              "id": { "type": "string", "minLength": 1 },
+              "source_tool_id": { "type": "string", "minLength": 1 },
+              "selected_family": { "type": "string", "minLength": 1 },
+              "kind": { "type": "string", "minLength": 1 },
+              "strategy": { "type": "string", "minLength": 1 },
+              "source_type": { "type": "string", "minLength": 1 },
+              "summary": { "type": "string", "minLength": 1 },
+              "capabilities": {
+                "type": "array",
+                "minItems": 1,
+                "items": { "type": "string", "minLength": 1 }
+              },
+              "required_runtime": {
+                "type": "array",
+                "minItems": 1,
+                "items": { "type": "string", "minLength": 1 }
+              },
+              "required_credentials": {
+                "type": "array",
+                "items": { "type": "string", "minLength": 1 }
+              },
+              "readiness": { "type": "string", "minLength": 1 },
+              "validation_status": { "type": "string", "minLength": 1 },
+              "missing_requirements": {
+                "type": "array",
+                "minItems": 1,
+                "items": { "type": "string", "minLength": 1 }
+              }
+            },
+            "additionalProperties": true
+          }
+        }
+      },
+      "additionalProperties": true
+    },
+    "tool_bindings": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": [
+          "binding_id",
+          "tool_id",
+          "selected_family",
+          "binding_state",
+          "binding_target",
+          "resolution_source",
+          "missing_requirements"
+        ],
+        "properties": {
+          "binding_id": { "type": "string", "minLength": 1 },
+          "tool_id": { "type": "string", "minLength": 1 },
+          "selected_family": { "type": "string", "minLength": 1 },
+          "binding_state": { "type": "string", "minLength": 1 },
+          "binding_target": { "type": "string", "minLength": 1 },
+          "resolution_source": { "type": "string", "minLength": 1 },
+          "missing_requirements": {
+            "type": "array",
+            "minItems": 1,
+            "items": { "type": "string", "minLength": 1 }
+          }
+        },
+        "additionalProperties": true
+      }
+    },
+    "tool_readiness": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": [
+          "tool_id",
+          "selected_family",
+          "status",
+          "validation_status",
+          "missing_requirements",
+          "notes"
+        ],
+        "properties": {
+          "tool_id": { "type": "string", "minLength": 1 },
+          "selected_family": { "type": "string", "minLength": 1 },
+          "status": { "type": "string", "minLength": 1 },
+          "validation_status": { "type": "string", "minLength": 1 },
+          "missing_requirements": {
+            "type": "array",
+            "minItems": 1,
+            "items": { "type": "string", "minLength": 1 }
+          },
+          "notes": {
+            "type": "array",
+            "minItems": 1,
+            "items": { "type": "string", "minLength": 1 }
+          }
+        },
+        "additionalProperties": true
+      }
     }
   },
   "additionalProperties": true

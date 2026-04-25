@@ -56,7 +56,12 @@ from opentower_cli.collaboration_kernel import (
     upsert_authoritative_record,
     write_memory_entry,
 )
-from opentower_cli.company_builder import build_company_blueprint, discover_company_architecture, validate_blueprint
+from opentower_cli.company_builder import (
+    build_company_blueprint,
+    discover_company_architecture,
+    instantiate_company_from_blueprint,
+    validate_blueprint,
+)
 from opentower_cli.config_loader import load_company_config, load_skills_catalog, validate_repository_integrity
 from opentower_cli.engine import dispatch, list_agents, list_workflows
 from opentower_cli.migration_adapter import (
@@ -530,6 +535,43 @@ def test_skill_catalog_module_filters_and_requires_skill() -> None:
 
     with pytest.raises(ValueError, match="Unknown skill 'game-core-loop-spec' for department 'finance'"):
         require_skill_config(skills_cfg, department="finance", skill_id="game-core-loop-spec")
+
+
+def test_blueprint_tool_catalog_and_instance_runtime_files(tmp_path) -> None:
+    root = repo_root()
+    company = load_company_config(root)
+    skills = load_skills_catalog(root)
+    blueprint = build_company_blueprint(
+        root=root,
+        brief={
+            "company_name": "Tool Ready Studio",
+            "business_type": "product",
+            "delivery_model": "platform",
+            "regulation_level": "medium",
+            "primary_artifacts": ["spec", "prototype", "build"],
+        },
+        company_cfg=company,
+        skills_cfg=skills,
+    )
+
+    tool_rows = blueprint["tool_catalog"]["tools"]
+    assert tool_rows
+    assert {row["source_tool_id"] for row in tool_rows} >= {"filesystem", "git"}
+    assert {row["id"] for row in tool_rows} == {row["tool_id"] for row in blueprint["tool_bindings"]}
+    assert {row["id"] for row in tool_rows} == {row["tool_id"] for row in blueprint["tool_readiness"]}
+
+    instance_root = instantiate_company_from_blueprint(
+        root=root,
+        blueprint=blueprint,
+        output_root=tmp_path / "companies",
+    )
+    persisted_tool_catalog = json.loads((instance_root / "org-versions" / "v1" / "tool-catalog.json").read_text(encoding="utf-8"))
+    persisted_tool_bindings = json.loads((instance_root / "runtime" / "tool-bindings.json").read_text(encoding="utf-8"))
+    persisted_tool_readiness = json.loads((instance_root / "runtime" / "tool-readiness.json").read_text(encoding="utf-8"))
+
+    assert persisted_tool_catalog["tools"] == blueprint["tool_catalog"]["tools"]
+    assert persisted_tool_bindings["tool_bindings"] == blueprint["tool_bindings"]
+    assert persisted_tool_readiness["tool_readiness"] == blueprint["tool_readiness"]
 
 
 def test_build_migration_audit_reports_current_demo_shape() -> None:
@@ -4917,6 +4959,22 @@ def test_schema_validator_rejects_invalid_payloads_and_blueprint_contract_breaks
     minimum_break_blueprint["operating_loop_templates"][0]["stage_order"] = -1
     with pytest.raises(ValueError, match="number must be >= 0"):
         validate_blueprint(root, minimum_break_blueprint)
+
+    missing_tool_catalog_blueprint = build_company_blueprint(
+        root=root,
+        brief={
+            "company_name": "Missing Tool Catalog",
+            "business_type": "product",
+            "delivery_model": "product",
+            "regulation_level": "medium",
+            "primary_artifacts": ["spec", "prototype"],
+        },
+        company_cfg=company,
+        skills_cfg=skills,
+    )
+    missing_tool_catalog_blueprint.pop("tool_catalog")
+    with pytest.raises(ValueError, match="Schema validation failed for blueprint"):
+        validate_blueprint(root, missing_tool_catalog_blueprint)
 
 
 def test_execute_workflow_persists_kernel_state_for_generated_instance(tmp_path) -> None:

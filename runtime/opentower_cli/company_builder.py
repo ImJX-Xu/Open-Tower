@@ -17,6 +17,7 @@ from .platform_bootstrap import INSTANCE_SKELETON_DIRS
 from .reference_library import combined_reference_entries
 from .rollout_control import require_family_activation
 from .schema_validator import validate_payload
+from .tool_catalog import build_family_tool_catalog, default_tool_bindings, default_tool_readiness
 
 
 LEGACY_DEPARTMENT_IDS = {"game", "finance", "drama"}
@@ -1168,6 +1169,42 @@ def validate_blueprint(root: Path, blueprint: dict[str, Any]) -> None:
         raise ValueError(f"Blueprint skill catalog is missing operating loop coverage for: {', '.join(missing_loops)}")
     if loop_ids != {template_loop_id}:
         raise ValueError(f"Blueprint skill catalog contains conflicting loop_ids: {sorted(loop_ids)}")
+    tool_rows = blueprint.get("tool_catalog", {}).get("tools", [])
+    binding_rows = blueprint.get("tool_bindings", [])
+    readiness_rows = blueprint.get("tool_readiness", [])
+    if not isinstance(tool_rows, list):
+        raise ValueError("Blueprint tool_catalog.tools must be a list")
+    if not isinstance(binding_rows, list):
+        raise ValueError("Blueprint tool_bindings must be a list")
+    if not isinstance(readiness_rows, list):
+        raise ValueError("Blueprint tool_readiness must be a list")
+    tool_ids = {
+        str(row.get("id", "")).strip()
+        for row in tool_rows
+        if isinstance(row, dict) and str(row.get("id", "")).strip()
+    }
+    binding_tool_ids = {
+        str(row.get("tool_id", "")).strip()
+        for row in binding_rows
+        if isinstance(row, dict) and str(row.get("tool_id", "")).strip()
+    }
+    readiness_tool_ids = {
+        str(row.get("tool_id", "")).strip()
+        for row in readiness_rows
+        if isinstance(row, dict) and str(row.get("tool_id", "")).strip()
+    }
+    if tool_ids != binding_tool_ids:
+        raise ValueError("Blueprint tool_bindings must align with tool_catalog tool ids")
+    if tool_ids != readiness_tool_ids:
+        raise ValueError("Blueprint tool_readiness must align with tool_catalog tool ids")
+    for row in tool_rows:
+        if not isinstance(row, dict):
+            continue
+        row_selected_family = str(row.get("selected_family", "")).strip()
+        if row_selected_family != selected_family:
+            raise ValueError(
+                f"Blueprint tool '{row.get('id')}' selected_family does not match blueprint selected_family"
+            )
 
 
 def _generated_skill_rows(
@@ -1329,6 +1366,9 @@ def build_company_blueprint(
         source_skill_rows=source_skill_rows,
         agent_id_map=agent_id_map,
     )
+    generated_tool_rows = build_family_tool_catalog(company_id=company_id, family_id=family_id)
+    generated_tool_bindings = default_tool_bindings(generated_tool_rows)
+    generated_tool_readiness = default_tool_readiness(generated_tool_rows)
     operating_loop_templates = _operating_loop_templates(company_id=company_id, family_id=family_id)
 
     owner = agent_id_map[source_owner]
@@ -1446,11 +1486,17 @@ def build_company_blueprint(
                 "active_session": "runs/session-state/active.md",
                 "active_org_version": "active-org-version.json",
                 "skill_catalog": "org-versions/v1/skill-catalog.json",
+                "tool_catalog": "org-versions/v1/tool-catalog.json",
+                "tool_bindings": "runtime/tool-bindings.json",
+                "tool_readiness": "runtime/tool-readiness.json",
             },
             "memory_layers": list(INSTANCE_SKELETON_DIRS[-4:]),
             "org_version_id": "v1",
         },
         "skill_catalog": {"skills": generated_skill_rows},
+        "tool_catalog": {"tools": generated_tool_rows},
+        "tool_bindings": generated_tool_bindings,
+        "tool_readiness": generated_tool_readiness,
         "brief": normalized,
         "generated_definitions": {
             "agents": _generated_agent_docs_payload(role_charters),
@@ -1616,7 +1662,11 @@ def instantiate_company_from_blueprint(
     _write_json(company_root / "lifecycle.json", lifecycle_payload)
     _write_json(company_root / "org-versions" / "v1" / "blueprint.json", normalized_blueprint)
     _write_json(company_root / "org-versions" / "v1" / "skill-catalog.json", normalized_blueprint["skill_catalog"])
+    _write_json(company_root / "org-versions" / "v1" / "tool-catalog.json", normalized_blueprint["tool_catalog"])
     _write_json(company_root / "compatibility" / "skill-catalog.json", normalized_blueprint["skill_catalog"])
+    _write_json(company_root / "compatibility" / "tool-catalog.json", normalized_blueprint["tool_catalog"])
+    _write_json(company_root / "runtime" / "tool-bindings.json", {"tool_bindings": normalized_blueprint["tool_bindings"]})
+    _write_json(company_root / "runtime" / "tool-readiness.json", {"tool_readiness": normalized_blueprint["tool_readiness"]})
     _write_json(
         company_root / "compatibility" / "reference-match.json",
         {

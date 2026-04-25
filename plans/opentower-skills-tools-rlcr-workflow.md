@@ -215,7 +215,10 @@ python -m opentower_cli humanize-gate
 
 ### Current Blocker
 
-当前 `D:\\Code\\opentowerBE` 不是 Git top-level；实际 top-level 是 `D:\\Code`。在这个状态下不建议直接启动 RLCR 主 loop，否则 review/gate 会绑定到更大的父仓库工作树，而不是仅绑定当前项目。
+原先的 Git 边界问题已经解除：`D:\\Code\\opentowerBE` 现在已经初始化为独立 Git 仓库，可以单独承载 RLCR loop。当前剩余阻塞主要变成两类：
+
+- `bitlesson-selector` 在当前 Windows Git Bash 运行时里还没有稳定跑通，需要单独修正工具链
+- skills/tools 主链仍处于“先接入结构、后接入执行”的推进阶段，Round 0 只先落最小 tools 骨架
 
 ### RLCR Readiness Criteria
 
