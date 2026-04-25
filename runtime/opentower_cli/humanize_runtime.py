@@ -324,12 +324,15 @@ def _bitlesson_delta_error(summary_text: str, *, allow_empty_none: bool) -> str 
     return None
 
 
-def _large_files(root: Path) -> list[tuple[str, int]]:
-    proc = _git(root, "ls-files", check=False)
-    tracked = [line.strip() for line in proc.stdout.splitlines() if line.strip()]
+def _large_files(root: Path, status_lines: list[str]) -> list[tuple[str, int]]:
     offenders: list[tuple[str, int]] = []
-    for rel in tracked:
-        path = root / rel
+    for raw_line in status_lines:
+        if len(raw_line) < 4:
+            continue
+        rel = raw_line[3:]
+        if " -> " in rel:
+            rel = rel.split(" -> ", 1)[1]
+        path = root / rel.strip()
         if not path.is_file():
             continue
         if path.suffix.lower() not in CODE_FILE_SUFFIXES:
@@ -559,7 +562,8 @@ def gate_rlcr(root: Path) -> int:
             f"Loop: BitLesson Delta invalid (round {round_number})",
             bitlesson_error,
         )
-    offenders = _large_files(root)
+    dirty = _git_status(root)
+    offenders = _large_files(root, dirty)
     if offenders:
         detail_lines = [
             "# Large Files Detected",
@@ -573,7 +577,6 @@ def gate_rlcr(root: Path) -> int:
             "Loop: Blocked - large files detected (>2000 lines), please split into smaller modules",
             "\n".join(detail_lines),
         )
-    dirty = _git_status(root)
     if dirty:
         return _print_block("Loop: Blocked - git working tree is not clean", "\n".join(dirty))
 
