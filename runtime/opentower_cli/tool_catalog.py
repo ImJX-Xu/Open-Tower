@@ -11,6 +11,11 @@ from .catalog_contract import (
     DEFAULT_TOOL_VALIDATION_STATUS,
     build_catalog_contract_fields,
 )
+from .online_discovery import (
+    REMOTE_TOOL_PROVIDER_ID,
+    discover_online_tool_candidate,
+    probe_online_tool_candidate,
+)
 from .strategy_selector import tool_strategy_decision
 
 
@@ -161,6 +166,14 @@ def _binding_target_for_tool(*, source_tool_id: str, repo_root: Path, company_ro
     return f"external://{source_tool_id}"
 
 
+def _tool_discovery_payload(row: dict[str, Any]) -> dict[str, Any]:
+    provenance = row.get("provenance", {})
+    if not isinstance(provenance, dict):
+        return {}
+    payload = provenance.get("online_discovery", {})
+    return payload if isinstance(payload, dict) else {}
+
+
 def build_family_tool_catalog(
     *,
     company_id: str,
@@ -181,6 +194,18 @@ def build_family_tool_catalog(
             required_runtime=list(seed["required_runtime"]),
             required_credentials=list(seed["required_credentials"]),
         )
+        discovery_payload = discover_online_tool_candidate(
+            family_id=family_id,
+            seed_id=seed_id,
+            brief=effective_brief,
+            strategy=str(decision.get("strategy", "")).strip(),
+            discovered_at_utc=validated_at_utc,
+        )
+        source_type = str(decision.get("source_type", DEFAULT_TOOL_SOURCE_TYPE)).strip() or DEFAULT_TOOL_SOURCE_TYPE
+        source_id = str(decision.get("source_id", seed_id)).strip() or seed_id
+        if discovery_payload:
+            source_type = str(discovery_payload.get("source_type", source_type)).strip() or source_type
+            source_id = str(discovery_payload.get("candidate_id", source_id)).strip() or source_id
         rows.append(
             {
                 "id": f"{company_id}-{seed_id}",
@@ -192,12 +217,23 @@ def build_family_tool_catalog(
                 "required_runtime": list(seed["required_runtime"]),
                 "required_credentials": list(seed["required_credentials"]),
                 "missing_requirements": [DEFAULT_TOOL_MISSING_REQUIREMENT],
+                "discovery_provider_id": str(discovery_payload.get("provider_id", "")).strip() if discovery_payload else "",
+                "binding_target_hint": str(discovery_payload.get("binding_target", "")).strip() if discovery_payload else "",
+                "installation_hints": (
+                    [
+                        str(item).strip()
+                        for item in discovery_payload.get("installation_hints", [])
+                        if str(item).strip()
+                    ]
+                    if discovery_payload
+                    else []
+                ),
                 **build_catalog_contract_fields(
                     company_id=company_id,
                     selected_family=family_id,
                     strategy=str(decision.get("strategy", DEFAULT_TOOL_STRATEGY)).strip() or DEFAULT_TOOL_STRATEGY,
-                    source_type=str(decision.get("source_type", DEFAULT_TOOL_SOURCE_TYPE)).strip() or DEFAULT_TOOL_SOURCE_TYPE,
-                    source_id=str(decision.get("source_id", seed_id)).strip() or seed_id,
+                    source_type=source_type,
+                    source_id=source_id,
                     readiness=DEFAULT_TOOL_READINESS,
                     validation_status=DEFAULT_TOOL_VALIDATION_STATUS,
                     validated_at_utc=validated_at_utc,
@@ -215,6 +251,7 @@ def build_family_tool_catalog(
                             if isinstance(decision.get("strategy_inputs"), dict)
                             else {}
                         ),
+                        "online_discovery": discovery_payload,
                     },
                 ),
             }
@@ -297,13 +334,43 @@ def materialize_tool_runtime(
             else:
                 missing_requirements.append(f"missing_credential:{credential}")
 
-        binding_target = _binding_target_for_tool(
-            source_tool_id=source_tool_id,
-            repo_root=repo_root,
-            company_root=company_root,
+        discovery_payload = _tool_discovery_payload(row)
+        discovery_probe = probe_online_tool_candidate(
+            discovery_payload,
+            network_enabled=_network_access_enabled(),
+        )
+        binding_target = (
+            str(discovery_probe.get("binding_target", "")).strip()
+            or _binding_target_for_tool(
+                source_tool_id=source_tool_id,
+                repo_root=repo_root,
+                company_root=company_root,
+            )
+        )
+        notes.extend(
+            [
+                str(item).strip()
+                for item in discovery_probe.get("notes", [])
+                if str(item).strip()
+            ]
+        )
+        notes.extend(
+            [
+                f"install_hint={str(item).strip()}"
+                for item in discovery_probe.get("installation_hints", [])
+                if str(item).strip()
+            ]
+        )
+        missing_requirements.extend(
+            [
+                str(item).strip()
+                for item in discovery_probe.get("missing_requirements", [])
+                if str(item).strip()
+            ]
         )
         if not binding_target:
             missing_requirements.append("binding_target_unresolved")
+        missing_requirements = list(dict.fromkeys(missing_requirements))
 
         if not missing_requirements:
             binding_state = "bound"
@@ -327,12 +394,26 @@ def materialize_tool_runtime(
             "readiness": readiness,
             "validation_status": validation_status,
             "last_validated_at": validated_at_utc,
+            "discovery_provider_id": str(discovery_probe.get("provider_id", "")).strip() or str(row.get("discovery_provider_id", "")).strip(),
+            "binding_target_hint": str(row.get("binding_target_hint", "")).strip(),
+            "installation_hints": [
+                str(item).strip()
+                for item in row.get("installation_hints", [])
+                if str(item).strip()
+            ],
             "provenance": {
                 **(row.get("provenance", {}) if isinstance(row.get("provenance"), dict) else {}),
                 "materialized_at_utc": validated_at_utc,
                 "materialization_source": INSTANCE_PROBE_SOURCE,
                 "binding_target": binding_target,
                 "binding_state": binding_state,
+                "remote_probe": {
+                    "provider_id": str(discovery_probe.get("provider_id", "")).strip() or REMOTE_TOOL_PROVIDER_ID,
+                    "candidate_id": str(discovery_probe.get("candidate_id", "")).strip(),
+                    "probe_status": str(discovery_probe.get("probe_status", "")).strip(),
+                }
+                if discovery_probe
+                else {},
             },
         }
         materialized_catalog.append(catalog_row)
@@ -343,10 +424,18 @@ def materialize_tool_runtime(
                 "selected_family": selected_family,
                 "binding_state": binding_state,
                 "binding_target": binding_target or "pending-resolution",
-                "resolution_source": INSTANCE_PROBE_SOURCE,
+                "resolution_source": str(discovery_probe.get("resolution_source", "")).strip() or INSTANCE_PROBE_SOURCE,
                 "missing_requirements": list(missing_requirements),
                 "notes": list(notes),
                 "last_validated_at": validated_at_utc,
+                "provider_id": str(discovery_probe.get("provider_id", "")).strip() or str(row.get("discovery_provider_id", "")).strip(),
+                "discovery_candidate_id": str(discovery_probe.get("candidate_id", "")).strip(),
+                "installation_hints": [
+                    str(item).strip()
+                    for item in discovery_probe.get("installation_hints", [])
+                    if str(item).strip()
+                ],
+                "remote_probe_status": str(discovery_probe.get("probe_status", "")).strip(),
             }
         )
         materialized_readiness.append(
@@ -358,6 +447,9 @@ def materialize_tool_runtime(
                 "missing_requirements": list(missing_requirements),
                 "notes": list(notes),
                 "last_validated_at": validated_at_utc,
+                "provider_id": str(discovery_probe.get("provider_id", "")).strip() or str(row.get("discovery_provider_id", "")).strip(),
+                "discovery_candidate_id": str(discovery_probe.get("candidate_id", "")).strip(),
+                "remote_probe_status": str(discovery_probe.get("probe_status", "")).strip(),
             }
         )
     return materialized_catalog, materialized_bindings, materialized_readiness

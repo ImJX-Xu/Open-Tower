@@ -26,6 +26,7 @@ from opentower_cli.collaboration_kernel import (
     apply_reorg,
     apply_governance_proposal,
     budget_report,
+    build_tooling_remediation_candidates,
     create_replay_lineage,
     create_resume_lineage,
     inspect_checkpoint,
@@ -632,6 +633,92 @@ def test_build_company_blueprint_selects_runtime_strategies_from_constraints() -
     assert tool_by_source["browser-docs"]["strategy"] == "online_search"
     assert tool_by_source["spreadsheet-sql"]["strategy"] == "local_search"
     assert tool_by_source["market-data"]["provenance"]["strategy_inputs"]["require_online"] is True
+    assert any(
+        str(reference.get("provenance", {}).get("source", "")).strip() == "online_registry"
+        for reference in blueprint["matched_references"]
+        if isinstance(reference, dict)
+    )
+
+
+def test_build_company_blueprint_discovers_remote_reference_entries_for_online_skill_search() -> None:
+    root = repo_root()
+    company = load_company_config(root)
+    skills = load_skills_catalog(root)
+    blueprint = build_company_blueprint(
+        root=root,
+        brief={
+            "company_name": "Remote Reference Forge",
+            "business_type": "product",
+            "delivery_model": "platform",
+            "regulation_level": "medium",
+            "primary_artifacts": ["spec", "telemetry"],
+            "constraints": {
+                "require_online_skill_search": True,
+            },
+        },
+        company_cfg=company,
+        skills_cfg=skills,
+    )
+
+    remote_references = [
+        row
+        for row in blueprint["matched_references"]
+        if isinstance(row, dict)
+        and str(row.get("provenance", {}).get("source", "")).strip() == "online_registry"
+    ]
+    assert remote_references
+    assert blueprint["primary_reference"]["reference_id"].endswith("-online")
+    assert all(row["strategy"] == "online_search" for row in blueprint["skill_catalog"]["skills"])
+
+
+def test_instantiate_company_persists_online_tool_discovery_probe(tmp_path, monkeypatch) -> None:
+    root = repo_root()
+    monkeypatch.setenv("OPENTOWER_MARKET_DATA_API_KEY", "synthetic-key")
+    company = load_company_config(root)
+    skills = load_skills_catalog(root)
+    blueprint = build_company_blueprint(
+        root=root,
+        brief={
+            "company_name": "Online Tool Probe Forge",
+            "business_type": "finance",
+            "delivery_model": "analysis",
+            "regulation_level": "high",
+            "primary_artifacts": ["memo", "risk_report"],
+            "constraints": {
+                "require_online_tool_search": True,
+            },
+        },
+        company_cfg=company,
+        skills_cfg=skills,
+    )
+    instance_root = instantiate_company_from_blueprint(
+        root=root,
+        blueprint=blueprint,
+        output_root=tmp_path / "companies",
+    )
+
+    persisted_tool_catalog = json.loads((instance_root / "org-versions" / "v1" / "tool-catalog.json").read_text(encoding="utf-8"))
+    persisted_tool_bindings = json.loads((instance_root / "runtime" / "tool-bindings.json").read_text(encoding="utf-8"))
+    persisted_tool_readiness = json.loads((instance_root / "runtime" / "tool-readiness.json").read_text(encoding="utf-8"))
+
+    discovered_rows = [
+        row
+        for row in persisted_tool_catalog["tools"]
+        if isinstance(row, dict) and str(row.get("discovery_provider_id", "")).strip()
+    ]
+    assert discovered_rows
+    assert any(str(row.get("binding_target_hint", "")).startswith("https://") for row in discovered_rows)
+    assert any(
+        str(row.get("resolution_source", "")).strip() == "online_registry_probe"
+        and str(row.get("remote_probe_status", "")).strip() == "reachable"
+        for row in persisted_tool_bindings["tool_bindings"]
+        if isinstance(row, dict) and str(row.get("provider_id", "")).strip()
+    )
+    assert any(
+        str(row.get("remote_probe_status", "")).strip() == "reachable"
+        for row in persisted_tool_readiness["tool_readiness"]
+        if isinstance(row, dict) and str(row.get("provider_id", "")).strip()
+    )
 
 
 def test_load_materialized_runtime_rejects_invalid_generated_tool_definition(tmp_path) -> None:
@@ -3656,6 +3743,14 @@ def test_run_simulations_records_required_negative_paths(tmp_path) -> None:
     by_case = {row["case_id"]: row for row in payload["cases"]}
     assert by_case["conflict_escalation"]["details"]["conflict_status"] == "escalated"
     assert "Budget gate blocked action" in by_case["budget_exhaustion"]["details"]["error"]
+    assert by_case["local_tool_search_hit"]["details"]["tool_ids"]
+    assert by_case["online_tool_discovery_hit"]["details"]["binding_targets"]
+    assert any(
+        str(item).startswith("missing_credential:")
+        for item in by_case["tool_readiness_missing_credentials"]["details"]["missing_requirements"]
+    )
+    assert by_case["budget_exhaustion_under_tool_execution"]["details"]["incident_ids"]
+    assert by_case["evidence_missing_after_tool_run"]["details"]["tooling_artifact_ids"]
     assert ["policy-v1"] not in by_case["stale_memory_retrieval"]["details"]["retrieved_sources"]
     assert by_case["unsupported_claims"]["details"]["incident_root_cause"] == "unsupported_claims"
     assert by_case["missing_multimodal_artifacts"]["details"]["provided_artifact_type"] == "image"
@@ -9282,6 +9377,95 @@ def test_execute_workflow_blocks_when_external_tool_quota_blocks_required_toolin
 
     log_payload = json.loads((instance_root / "logs" / "session-logs" / f"{dispatch_result.run_id}.json").read_text(encoding="utf-8"))
     assert log_payload["execution"]["blocked_by_tooling"] is True
+
+
+def test_propose_reorg_consumes_tooling_remediation_candidates(tmp_path) -> None:
+    root = repo_root()
+    instance_root, instance_company, instance_skills = create_generated_instance(
+        root=root,
+        tmp_path=tmp_path,
+        company_name="Tooling Remediation Reorg Forge",
+        business_type="finance",
+        delivery_model="analysis",
+        regulation_level="high",
+        primary_artifacts=["memo", "risk_report"],
+    )
+    base_skill = instance_skills["skills"][0]
+    skill_cfg = {
+        **base_skill,
+        "tool_policy": {
+            "execution_mode": "required",
+            "required_tool_capabilities": ["news_search"],
+        },
+    }
+    layout = instance_runtime_layout(instance_root)
+    dispatch_result = dispatch(
+        company_cfg=instance_company,
+        skills_cfg={"skills": [skill_cfg]},
+        department=skill_cfg["department"],
+        skill_id=skill_cfg["id"],
+        objective="Create tooling remediation evidence",
+        root=root,
+        runtime_layout=layout,
+    )
+    ctx = load_or_init_kernel(layout, instance_company)
+    external_quota_budget = next(
+        row for row in budget_report(ctx)
+        if row["scope"] == "company" and row["resource_type"] == "external_tool_quota"
+    )
+    update_budget_definition(
+        ctx,
+        budget_id=external_quota_budget["budget_id"],
+        actor=ctx.owner_role,
+        changes={"limit": 1.0},
+    )
+
+    with pytest.raises(ToolBrokerBlockedError):
+        execute_workflow(
+            repo_root=root,
+            company_cfg=instance_company,
+            skill_cfg=skill_cfg,
+            department=skill_cfg["department"],
+            objective="Create tooling remediation evidence",
+            run_id=dispatch_result.run_id,
+            client=object(),
+            runtime_layout=layout,
+        )
+
+    remediation_records = build_tooling_remediation_candidates(
+        ctx,
+        actor="tooling-remediation-analyst",
+        scope_type="company",
+    )
+    assert remediation_records
+    assert any(
+        str(record.get("data", {}).get("candidate_type", "")).strip() == "strategy_switch"
+        for record in remediation_records
+        if isinstance(record, dict)
+    )
+
+    current_org = json.loads(ctx.view_path("org_shape_record").read_text(encoding="utf-8"))["records"]["org-shape-current"]
+    proposal = propose_reorg(
+        ctx,
+        actor="tooling-remediation-analyst",
+        change_type="tooling_governance",
+        rationale="Escalate repeated tooling failures into the governed reorg loop.",
+        expected_kpi_impact={"throughput_delta": 0.02},
+        rollback_plan={"steps": ["restore previous org snapshot"]},
+        changes={
+            "org_graph": current_org["data"]["org_graph"],
+            "role_charters": current_org["data"]["role_charters"],
+            "decision_rights": current_org["data"]["decision_rights"],
+        },
+        evidence_scope_type="company",
+    )
+
+    assert proposal["ledger_evidence"]["tooling_recommendation_ids"]
+    assert proposal["tooling_recommendations"]
+    assert any(
+        recommendation["candidate_type"] == "strategy_switch"
+        for recommendation in proposal["tooling_recommendations"]
+    )
 
 
 def test_execute_workflow_emits_progress_events(tmp_path) -> None:

@@ -19,6 +19,10 @@ from .catalog_contract import (
     build_catalog_contract_fields,
 )
 from .migration_adapter import _runtime_departments
+from .online_discovery import (
+    discover_online_reference_entries,
+    merge_reference_matches,
+)
 from .path_compat import ensure_safe_path_component, path_from_user_input
 from .platform_bootstrap import INSTANCE_SKELETON_DIRS
 from .reference_library import combined_reference_entries
@@ -838,7 +842,7 @@ def _reference_matches(
     brief: dict[str, Any],
     constraints: dict[str, Any],
 ) -> list[dict[str, Any]]:
-    matches = [
+    local_matches = [
         row
         for row in combined_reference_entries(
             root=root,
@@ -849,18 +853,28 @@ def _reference_matches(
         )
         if row["proposed_family"] == selected_family
     ]
-    matches = [
-        row for row in matches
+    local_matches = [
+        row for row in local_matches
         if not _reference_conflicts_with_brief(row, selected_family=selected_family, brief=brief)
     ]
-    matches = [
-        row for row in matches
+    local_matches = [
+        row for row in local_matches
         if _reference_can_seed_runtime(
             row,
             company_cfg=company_cfg,
             skills_cfg=skills_cfg,
         )
     ]
+    online_matches = discover_online_reference_entries(
+        selected_family=selected_family,
+        brief=brief,
+        local_matches=local_matches,
+    )
+    matches = merge_reference_matches(
+        brief=brief,
+        local_matches=local_matches,
+        online_matches=online_matches,
+    )
     return [
         {
             **row,

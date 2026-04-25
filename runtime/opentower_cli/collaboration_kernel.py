@@ -25,6 +25,7 @@ AUTHORITATIVE_RECORD_TYPES = {
     "org_shape_record": "org-shapes.json",
     "approval_record": "approvals.json",
     "artifact_record": "artifacts.json",
+    "tooling_remediation_record": "tooling-remediations.json",
     "tool_resolution_record": "tool-resolutions.json",
     "tool_output_record": "tool-outputs.json",
     "kpi_snapshot": "kpi-snapshots.json",
@@ -42,6 +43,7 @@ CONFLICT_POLICY_BY_RECORD_TYPE = {
     "policy_record": "serial_controlled",
     "approval_record": "serial_controlled",
     "artifact_record": "append_only_artifact",
+    "tooling_remediation_record": "append_only_observation",
     "tool_resolution_record": "append_only_observation",
     "tool_output_record": "append_only_observation",
     "kpi_snapshot": "append_only_observation",
@@ -4007,6 +4009,291 @@ def list_reorg_proposals(ctx: KernelContext) -> list[dict[str, Any]]:
     )
 
 
+def _tooling_records_for_run_ids(
+    ctx: KernelContext,
+    *,
+    run_ids: list[str],
+) -> tuple[list[dict[str, Any]], list[dict[str, Any]], list[dict[str, Any]], list[dict[str, Any]]]:
+    run_id_set = {str(run_id).strip() for run_id in run_ids if str(run_id).strip()}
+    run_records = [
+        row
+        for row in _materialized_view(ctx.view_path("run_outcome"))["records"].values()
+        if isinstance(row, dict)
+        and str(row.get("data", {}).get("run_id", row.get("record_id", "").replace("run-", "", 1))).strip() in run_id_set
+    ]
+    backlog_records = [
+        row
+        for row in _materialized_view(ctx.view_path("backlog_item"))["records"].values()
+        if isinstance(row, dict)
+        and str(row.get("data", {}).get("run_id", "")).strip() in run_id_set
+        and (
+            str(row.get("record_id", "")).startswith("backlog-tooling-")
+            or str(row.get("data", {}).get("summary", "")).strip()
+        )
+    ]
+    tool_output_records = [
+        row
+        for row in _materialized_view(ctx.view_path("tool_output_record"))["records"].values()
+        if isinstance(row, dict) and str(row.get("data", {}).get("run_id", "")).strip() in run_id_set
+    ]
+    incidents = [
+        row
+        for row in list_incidents(ctx)
+        if str(row.get("data", {}).get("run_id", "")).strip() in run_id_set
+        and str(row.get("data", {}).get("category", "")).strip() == "tooling"
+    ]
+    return run_records, backlog_records, tool_output_records, incidents
+
+
+def _tooling_scope_state(
+    ctx: KernelContext,
+    *,
+    scope_type: str,
+    scope_id: str | None,
+    filters: PerformanceFilters,
+) -> dict[str, Any]:
+    ledger_evidence = _select_scorecard_evidence(
+        ctx,
+        scope_type=scope_type,
+        scope_id=scope_id,
+        filters=filters,
+    )
+    source_run_ids = [str(run_id).strip() for run_id in ledger_evidence.get("source_run_ids", []) if str(run_id).strip()]
+    run_records, backlog_records, tool_output_records, incidents = _tooling_records_for_run_ids(
+        ctx,
+        run_ids=source_run_ids,
+    )
+
+    tooling_runs: list[dict[str, Any]] = []
+    for run_record in run_records:
+        run_data = run_record.get("data", {}) if isinstance(run_record.get("data"), dict) else {}
+        tooling_status = str(run_data.get("tooling_status", "")).strip()
+        tooling_session_count = _safe_int(run_data.get("tooling_session_count"))
+        if not tooling_status and tooling_session_count <= 0:
+            continue
+        tooling_runs.append(run_record)
+
+    blocked_run_ids = _stable_unique_ids(
+        [
+            str(run_record.get("data", {}).get("run_id", "")).strip()
+            for run_record in tooling_runs
+            if isinstance(run_record.get("data"), dict)
+            and str(run_record.get("data", {}).get("tooling_status", "")).strip() == "blocked"
+        ]
+    )
+    degraded_run_ids = _stable_unique_ids(
+        [
+            str(run_record.get("data", {}).get("run_id", "")).strip()
+            for run_record in tooling_runs
+            if isinstance(run_record.get("data"), dict)
+            and str(run_record.get("data", {}).get("tooling_status", "")).strip() == "degraded"
+        ]
+    )
+    blocked_tool_ids = _stable_unique_ids(
+        [
+            str(tool_id).strip()
+            for run_record in tooling_runs
+            for session in run_record.get("data", {}).get("tooling_sessions", [])
+            if isinstance(session, dict)
+            for tool_id in session.get("blocked_tool_ids", [])
+            if str(tool_id).strip()
+        ]
+    )
+    degraded_tool_ids = _stable_unique_ids(
+        [
+            str(tool_id).strip()
+            for run_record in tooling_runs
+            for session in run_record.get("data", {}).get("tooling_sessions", [])
+            if isinstance(session, dict)
+            for tool_id in session.get("degraded_tool_ids", [])
+            if str(tool_id).strip()
+        ]
+    )
+    blocking_reasons = _stable_unique_ids(
+        [
+            str(reason).strip()
+            for run_record in tooling_runs
+            for session in run_record.get("data", {}).get("tooling_sessions", [])
+            if isinstance(session, dict)
+            for reason in session.get("blocking_reasons", [])
+            if str(reason).strip()
+        ]
+    )
+    remediation_actions = _stable_unique_ids(
+        [
+            str(action).strip()
+            for record in tool_output_records
+            if isinstance(record.get("data"), dict)
+            for action in record.get("data", {}).get("remediation_actions", [])
+            if str(action).strip()
+        ]
+    )
+    source_incident_ids = _stable_unique_ids(
+        [str(row.get("record_id", "")).strip() for row in incidents if str(row.get("record_id", "")).strip()]
+    )
+    source_backlog_record_ids = _stable_unique_ids(
+        [str(row.get("record_id", "")).strip() for row in backlog_records if str(row.get("record_id", "")).strip()]
+    )
+    impacted_skill_ids = _stable_unique_ids(
+        [
+            str(run_record.get("data", {}).get("skill_id", "")).strip()
+            for run_record in tooling_runs
+            if isinstance(run_record.get("data"), dict) and str(run_record.get("data", {}).get("skill_id", "")).strip()
+        ]
+    )
+    external_tool_usage = round(
+        sum(
+            _safe_float(run_record.get("data", {}).get("tooling_external_usage"))
+            for run_record in tooling_runs
+            if isinstance(run_record.get("data"), dict)
+        ),
+        4,
+    )
+    quota_decisions = _stable_unique_ids(
+        [
+            str(session.get("quota_decision", "")).strip()
+            for run_record in tooling_runs
+            for session in run_record.get("data", {}).get("tooling_sessions", [])
+            if isinstance(session, dict) and str(session.get("quota_decision", "")).strip()
+        ]
+    )
+    return {
+        "ledger_evidence": ledger_evidence,
+        "source_run_ids": source_run_ids,
+        "tooling_runs": tooling_runs,
+        "blocked_run_ids": blocked_run_ids,
+        "degraded_run_ids": degraded_run_ids,
+        "blocked_tool_ids": blocked_tool_ids,
+        "degraded_tool_ids": degraded_tool_ids,
+        "blocking_reasons": blocking_reasons,
+        "remediation_actions": remediation_actions,
+        "source_incident_ids": source_incident_ids,
+        "source_backlog_record_ids": source_backlog_record_ids,
+        "impacted_skill_ids": impacted_skill_ids,
+        "external_tool_usage": external_tool_usage,
+        "quota_decisions": quota_decisions,
+    }
+
+
+def build_tooling_remediation_candidates(
+    ctx: KernelContext,
+    *,
+    actor: str,
+    scope_type: str,
+    scope_id: str | None = None,
+    filters: PerformanceFilters | None = None,
+) -> list[dict[str, Any]]:
+    filters = filters or PerformanceFilters()
+    scope_state = _tooling_scope_state(
+        ctx,
+        scope_type=scope_type,
+        scope_id=scope_id,
+        filters=filters,
+    )
+    scope_key = str(scope_id).strip() if scope_id is not None else _default_reorg_scope_id(ctx, scope_type)
+    if not scope_state["tooling_runs"]:
+        return []
+
+    blocking_reasons = list(scope_state["blocking_reasons"])
+    remediation_actions = list(scope_state["remediation_actions"])
+    missing_credentials = [reason for reason in blocking_reasons if "missing_credential:" in reason]
+    quota_pressure = any(decision in {"block", "degrade"} for decision in scope_state["quota_decisions"])
+    missing_capabilities = any(reason.startswith("missing_required_capabilities:") for reason in blocking_reasons)
+    multi_skill_impact = len(scope_state["impacted_skill_ids"]) > 1
+    repeated_blocking = len(scope_state["blocked_run_ids"]) >= 2 or len(scope_state["source_incident_ids"]) >= 2
+
+    candidate_specs: list[tuple[str, str, list[str]]] = []
+    if missing_credentials or scope_state["blocked_tool_ids"] or scope_state["degraded_tool_ids"]:
+        candidate_specs.append(
+            (
+                "rebind",
+                "Repair tool bindings and missing credentials before the next governed run.",
+                remediation_actions
+                or [
+                    "Bind the missing credentials or repair the broken tool endpoint.",
+                    "Re-run the affected stage after the binding recovers.",
+                ],
+            )
+        )
+    if quota_pressure:
+        candidate_specs.append(
+            (
+                "strategy_switch",
+                "Switch the tool strategy to reduce external-tool pressure or quota usage.",
+                remediation_actions
+                or [
+                    "Prefer local or hybrid tools for the next iteration.",
+                    "Raise external_tool_quota only with governance approval.",
+                ],
+            )
+        )
+    if missing_capabilities or (scope_state["blocked_tool_ids"] and not missing_credentials):
+        candidate_specs.append(
+            (
+                "replace",
+                "Replace the currently selected tool set with a candidate that satisfies the missing capabilities.",
+                remediation_actions
+                or [
+                    "Replace the blocked tool with a capability-compatible alternative.",
+                    "Persist the replacement choice back into the company tool catalog.",
+                ],
+            )
+        )
+    if multi_skill_impact or repeated_blocking:
+        candidate_specs.append(
+            (
+                "reorg",
+                "Create an org-level remediation path because tooling issues are affecting multiple runs or skills.",
+                [
+                    "Create a tooling remediation workstream or owner role.",
+                    "Escalate repeated tooling failures into the next reorg/governance cycle.",
+                ],
+            )
+        )
+
+    candidates: list[dict[str, Any]] = []
+    for candidate_type, summary, actions in candidate_specs:
+        record_id = f"tooling-remediation-{scope_type}-{_slugify(scope_key)}-{candidate_type}"
+        candidate = upsert_authoritative_record(
+            ctx,
+            record_type="tooling_remediation_record",
+            record_id=record_id,
+            owner_role=ctx.owner_role,
+            actor=actor,
+            state="active",
+            provenance={
+                "scope_type": scope_type,
+                "scope_id": scope_key,
+                "source_run_ids": list(scope_state["source_run_ids"]),
+                "source_incident_ids": list(scope_state["source_incident_ids"]),
+                "filters": _performance_filters_payload(filters),
+            },
+            data={
+                "candidate_id": record_id,
+                "candidate_type": candidate_type,
+                "scope_type": scope_type,
+                "scope_id": scope_key,
+                "summary": summary,
+                "status": "recommended",
+                "recommended_actions": _stable_unique_ids(actions),
+                "source_run_ids": list(scope_state["source_run_ids"]),
+                "source_incident_ids": list(scope_state["source_incident_ids"]),
+                "source_backlog_record_ids": list(scope_state["source_backlog_record_ids"]),
+                "blocked_run_ids": list(scope_state["blocked_run_ids"]),
+                "degraded_run_ids": list(scope_state["degraded_run_ids"]),
+                "blocked_tool_ids": list(scope_state["blocked_tool_ids"]),
+                "degraded_tool_ids": list(scope_state["degraded_tool_ids"]),
+                "blocking_reasons": list(scope_state["blocking_reasons"]),
+                "external_tool_usage": scope_state["external_tool_usage"],
+                "confidence": _safe_float(scope_state["ledger_evidence"].get("confidence")),
+                "impacted_skill_ids": list(scope_state["impacted_skill_ids"]),
+                "quota_decisions": list(scope_state["quota_decisions"]),
+            },
+        )
+        candidates.append(candidate)
+    return candidates
+
+
 def list_org_history(ctx: KernelContext, *, seed: bool = True, persist: bool = True) -> list[dict[str, Any]]:
     payload = _org_history_payload(ctx)
     history = payload.get("history", [])
@@ -4092,6 +4379,28 @@ def propose_reorg(
         scope_id=evidence_scope_id,
         filters=filters,
     )
+    tooling_recommendations = build_tooling_remediation_candidates(
+        ctx,
+        actor=actor,
+        scope_type=evidence_scope_type,
+        scope_id=evidence_scope_id,
+        filters=filters,
+    )
+    ledger_evidence = {
+        **ledger_evidence,
+        "tooling_recommendation_ids": _stable_unique_ids(
+            [
+                str(record.get("record_id", "")).strip()
+                for record in tooling_recommendations
+                if isinstance(record, dict) and str(record.get("record_id", "")).strip()
+            ]
+        ),
+        "tooling_recommendations": [
+            dict(record.get("data", {}))
+            for record in tooling_recommendations
+            if isinstance(record, dict) and isinstance(record.get("data"), dict)
+        ],
+    }
     confidence = round(_safe_float(ledger_evidence.get("confidence")), 4)
     recommendation_state = "recommendation_only" if confidence < 0.6 else "governed_change"
 
@@ -4117,6 +4426,7 @@ def propose_reorg(
         "recommendation_state": recommendation_state,
         "created_at_utc": _utc_now_iso(),
         "ledger_evidence": ledger_evidence,
+        "tooling_recommendations": list(ledger_evidence.get("tooling_recommendations", [])),
         "current_org_shape": dict(current_org_shape.get("data", {})),
         "proposed_org_shape": {
             "selected_family": proposed_blueprint.get("selected_family", current_org_shape.get("data", {}).get("selected_family")),

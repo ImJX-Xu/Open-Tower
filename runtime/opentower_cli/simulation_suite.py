@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import os
 import shutil
 import time
 from pathlib import Path
@@ -30,12 +31,19 @@ from .rollout_control import (
     seed_rollout_manifest,
 )
 from .runtime_layout import instance_runtime_layout
+from .tool_broker import ToolBrokerBlockedError
+from .tool_catalog import FAMILY_TOOL_SEED_IDS, TOOL_SEED_LIBRARY
 from .workflow_executor import execute_workflow
 
 
 SIMULATION_CASES = [
     "conflict_escalation",
     "budget_exhaustion",
+    "local_tool_search_hit",
+    "online_tool_discovery_hit",
+    "tool_readiness_missing_credentials",
+    "budget_exhaustion_under_tool_execution",
+    "evidence_missing_after_tool_run",
     "stale_memory_retrieval",
     "unsupported_claims",
     "missing_multimodal_artifacts",
@@ -275,13 +283,34 @@ def _build_external_reference_package(
     }
 
 
-def _family_brief(*, root: Path, family_id: str, workspace: Path, rollout_manifest: Path) -> dict[str, Any]:
+def _family_brief(
+    *,
+    root: Path,
+    family_id: str,
+    workspace: Path,
+    rollout_manifest: Path,
+    overrides: dict[str, Any] | None = None,
+) -> dict[str, Any]:
     brief = dict(FAMILY_BRIEFS[family_id])
     brief["constraints"] = {"rollout_manifest_file": rollout_manifest.as_posix()}
+    if isinstance(overrides, dict):
+        extra_constraints = overrides.get("constraints", {})
+        if isinstance(extra_constraints, dict):
+            brief["constraints"] = {**brief["constraints"], **extra_constraints}
+        for key, value in overrides.items():
+            if key == "constraints":
+                continue
+            brief[key] = value
     return brief
 
 
-def _create_instance(*, root: Path, family_id: str, workspace: Path) -> tuple[Path, dict[str, Any], dict[str, Any]]:
+def _create_instance(
+    *,
+    root: Path,
+    family_id: str,
+    workspace: Path,
+    brief_overrides: dict[str, Any] | None = None,
+) -> tuple[Path, dict[str, Any], dict[str, Any]]:
     rollout_manifest = workspace / "simulation-rollout.json"
     seed_rollout_manifest(root, manifest_path=rollout_manifest, default_active=True)
     company_cfg = load_company_config(root)
@@ -289,7 +318,13 @@ def _create_instance(*, root: Path, family_id: str, workspace: Path) -> tuple[Pa
     validate_repository_integrity(root, company_cfg, skills_cfg)
     blueprint = build_company_blueprint(
         root=root,
-        brief=_family_brief(root=root, family_id=family_id, workspace=workspace, rollout_manifest=rollout_manifest),
+        brief=_family_brief(
+            root=root,
+            family_id=family_id,
+            workspace=workspace,
+            rollout_manifest=rollout_manifest,
+            overrides=brief_overrides,
+        ),
         company_cfg=company_cfg,
         skills_cfg=skills_cfg,
     )
@@ -301,6 +336,30 @@ def _create_instance(*, root: Path, family_id: str, workspace: Path) -> tuple[Pa
     )
     instance_company, instance_skills = load_materialized_company_runtime(instance_root, repo_root=root)
     return instance_root, instance_company, instance_skills
+
+
+def _tool_case_family(
+    family_id: str,
+    *,
+    require_remote: bool = False,
+    require_credential: bool = False,
+) -> str:
+    seed_ids = FAMILY_TOOL_SEED_IDS.get(family_id, [])
+    if require_remote:
+        has_remote = any(
+            "network_access" in TOOL_SEED_LIBRARY.get(seed_id, {}).get("required_runtime", [])
+            for seed_id in seed_ids
+        )
+        if not has_remote:
+            return "regulated_analysis_risk"
+    if require_credential:
+        has_credential = any(
+            TOOL_SEED_LIBRARY.get(seed_id, {}).get("required_credentials", [])
+            for seed_id in seed_ids
+        )
+        if not has_credential:
+            return "regulated_analysis_risk"
+    return family_id
 
 
 def _prepare_reviewable_run(
@@ -422,6 +481,247 @@ def _case_budget_exhaustion(root: Path, workspace: Path, family_id: str) -> dict
             "details": {"error": str(exc)},
         }
     return {"case_id": "budget_exhaustion", "status": "failed", "details": {"error": "budget hard-stop did not trigger"}}
+
+
+def _case_local_tool_search_hit(root: Path, workspace: Path, family_id: str) -> dict[str, Any]:
+    instance_root, instance_company, _instance_skills = _create_instance(
+        root=root,
+        family_id=family_id,
+        workspace=workspace / "local-tool-search",
+    )
+    tool_rows = instance_company.get("tooling", {}).get("tool_catalog", {}).get("tools", [])
+    local_tools = [
+        row
+        for row in tool_rows
+        if isinstance(row, dict)
+        and str(row.get("strategy", "")).strip() == "local_search"
+        and str(row.get("readiness", "")).strip() == "ready"
+    ]
+    return {
+        "case_id": "local_tool_search_hit",
+        "status": "passed" if local_tools else "failed",
+        "details": {
+            "instance_root": instance_root.as_posix(),
+            "tool_ids": [str(row.get("id", "")).strip() for row in local_tools],
+        },
+    }
+
+
+def _case_online_tool_discovery_hit(root: Path, workspace: Path, family_id: str) -> dict[str, Any]:
+    discovery_family = _tool_case_family(family_id, require_remote=True)
+    instance_root, instance_company, _instance_skills = _create_instance(
+        root=root,
+        family_id=discovery_family,
+        workspace=workspace / "online-tool-discovery",
+        brief_overrides={"constraints": {"require_online_tool_search": True}},
+    )
+    tool_rows = instance_company.get("tooling", {}).get("tool_catalog", {}).get("tools", [])
+    binding_rows = instance_company.get("tooling", {}).get("tool_bindings", [])
+    discovered_tools = [
+        row
+        for row in tool_rows
+        if isinstance(row, dict)
+        and str(row.get("discovery_provider_id", "")).strip()
+        and str(row.get("source_type", "")).strip() in {"provider_capability_registry", "hybrid_tool_registry"}
+    ]
+    ready_bindings = [
+        row
+        for row in binding_rows
+        if isinstance(row, dict)
+        and str(row.get("provider_id", "")).strip()
+        and str(row.get("remote_probe_status", "")).strip() == "reachable"
+        and str(row.get("binding_target", "")).strip().startswith("https://")
+    ]
+    return {
+        "case_id": "online_tool_discovery_hit",
+        "status": "passed" if discovered_tools and ready_bindings else "failed",
+        "details": {
+            "case_family": discovery_family,
+            "instance_root": instance_root.as_posix(),
+            "tool_ids": [str(row.get("id", "")).strip() for row in discovered_tools],
+            "binding_targets": [str(row.get("binding_target", "")).strip() for row in ready_bindings],
+        },
+    }
+
+
+def _case_tool_readiness_missing_credentials(root: Path, workspace: Path, family_id: str) -> dict[str, Any]:
+    discovery_family = _tool_case_family(family_id, require_credential=True)
+    env_names = ("OPENTOWER_MARKET_DATA_API_KEY", "MARKET_DATA_API_KEY", "OPENTOWER_OPS_CONSOLE_ACCESS", "OPS_CONSOLE_ACCESS")
+    previous_env = {name: os.environ.get(name) for name in env_names}
+    try:
+        for name in env_names:
+            os.environ.pop(name, None)
+        _instance_root, instance_company, _instance_skills = _create_instance(
+            root=root,
+            family_id=discovery_family,
+            workspace=workspace / "missing-credentials",
+            brief_overrides={"constraints": {"require_online_tool_search": True}},
+        )
+    finally:
+        for name, value in previous_env.items():
+            if value is None:
+                os.environ.pop(name, None)
+            else:
+                os.environ[name] = value
+    readiness_rows = instance_company.get("tooling", {}).get("tool_readiness", [])
+    failing_rows = [
+        row
+        for row in readiness_rows
+        if isinstance(row, dict)
+        and any(str(item).startswith("missing_credential:") for item in row.get("missing_requirements", []))
+    ]
+    return {
+        "case_id": "tool_readiness_missing_credentials",
+        "status": "passed" if failing_rows else "failed",
+        "details": {
+            "case_family": discovery_family,
+            "tool_ids": [str(row.get("tool_id", "")).strip() for row in failing_rows],
+            "missing_requirements": [
+                requirement
+                for row in failing_rows
+                for requirement in row.get("missing_requirements", [])
+                if str(requirement).strip()
+            ],
+        },
+    }
+
+
+def _case_budget_exhaustion_under_tool_execution(root: Path, workspace: Path, family_id: str) -> dict[str, Any]:
+    discovery_family = _tool_case_family(family_id, require_remote=True)
+    instance_root, instance_company, instance_skills = _create_instance(
+        root=root,
+        family_id=discovery_family,
+        workspace=workspace / "tool-budget",
+        brief_overrides={"constraints": {"require_online_tool_search": True}},
+    )
+    base_skill = next(row for row in instance_skills["skills"] if isinstance(row, dict))
+    skill_cfg = {
+        **base_skill,
+        "tool_policy": {
+            "execution_mode": "required",
+            "required_tool_capabilities": ["news_search"],
+        },
+    }
+    layout = instance_runtime_layout(instance_root)
+    dispatch_result = dispatch(
+        company_cfg=instance_company,
+        skills_cfg={"skills": [skill_cfg]},
+        department=skill_cfg["department"],
+        skill_id=skill_cfg["id"],
+        objective="simulation-tool-budget-exhaustion",
+        root=root,
+        runtime_layout=layout,
+    )
+    ctx = load_or_init_kernel(layout, instance_company)
+    external_quota_budget = next(
+        row for row in budget_report(ctx)
+        if row["scope"] == "company" and row["resource_type"] == "external_tool_quota"
+    )
+    update_budget_definition(
+        ctx,
+        budget_id=external_quota_budget["budget_id"],
+        actor=ctx.owner_role,
+        changes={"limit": 1.0},
+    )
+    try:
+        execute_workflow(
+            repo_root=root,
+            company_cfg=instance_company,
+            skill_cfg=skill_cfg,
+            department=skill_cfg["department"],
+            objective="simulation-tool-budget-exhaustion",
+            run_id=dispatch_result.run_id,
+            client=_fake_client(),
+            runtime_layout=layout,
+        )
+    except ToolBrokerBlockedError:
+        incidents = list_incidents(ctx, run_id=dispatch_result.run_id)
+        return {
+            "case_id": "budget_exhaustion_under_tool_execution",
+            "status": "passed" if incidents else "failed",
+            "details": {
+                "case_family": discovery_family,
+                "run_id": dispatch_result.run_id,
+                "incident_ids": [str(row.get("record_id", "")).strip() for row in incidents],
+            },
+        }
+    return {
+        "case_id": "budget_exhaustion_under_tool_execution",
+        "status": "failed",
+        "details": {"error": "external tool quota did not block execution"},
+    }
+
+
+def _case_evidence_missing_after_tool_run(root: Path, workspace: Path, family_id: str) -> dict[str, Any]:
+    discovery_family = _tool_case_family(family_id, require_remote=True)
+    instance_root, instance_company, instance_skills = _create_instance(
+        root=root,
+        family_id=discovery_family,
+        workspace=workspace / "tool-evidence-gap",
+        brief_overrides={"constraints": {"require_online_tool_search": True}},
+    )
+    base_skill = next(row for row in instance_skills["skills"] if isinstance(row, dict))
+    skill_cfg = {
+        **base_skill,
+        "tool_policy": {
+            "execution_mode": "required",
+            "required_tool_capabilities": ["news_search"],
+        },
+    }
+    layout = instance_runtime_layout(instance_root)
+    dispatch_result = dispatch(
+        company_cfg=instance_company,
+        skills_cfg={"skills": [skill_cfg]},
+        department=skill_cfg["department"],
+        skill_id=skill_cfg["id"],
+        objective="simulation-tool-evidence-gap",
+        root=root,
+        runtime_layout=layout,
+    )
+    execute_workflow(
+        repo_root=root,
+        company_cfg=instance_company,
+        skill_cfg=skill_cfg,
+        department=skill_cfg["department"],
+        objective="simulation-tool-evidence-gap",
+        run_id=dispatch_result.run_id,
+        client=_fake_client(),
+        runtime_layout=layout,
+    )
+    ctx = load_or_init_kernel(layout, instance_company)
+    review_kind = str(skill_cfg.get("stage_required_reviews", [""])[0]).strip()
+    tooling_artifact_ids = _materialized_run_artifact_ids(ctx, run_id=dispatch_result.run_id)
+    try:
+        review_run_outcome(
+            ctx,
+            run_id=dispatch_result.run_id,
+            reviewer="simulation-tool-reviewer",
+            rationale="Tool session artifacts are not enough without the required stage evidence.",
+            review_kind=review_kind,
+            reviewed_artifact_ids=tooling_artifact_ids,
+            approve=True,
+        )
+    except ValueError as exc:
+        error_text = str(exc)
+        passed = (
+            "missing required evidence artifacts" in error_text
+            or "must approve the exact required artifact IDs" in error_text
+        )
+        return {
+            "case_id": "evidence_missing_after_tool_run",
+            "status": "passed" if passed else "failed",
+            "details": {
+                "case_family": discovery_family,
+                "run_id": dispatch_result.run_id,
+                "error": error_text,
+                "tooling_artifact_ids": tooling_artifact_ids,
+            },
+        }
+    return {
+        "case_id": "evidence_missing_after_tool_run",
+        "status": "failed",
+        "details": {"error": "review gate accepted tool session artifacts without required stage evidence"},
+    }
 
 
 def _case_stale_memory_retrieval(root: Path, workspace: Path, family_id: str) -> dict[str, Any]:
@@ -604,9 +904,23 @@ def _case_missing_multimodal_artifacts(root: Path, workspace: Path, family_id: s
     }
 
 
+def _materialized_run_artifact_ids(ctx, *, run_id: str) -> list[str]:
+    run_record = json.loads(ctx.view_path("run_outcome").read_text(encoding="utf-8"))["records"][f"run-{run_id}"]
+    return [
+        str(item).strip()
+        for item in run_record.get("data", {}).get("attached_artifact_ids", [])
+        if str(item).strip()
+    ]
+
+
 CASE_HANDLERS: dict[str, Callable[[Path, Path, str], dict[str, Any]]] = {
     "conflict_escalation": _case_conflict_escalation,
     "budget_exhaustion": _case_budget_exhaustion,
+    "local_tool_search_hit": _case_local_tool_search_hit,
+    "online_tool_discovery_hit": _case_online_tool_discovery_hit,
+    "tool_readiness_missing_credentials": _case_tool_readiness_missing_credentials,
+    "budget_exhaustion_under_tool_execution": _case_budget_exhaustion_under_tool_execution,
+    "evidence_missing_after_tool_run": _case_evidence_missing_after_tool_run,
     "stale_memory_retrieval": _case_stale_memory_retrieval,
     "unsupported_claims": _case_unsupported_claims,
     "missing_multimodal_artifacts": _case_missing_multimodal_artifacts,
