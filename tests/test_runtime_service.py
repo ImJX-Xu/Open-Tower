@@ -41,11 +41,26 @@ def _dispatch_result(tmp_path: Path, *, run_id: str, skill_id: str = "game-core-
     )
 
 
+def _skill_entry(*, department: str, skill_id: str) -> dict[str, object]:
+    return {
+        "id": skill_id,
+        "department": department,
+        "phase": "design",
+        "summary": f"Summary for {skill_id}",
+        "command": f"/{skill_id}",
+        "default_agents": [f"{department}-lead"],
+        "handoff_chain": [f"{department}-lead"],
+        "escalation_path": ["ceo"],
+        "acceptance_checks": ["check-1"],
+        "output": ["artifact-1"],
+    }
+
+
 def test_skill_config_returns_matching_skill_and_rejects_missing() -> None:
     skills_cfg = {
         "skills": [
-            {"id": "game-core-loop-spec", "department": "game"},
-            {"id": "game-core-loop-spec", "department": "finance"},
+            _skill_entry(department="game", skill_id="game-core-loop-spec"),
+            _skill_entry(department="finance", skill_id="finance-risk-war-room"),
         ]
     }
 
@@ -121,7 +136,7 @@ def test_dispatch_and_maybe_execute_uses_preloaded_runtime_without_reloading(mon
     observed: dict[str, object] = {}
     runtime = RuntimeBundle(
         company_cfg={"company": {"name": "Preloaded Runtime"}},
-        skills_cfg={"skills": [{"id": "game-core-loop-spec", "department": "game"}]},
+        skills_cfg={"skills": [_skill_entry(department="game", skill_id="game-core-loop-spec")]},
         runtime_root=None,
     )
 
@@ -164,7 +179,7 @@ def test_dispatch_and_maybe_execute_executes_with_instance_runtime(monkeypatch, 
             company_cfg={"company": {"name": "Instance Runtime"}},
             skills_cfg={
                 "skills": [
-                    {"id": "game-core-loop-spec", "department": "game"},
+                    _skill_entry(department="game", skill_id="game-core-loop-spec"),
                 ]
             },
             runtime_root=runtime_root,
@@ -250,7 +265,7 @@ def test_start_recovered_run_reloads_checkpoint_snapshot_and_executes(monkeypatc
         },
     }
     snapshot_company = {"company": {"name": "Snapshot Runtime"}}
-    snapshot_skills = {"skills": [{"id": "game-core-loop-spec", "department": "game"}]}
+    snapshot_skills = {"skills": [_skill_entry(department="game", skill_id="game-core-loop-spec")]}
 
     def fake_load_snapshot(company_root: Path, *, org_version_id: str, repo_root: Path):
         observed["snapshot"] = (company_root, org_version_id, repo_root)
@@ -346,7 +361,7 @@ def test_start_recovered_run_skips_incident_annotation_when_not_executing(monkey
         },
     }
     snapshot_company = {"company": {"name": "Snapshot Runtime"}}
-    snapshot_skills = {"skills": [{"id": "game-core-loop-spec", "department": "game"}]}
+    snapshot_skills = {"skills": [_skill_entry(department="game", skill_id="game-core-loop-spec")]}
 
     def fake_load_snapshot(company_root: Path, *, org_version_id: str, repo_root: Path):
         observed["snapshot"] = (company_root, org_version_id, repo_root)
@@ -427,7 +442,7 @@ def test_start_recovered_run_skips_incident_annotation_when_execution_fails(monk
         },
     }
     snapshot_company = {"company": {"name": "Snapshot Runtime"}}
-    snapshot_skills = {"skills": [{"id": "game-core-loop-spec", "department": "game"}]}
+    snapshot_skills = {"skills": [_skill_entry(department="game", skill_id="game-core-loop-spec")]}
 
     def fake_load_snapshot(company_root: Path, *, org_version_id: str, repo_root: Path):
         observed["snapshot"] = (company_root, org_version_id, repo_root)

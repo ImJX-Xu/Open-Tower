@@ -1927,6 +1927,52 @@ def _ordered_string_list(value: Any) -> list[str]:
     return [item for item in (str(raw).strip() for raw in value) if item]
 
 
+def _tool_runtime_context(company_cfg: dict[str, Any], *, selected_family: str) -> dict[str, Any]:
+    tooling = company_cfg.get("tooling", {})
+    if not isinstance(tooling, dict):
+        return {
+            "selected_tool_ids": [],
+            "ready_tool_ids": [],
+            "degraded_tool_ids": [],
+            "missing_tool_ids": [],
+        }
+    catalog_rows = tooling.get("tool_catalog", {}).get("tools", [])
+    if not isinstance(catalog_rows, list):
+        catalog_rows = []
+    readiness_by_tool = {
+        str(row.get("tool_id", "")).strip(): row
+        for row in tooling.get("tool_readiness", [])
+        if isinstance(row, dict) and str(row.get("tool_id", "")).strip()
+    }
+    selected_tool_ids: list[str] = []
+    ready_tool_ids: list[str] = []
+    degraded_tool_ids: list[str] = []
+    missing_tool_ids: list[str] = []
+    for row in catalog_rows:
+        if not isinstance(row, dict):
+            continue
+        tool_id = str(row.get("id", "")).strip()
+        row_family = str(row.get("selected_family", "")).strip()
+        if selected_family and row_family and row_family != selected_family:
+            continue
+        selected_tool_ids.append(tool_id)
+        readiness_status = str(
+            (readiness_by_tool.get(tool_id) or {}).get("status", row.get("readiness", ""))
+        ).strip()
+        if readiness_status == "ready":
+            ready_tool_ids.append(tool_id)
+        elif readiness_status == "degraded":
+            degraded_tool_ids.append(tool_id)
+        else:
+            missing_tool_ids.append(tool_id)
+    return {
+        "selected_tool_ids": selected_tool_ids,
+        "ready_tool_ids": ready_tool_ids,
+        "degraded_tool_ids": degraded_tool_ids,
+        "missing_tool_ids": missing_tool_ids,
+    }
+
+
 def _policy_payload_from_blueprint(blueprint: dict[str, Any]) -> dict[str, Any]:
     return {
         "policy_constraints": blueprint.get("policy_constraints", {}),
@@ -5394,6 +5440,7 @@ def record_dispatch(
             "stage_required_reviews": skill_cfg.get("stage_required_reviews"),
         },
     )
+    tool_context = _tool_runtime_context(company_cfg, selected_family=stage_contract["selected_family"])
     objective_id = f"objective-{run_id}"
     backlog_id = f"backlog-{run_id}"
     log_artifact = register_artifact(
@@ -5423,6 +5470,7 @@ def record_dispatch(
             "loop_id": stage_contract["loop_id"],
             "stage_id": stage_contract["stage_id"],
             "cycle_id": stage_contract["cycle_id"],
+            "selected_tool_ids": tool_context["selected_tool_ids"],
         },
         data={
             "objective": objective,
@@ -5433,6 +5481,7 @@ def record_dispatch(
             "loop_id": stage_contract["loop_id"],
             "stage_id": stage_contract["stage_id"],
             "cycle_id": stage_contract["cycle_id"],
+            "tool_context": tool_context,
         },
     )
     upsert_authoritative_record(
@@ -5450,6 +5499,7 @@ def record_dispatch(
             "loop_id": stage_contract["loop_id"],
             "stage_id": stage_contract["stage_id"],
             "cycle_id": stage_contract["cycle_id"],
+            "tool_context": tool_context,
             "handoff_chain": list(skill_cfg.get("handoff_chain", [])),
             "acceptance_checks": list(skill_cfg.get("acceptance_checks", [])),
         },
@@ -5471,6 +5521,7 @@ def record_dispatch(
             "loop_id": stage_contract["loop_id"],
             "stage_id": stage_contract["stage_id"],
             "cycle_id": stage_contract["cycle_id"],
+            "selected_tool_ids": tool_context["selected_tool_ids"],
         },
         data={
             "run_id": run_id,
@@ -5487,6 +5538,7 @@ def record_dispatch(
             "stage_required_artifacts": stage_contract["stage_required_artifacts"],
             "stage_required_reviews": stage_contract["stage_required_reviews"],
             "required_evidence": list(stage_contract["stage_required_artifacts"]),
+            "tool_context": tool_context,
             "attached_artifact_ids": [log_artifact["artifact_id"]],
             "review_status": "not_started",
             "policy_check_results": {"schema_valid": True, "budget_state": "healthy"},
@@ -5563,6 +5615,7 @@ def record_execution(
             "stage_required_reviews": skill_cfg.get("stage_required_reviews"),
         },
     )
+    tool_context = _tool_runtime_context(company_cfg, selected_family=stage_contract["selected_family"])
     turn_agent_ids = [
         str(turn.get("agent_id", "")).strip()
         for turn in turns
@@ -5694,6 +5747,7 @@ def record_execution(
             "loop_id": stage_contract["loop_id"],
             "stage_id": stage_contract["stage_id"],
             "cycle_id": stage_contract["cycle_id"],
+            "selected_tool_ids": tool_context["selected_tool_ids"],
             **lineage_provenance,
         },
         data={
@@ -5716,6 +5770,7 @@ def record_execution(
             "acceptance_check_count": len(skill_cfg.get("acceptance_checks", [])),
             "stage_required_artifacts": stage_contract["stage_required_artifacts"],
             "stage_required_reviews": stage_contract["stage_required_reviews"],
+            "tool_context": tool_context,
             "provenance": {
                 "semantic_retrieval_id": retrieval["retrieval"]["retrieval_id"],
                 "skill_id": skill_cfg["id"],

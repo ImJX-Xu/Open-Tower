@@ -5,9 +5,23 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
+from .catalog_contract import (
+    DEFAULT_SKILL_READINESS,
+    DEFAULT_SKILL_SOURCE_TYPE,
+    DEFAULT_SKILL_STRATEGY,
+    DEFAULT_SKILL_VALIDATION_STATUS,
+    build_catalog_contract_fields,
+)
 from .path_compat import ensure_safe_path_component, path_from_user_input
 from .platform_bootstrap import FAMILY_BY_DEPARTMENT, INSTANCE_SKELETON_DIRS, build_reference_seed_packages
 from .schema_validator import validate_payload
+from .tool_catalog import (
+    build_family_tool_catalog,
+    default_tool_bindings,
+    default_tool_readiness,
+    materialize_tool_runtime,
+    tool_definition_payloads,
+)
 
 
 DEFAULT_COMPANY_ROOT = Path("production") / "companies"
@@ -25,6 +39,17 @@ def _write_json(path: Path, payload: dict[str, Any]) -> Path:
 
 def _read_json(path: Path) -> dict[str, Any]:
     return json.loads(path.read_text(encoding="utf-8"))
+
+
+def _write_generated_tool_definition_files(
+    company_root: Path,
+    *,
+    tool_rows: list[dict[str, Any]],
+    binding_rows: list[dict[str, Any]],
+    readiness_rows: list[dict[str, Any]],
+) -> None:
+    for row in tool_definition_payloads(tool_rows, binding_rows, readiness_rows):
+        _write_json(company_root / "generated" / "tools" / f"{row['tool_id']}.json", row["payload"])
 
 
 def _stable_unique_strings(values: list[Any]) -> list[str]:
@@ -92,6 +117,7 @@ def _legacy_seed_blueprint(
     profile = dict(FAMILY_PROFILES.get(selected_family, _fallback_seed_profile(fallback_loops)))
     operating_loops = list(profile.get("operating_loops", [])) or fallback_loops
     company_name = str(department.get("name", "")).strip() or _display_name(company_id)
+    generated_at_utc = _utc_now_iso()
 
     if selected_family in FAMILY_PROFILES:
         operating_loop_templates = _operating_loop_templates(company_id=company_id, family_id=selected_family)
@@ -210,6 +236,21 @@ def _legacy_seed_blueprint(
                 "stage_required_artifacts": _stable_unique_strings(list(stage_metadata["required_artifacts"])) or ["handoff_record"],
                 "stage_required_reviews": _stable_unique_strings(list(stage_metadata["required_reviews"])) or ["owner_review"],
                 "operating_loops": list(operating_loops),
+                **build_catalog_contract_fields(
+                    company_id=company_id,
+                    selected_family=selected_family,
+                    strategy=DEFAULT_SKILL_STRATEGY,
+                    source_type=DEFAULT_SKILL_SOURCE_TYPE,
+                    source_id=skill_id,
+                    readiness=DEFAULT_SKILL_READINESS,
+                    validation_status=DEFAULT_SKILL_VALIDATION_STATUS,
+                    validated_at_utc=generated_at_utc,
+                    builder="migration_adapter._legacy_seed_blueprint",
+                    extra_provenance={
+                        "compatibility_mode": "legacy_department_seed",
+                        "source_department_id": department_id,
+                    },
+                ),
             }
         )
 
@@ -328,7 +369,16 @@ def _legacy_seed_blueprint(
             for row in normalized_skill_rows
         ],
         "skill_catalog": {"skills": normalized_skill_rows},
+        "tool_catalog": {
+            "tools": build_family_tool_catalog(
+                company_id=company_id,
+                family_id=selected_family,
+                generated_at_utc=generated_at_utc,
+            )
+        },
     }
+    blueprint["tool_bindings"] = default_tool_bindings(blueprint["tool_catalog"]["tools"])
+    blueprint["tool_readiness"] = default_tool_readiness(blueprint["tool_catalog"]["tools"])
     return blueprint, {"skills": normalized_skill_rows}
 
 
@@ -345,6 +395,28 @@ def _skill_catalog_path(company_root: Path, org_version_id: str | None = None) -
     if native_catalog.exists():
         return native_catalog
     return company_root / "compatibility" / "skill-catalog.json"
+
+
+def _tool_catalog_path(company_root: Path, org_version_id: str | None = None) -> Path:
+    active_version_id = _resolved_org_version_id(company_root, org_version_id)
+    native_catalog = company_root / "org-versions" / active_version_id / "tool-catalog.json"
+    if native_catalog.exists():
+        return native_catalog
+    return company_root / "compatibility" / "tool-catalog.json"
+
+
+def _tool_runtime_payload(company_root: Path, org_version_id: str | None = None) -> dict[str, Any]:
+    tool_catalog_path = _tool_catalog_path(company_root, org_version_id)
+    tool_catalog = _read_json(tool_catalog_path) if tool_catalog_path.exists() else {"tools": []}
+    bindings_path = company_root / "runtime" / "tool-bindings.json"
+    readiness_path = company_root / "runtime" / "tool-readiness.json"
+    binding_payload = _read_json(bindings_path) if bindings_path.exists() else {"tool_bindings": []}
+    readiness_payload = _read_json(readiness_path) if readiness_path.exists() else {"tool_readiness": []}
+    return {
+        "tool_catalog": tool_catalog,
+        "tool_bindings": binding_payload.get("tool_bindings", []),
+        "tool_readiness": readiness_payload.get("tool_readiness", []),
+    }
 
 
 def _blueprint_path(company_root: Path, org_version_id: str | None = None) -> Path:
@@ -516,6 +588,7 @@ def load_materialized_company_runtime_snapshot(
     if repo_root is not None and is_native_generated_runtime:
         validate_payload(repo_root, "blueprint", blueprint)
     skills_cfg = _read_json(catalog_path)
+    tooling = _tool_runtime_payload(resolved_root, org_version_id)
     departments, agents, escalation_path = _runtime_departments(blueprint, skills_cfg)
 
     company_cfg = {
@@ -536,6 +609,7 @@ def load_materialized_company_runtime_snapshot(
             "escalation_path": escalation_path,
         },
         "departments": departments,
+        "tooling": tooling,
     }
     return company_cfg, skills_cfg
 
@@ -665,6 +739,12 @@ def materialize_legacy_department_instance(
         company_root=company_root,
         blueprint=blueprint,
     )
+    resolved_tool_catalog, resolved_tool_bindings, resolved_tool_readiness = materialize_tool_runtime(
+        blueprint.get("tool_catalog", {}).get("tools", []),
+        repo_root=root,
+        company_root=company_root,
+        validated_at_utc=created_at_utc,
+    )
     validate_payload(root, "instance", metadata)
     validate_payload(root, "blueprint", blueprint)
 
@@ -675,7 +755,17 @@ def materialize_legacy_department_instance(
     _write_json(company_root / "compatibility" / "legacy-department.json", legacy_mapping)
     _write_json(company_root / "compatibility" / "reference-seed.json", seed_package)
     _write_json(company_root / "compatibility" / "skill-catalog.json", normalized_skill_catalog)
+    _write_json(company_root / "compatibility" / "tool-catalog.json", {"tools": resolved_tool_catalog})
     _write_json(company_root / "org-versions" / "v1" / "blueprint.json", blueprint)
+    _write_json(company_root / "org-versions" / "v1" / "tool-catalog.json", {"tools": resolved_tool_catalog})
+    _write_json(company_root / "runtime" / "tool-bindings.json", {"tool_bindings": resolved_tool_bindings})
+    _write_json(company_root / "runtime" / "tool-readiness.json", {"tool_readiness": resolved_tool_readiness})
+    _write_generated_tool_definition_files(
+        company_root,
+        tool_rows=resolved_tool_catalog,
+        binding_rows=resolved_tool_bindings,
+        readiness_rows=resolved_tool_readiness,
+    )
     return company_root
 
 

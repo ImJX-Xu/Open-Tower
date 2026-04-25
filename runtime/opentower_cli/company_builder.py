@@ -11,13 +11,26 @@ from uuid import uuid4
 import yaml
 
 from .config_loader import ConfigError, validate_repository_integrity
+from .catalog_contract import (
+    DEFAULT_SKILL_READINESS,
+    DEFAULT_SKILL_SOURCE_TYPE,
+    DEFAULT_SKILL_STRATEGY,
+    DEFAULT_SKILL_VALIDATION_STATUS,
+    build_catalog_contract_fields,
+)
 from .migration_adapter import _runtime_departments
 from .path_compat import ensure_safe_path_component, path_from_user_input
 from .platform_bootstrap import INSTANCE_SKELETON_DIRS
 from .reference_library import combined_reference_entries
 from .rollout_control import require_family_activation
 from .schema_validator import validate_payload
-from .tool_catalog import build_family_tool_catalog, default_tool_bindings, default_tool_readiness
+from .tool_catalog import (
+    build_family_tool_catalog,
+    default_tool_bindings,
+    default_tool_readiness,
+    materialize_tool_runtime,
+    tool_definition_payloads,
+)
 
 
 LEGACY_DEPARTMENT_IDS = {"game", "finance", "drama"}
@@ -401,6 +414,10 @@ def _utc_now_iso() -> str:
     return datetime.now(timezone.utc).isoformat()
 
 
+def _catalog_missing_requirements(row: dict[str, Any]) -> list[str]:
+    return [str(item).strip() for item in row.get("missing_requirements", []) if str(item).strip()]
+
+
 def _slugify(value: str) -> str:
     normalized = re.sub(r"[^a-zA-Z0-9]+", "-", value.strip().lower()).strip("-")
     return normalized or "generated-company"
@@ -421,6 +438,18 @@ def _write_json(path: Path, payload: dict[str, Any]) -> Path:
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(payload, ensure_ascii=False, indent=2, sort_keys=True) + "\n", encoding="utf-8")
     return path
+
+
+def _write_generated_tool_definition_files(
+    company_root: Path,
+    *,
+    tool_rows: list[dict[str, Any]],
+    binding_rows: list[dict[str, Any]],
+    readiness_rows: list[dict[str, Any]],
+) -> None:
+    for row in tool_definition_payloads(tool_rows, binding_rows, readiness_rows):
+        path = company_root / "generated" / "tools" / f"{row['tool_id']}.json"
+        _write_json(path, row["payload"])
 
 
 def load_brief(path: Path) -> dict[str, Any]:
@@ -1183,6 +1212,11 @@ def validate_blueprint(root: Path, blueprint: dict[str, Any]) -> None:
         for row in tool_rows
         if isinstance(row, dict) and str(row.get("id", "")).strip()
     }
+    tool_by_id = {
+        str(row.get("id", "")).strip(): row
+        for row in tool_rows
+        if isinstance(row, dict) and str(row.get("id", "")).strip()
+    }
     binding_tool_ids = {
         str(row.get("tool_id", "")).strip()
         for row in binding_rows
@@ -1200,11 +1234,35 @@ def validate_blueprint(root: Path, blueprint: dict[str, Any]) -> None:
     for row in tool_rows:
         if not isinstance(row, dict):
             continue
+        tool_id = str(row.get("id", "")).strip()
         row_selected_family = str(row.get("selected_family", "")).strip()
         if row_selected_family != selected_family:
             raise ValueError(
-                f"Blueprint tool '{row.get('id')}' selected_family does not match blueprint selected_family"
+                f"Blueprint tool '{tool_id}' selected_family does not match blueprint selected_family"
             )
+        if str(row.get("readiness", "")).strip() == "ready" and _catalog_missing_requirements(row):
+            raise ValueError(f"Blueprint tool '{tool_id}' cannot be ready while missing_requirements is non-empty")
+    for label, aligned_rows, state_key, satisfied_state in (
+        ("tool_bindings", binding_rows, "binding_state", "bound"),
+        ("tool_readiness", readiness_rows, "status", "ready"),
+    ):
+        for row in aligned_rows:
+            if not isinstance(row, dict):
+                continue
+            tool_id = str(row.get("tool_id", "")).strip()
+            tool_row = tool_by_id.get(tool_id)
+            if not isinstance(tool_row, dict):
+                raise ValueError(f"Blueprint {label} entry references unknown tool_id '{tool_id}'")
+            row_selected_family = str(row.get("selected_family", "")).strip()
+            tool_selected_family = str(tool_row.get("selected_family", "")).strip()
+            if row_selected_family != selected_family or row_selected_family != tool_selected_family:
+                raise ValueError(
+                    f"Blueprint {label} entry for tool '{tool_id}' selected_family does not match blueprint/tool catalog"
+                )
+            if str(row.get(state_key, "")).strip() == satisfied_state and _catalog_missing_requirements(row):
+                raise ValueError(
+                    f"Blueprint {label} entry for tool '{tool_id}' cannot be {satisfied_state} while missing_requirements is non-empty"
+                )
 
 
 def _generated_skill_rows(
@@ -1214,6 +1272,7 @@ def _generated_skill_rows(
     selected_family: str,
     source_skill_rows: list[dict[str, Any]],
     agent_id_map: dict[str, str],
+    generated_at_utc: str,
 ) -> tuple[list[dict[str, Any]], dict[str, str]]:
     generated_rows: list[dict[str, Any]] = []
     skill_id_map: dict[str, str] = {}
@@ -1244,6 +1303,21 @@ def _generated_skill_rows(
                 "escalation_path": [agent_id_map[agent] for agent in row["escalation_path"]],
                 "acceptance_checks": list(row["acceptance_checks"]),
                 "output": list(row["output"]),
+                **build_catalog_contract_fields(
+                    company_id=company_id,
+                    selected_family=selected_family,
+                    strategy=DEFAULT_SKILL_STRATEGY,
+                    source_type=DEFAULT_SKILL_SOURCE_TYPE,
+                    source_id=source_skill_id,
+                    readiness=DEFAULT_SKILL_READINESS,
+                    validation_status=DEFAULT_SKILL_VALIDATION_STATUS,
+                    validated_at_utc=generated_at_utc,
+                    builder="company_builder._generated_skill_rows",
+                    extra_provenance={
+                        "source_skill_id": source_skill_id,
+                        "department_id": department_id,
+                    },
+                ),
             }
         )
     return generated_rows, skill_id_map
@@ -1288,6 +1362,12 @@ def _generated_skill_docs_payload(skill_rows: list[dict[str, Any]]) -> list[dict
                 "stage_order": row["stage_order"],
                 "summary": row["summary"],
                 "source_skill_id": row["source_skill_id"],
+                "strategy": row["strategy"],
+                "source_type": row["source_type"],
+                "source_id": row["source_id"],
+                "readiness": row["readiness"],
+                "validation_status": row["validation_status"],
+                "last_validated_at": row["last_validated_at"],
             },
             allow_unicode=True,
             sort_keys=False,
@@ -1347,6 +1427,7 @@ def build_company_blueprint(
     company_name = normalized["company_name"]
     profile = FAMILY_PROFILES[family_id]
     generated_department_id = _generated_department_id(company_id, family_id)
+    generated_at_utc = _utc_now_iso()
 
     source_agents = list(source_department.get("agents", []))
     source_owner = str(source_department.get("owner", "")).strip()
@@ -1365,8 +1446,13 @@ def build_company_blueprint(
         selected_family=family_id,
         source_skill_rows=source_skill_rows,
         agent_id_map=agent_id_map,
+        generated_at_utc=generated_at_utc,
     )
-    generated_tool_rows = build_family_tool_catalog(company_id=company_id, family_id=family_id)
+    generated_tool_rows = build_family_tool_catalog(
+        company_id=company_id,
+        family_id=family_id,
+        generated_at_utc=generated_at_utc,
+    )
     generated_tool_bindings = default_tool_bindings(generated_tool_rows)
     generated_tool_readiness = default_tool_readiness(generated_tool_rows)
     operating_loop_templates = _operating_loop_templates(company_id=company_id, family_id=family_id)
@@ -1629,19 +1715,26 @@ def instantiate_company_from_blueprint(
 
     for rel_dir in INSTANCE_SKELETON_DIRS:
         (company_root / rel_dir).mkdir(parents=True, exist_ok=True)
+    instantiated_at_utc = _utc_now_iso()
+    resolved_tool_catalog, resolved_tool_bindings, resolved_tool_readiness = materialize_tool_runtime(
+        normalized_blueprint.get("tool_catalog", {}).get("tools", []),
+        repo_root=root,
+        company_root=company_root,
+        validated_at_utc=instantiated_at_utc,
+    )
 
     org_version_payload = {
         "org_version_id": "v1",
         "company_id": final_company_id,
         "selected_family": normalized_blueprint["selected_family"],
         "status": "active",
-        "effective_at_utc": _utc_now_iso(),
+        "effective_at_utc": instantiated_at_utc,
         "blueprint_snapshot": "org-versions/v1/blueprint.json",
     }
     lifecycle_payload = {
         "company_id": final_company_id,
         "status": "active",
-        "created_at_utc": _utc_now_iso(),
+        "created_at_utc": instantiated_at_utc,
         "last_transition": "instantiate_company",
         "selected_family": normalized_blueprint["selected_family"],
         "source_reference_id": _primary_reference_id(normalized_blueprint),
@@ -1653,7 +1746,7 @@ def instantiate_company_from_blueprint(
         "instance_root": company_root.resolve().as_posix(),
         "active_org_version_id": "v1",
         "lifecycle_state": "active",
-        "created_at_utc": _utc_now_iso(),
+        "created_at_utc": instantiated_at_utc,
     }
     validate_payload(root, "instance", instance_payload)
     _write_json(company_root / "instance.json", instance_payload)
@@ -1662,18 +1755,24 @@ def instantiate_company_from_blueprint(
     _write_json(company_root / "lifecycle.json", lifecycle_payload)
     _write_json(company_root / "org-versions" / "v1" / "blueprint.json", normalized_blueprint)
     _write_json(company_root / "org-versions" / "v1" / "skill-catalog.json", normalized_blueprint["skill_catalog"])
-    _write_json(company_root / "org-versions" / "v1" / "tool-catalog.json", normalized_blueprint["tool_catalog"])
+    _write_json(company_root / "org-versions" / "v1" / "tool-catalog.json", {"tools": resolved_tool_catalog})
     _write_json(company_root / "compatibility" / "skill-catalog.json", normalized_blueprint["skill_catalog"])
-    _write_json(company_root / "compatibility" / "tool-catalog.json", normalized_blueprint["tool_catalog"])
-    _write_json(company_root / "runtime" / "tool-bindings.json", {"tool_bindings": normalized_blueprint["tool_bindings"]})
-    _write_json(company_root / "runtime" / "tool-readiness.json", {"tool_readiness": normalized_blueprint["tool_readiness"]})
+    _write_json(company_root / "compatibility" / "tool-catalog.json", {"tools": resolved_tool_catalog})
+    _write_json(company_root / "runtime" / "tool-bindings.json", {"tool_bindings": resolved_tool_bindings})
+    _write_json(company_root / "runtime" / "tool-readiness.json", {"tool_readiness": resolved_tool_readiness})
     _write_json(
         company_root / "compatibility" / "reference-match.json",
         {
-            "matched_references": blueprint["matched_references"],
-            "primary_reference": blueprint.get("primary_reference"),
-            "legacy_seed_reference": blueprint.get("legacy_seed_reference"),
+            "matched_references": normalized_blueprint.get("matched_references", []),
+            "primary_reference": normalized_blueprint.get("primary_reference"),
+            "legacy_seed_reference": normalized_blueprint.get("legacy_seed_reference"),
         },
     )
     _write_generated_definitions(company_root, normalized_blueprint)
+    _write_generated_tool_definition_files(
+        company_root,
+        tool_rows=resolved_tool_catalog,
+        binding_rows=resolved_tool_bindings,
+        readiness_rows=resolved_tool_readiness,
+    )
     return company_root

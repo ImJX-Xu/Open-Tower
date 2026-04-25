@@ -1,13 +1,32 @@
 from __future__ import annotations
 
+import os
+from pathlib import Path
 from typing import Any
 
+from .catalog_contract import (
+    DEFAULT_TOOL_READINESS,
+    DEFAULT_TOOL_SOURCE_TYPE,
+    DEFAULT_TOOL_STRATEGY,
+    DEFAULT_TOOL_VALIDATION_STATUS,
+    build_catalog_contract_fields,
+)
 
-DEFAULT_TOOL_STRATEGY = "search_then_bind"
-DEFAULT_TOOL_SOURCE_TYPE = "platform_seed"
-DEFAULT_TOOL_READINESS = "planned"
-DEFAULT_TOOL_VALIDATION_STATUS = "pending"
+
 DEFAULT_TOOL_MISSING_REQUIREMENT = "binding_resolution_pending"
+READY_TOOL_READINESS = "ready"
+DEGRADED_TOOL_READINESS = "degraded"
+MISSING_TOOL_READINESS = "missing"
+VALIDATED_TOOL_STATUS = "validated"
+WARNING_TOOL_STATUS = "warning"
+FAILED_TOOL_STATUS = "failed"
+INSTANCE_PROBE_SOURCE = "instance_runtime_probe"
+DISABLE_NETWORK_TOOLS_ENV = "OPENTOWER_DISABLE_NETWORK_TOOLS"
+
+CREDENTIAL_ENVIRONMENT_HINTS: dict[str, list[str]] = {
+    "market_data_api_key": ["OPENTOWER_MARKET_DATA_API_KEY", "MARKET_DATA_API_KEY"],
+    "ops_console_access": ["OPENTOWER_OPS_CONSOLE_ACCESS", "OPS_CONSOLE_ACCESS"],
+}
 
 TOOL_SEED_LIBRARY: dict[str, dict[str, Any]] = {
     "filesystem": {
@@ -105,9 +124,51 @@ FAMILY_TOOL_SEED_IDS = {
 }
 
 
-def build_family_tool_catalog(*, company_id: str, family_id: str) -> list[dict[str, Any]]:
+def _default_credential_env_names(requirement: str) -> list[str]:
+    normalized = str(requirement).strip()
+    if not normalized:
+        return []
+    return [normalized.upper().replace("-", "_")]
+
+
+def _credential_binding_present(requirement: str) -> bool:
+    env_names = CREDENTIAL_ENVIRONMENT_HINTS.get(requirement, _default_credential_env_names(requirement))
+    return any(str(os.environ.get(env_name, "")).strip() for env_name in env_names)
+
+
+def _network_access_enabled() -> bool:
+    disabled = str(os.environ.get(DISABLE_NETWORK_TOOLS_ENV, "")).strip().lower()
+    return disabled not in {"1", "true", "yes", "on"}
+
+
+def _binding_target_for_tool(*, source_tool_id: str, repo_root: Path, company_root: Path) -> str:
+    local_repo_tools = {
+        "filesystem",
+        "edit",
+        "grep",
+        "shell-test-build",
+        "git",
+        "spreadsheet-sql",
+        "asset-registry",
+        "editorial-review",
+    }
+    company_scoped_tools = {"dashboard-ops"}
+    if source_tool_id in local_repo_tools:
+        return repo_root.resolve().as_posix()
+    if source_tool_id in company_scoped_tools:
+        return company_root.resolve().as_posix()
+    return f"external://{source_tool_id}"
+
+
+def build_family_tool_catalog(
+    *,
+    company_id: str,
+    family_id: str,
+    generated_at_utc: str | None = None,
+) -> list[dict[str, Any]]:
     seed_ids = FAMILY_TOOL_SEED_IDS.get(family_id, [])
     rows: list[dict[str, Any]] = []
+    validated_at_utc = generated_at_utc or ""
     for seed_id in seed_ids:
         seed = TOOL_SEED_LIBRARY[seed_id]
         rows.append(
@@ -116,15 +177,26 @@ def build_family_tool_catalog(*, company_id: str, family_id: str) -> list[dict[s
                 "source_tool_id": seed_id,
                 "selected_family": family_id,
                 "kind": seed["kind"],
-                "strategy": DEFAULT_TOOL_STRATEGY,
-                "source_type": DEFAULT_TOOL_SOURCE_TYPE,
                 "summary": seed["summary"],
                 "capabilities": list(seed["capabilities"]),
                 "required_runtime": list(seed["required_runtime"]),
                 "required_credentials": list(seed["required_credentials"]),
-                "readiness": DEFAULT_TOOL_READINESS,
-                "validation_status": DEFAULT_TOOL_VALIDATION_STATUS,
                 "missing_requirements": [DEFAULT_TOOL_MISSING_REQUIREMENT],
+                **build_catalog_contract_fields(
+                    company_id=company_id,
+                    selected_family=family_id,
+                    strategy=DEFAULT_TOOL_STRATEGY,
+                    source_type=DEFAULT_TOOL_SOURCE_TYPE,
+                    source_id=seed_id,
+                    readiness=DEFAULT_TOOL_READINESS,
+                    validation_status=DEFAULT_TOOL_VALIDATION_STATUS,
+                    validated_at_utc=validated_at_utc,
+                    builder="tool_catalog.build_family_tool_catalog",
+                    extra_provenance={
+                        "source_tool_id": seed_id,
+                        "catalog_kind": seed["kind"],
+                    },
+                ),
             }
         )
     return rows
@@ -159,10 +231,165 @@ def default_tool_readiness(tool_rows: list[dict[str, Any]]) -> list[dict[str, An
     ]
 
 
+def materialize_tool_runtime(
+    tool_rows: list[dict[str, Any]],
+    *,
+    repo_root: Path,
+    company_root: Path,
+    validated_at_utc: str,
+) -> tuple[list[dict[str, Any]], list[dict[str, Any]], list[dict[str, Any]]]:
+    materialized_catalog: list[dict[str, Any]] = []
+    materialized_bindings: list[dict[str, Any]] = []
+    materialized_readiness: list[dict[str, Any]] = []
+    for row in tool_rows:
+        tool_id = str(row.get("id", "")).strip()
+        source_tool_id = str(row.get("source_tool_id", "")).strip()
+        selected_family = str(row.get("selected_family", "")).strip()
+        required_runtime = [str(item).strip() for item in row.get("required_runtime", []) if str(item).strip()]
+        required_credentials = [str(item).strip() for item in row.get("required_credentials", []) if str(item).strip()]
+        missing_requirements: list[str] = []
+        notes: list[str] = []
+
+        for requirement in required_runtime:
+            if requirement == "local_workspace":
+                notes.append(f"local_workspace={company_root.resolve().as_posix()}")
+                continue
+            if requirement == "shell_access":
+                notes.append("shell_access=available")
+                continue
+            if requirement == "git_repository":
+                if (repo_root / ".git").exists():
+                    notes.append(f"git_repository={repo_root.resolve().as_posix()}")
+                else:
+                    missing_requirements.append("git_repository_missing")
+                continue
+            if requirement == "network_access":
+                if _network_access_enabled():
+                    notes.append("network_access=enabled")
+                else:
+                    missing_requirements.append("network_access_disabled")
+                continue
+            missing_requirements.append(f"unsupported_runtime:{requirement}")
+
+        for credential in required_credentials:
+            if _credential_binding_present(credential):
+                notes.append(f"credential={credential}:present")
+            else:
+                missing_requirements.append(f"missing_credential:{credential}")
+
+        binding_target = _binding_target_for_tool(
+            source_tool_id=source_tool_id,
+            repo_root=repo_root,
+            company_root=company_root,
+        )
+        if not binding_target:
+            missing_requirements.append("binding_target_unresolved")
+
+        if not missing_requirements:
+            binding_state = "bound"
+            readiness = READY_TOOL_READINESS
+            validation_status = VALIDATED_TOOL_STATUS
+        elif binding_target:
+            binding_state = "degraded"
+            readiness = DEGRADED_TOOL_READINESS
+            validation_status = WARNING_TOOL_STATUS
+        else:
+            binding_state = "missing"
+            readiness = MISSING_TOOL_READINESS
+            validation_status = FAILED_TOOL_STATUS
+
+        if not notes:
+            notes = ["No runtime notes captured during instance materialization."]
+
+        catalog_row = {
+            **row,
+            "missing_requirements": list(missing_requirements),
+            "readiness": readiness,
+            "validation_status": validation_status,
+            "last_validated_at": validated_at_utc,
+            "provenance": {
+                **(row.get("provenance", {}) if isinstance(row.get("provenance"), dict) else {}),
+                "materialized_at_utc": validated_at_utc,
+                "materialization_source": INSTANCE_PROBE_SOURCE,
+                "binding_target": binding_target,
+                "binding_state": binding_state,
+            },
+        }
+        materialized_catalog.append(catalog_row)
+        materialized_bindings.append(
+            {
+                "binding_id": f"{tool_id}-binding",
+                "tool_id": tool_id,
+                "selected_family": selected_family,
+                "binding_state": binding_state,
+                "binding_target": binding_target or "pending-resolution",
+                "resolution_source": INSTANCE_PROBE_SOURCE,
+                "missing_requirements": list(missing_requirements),
+                "notes": list(notes),
+                "last_validated_at": validated_at_utc,
+            }
+        )
+        materialized_readiness.append(
+            {
+                "tool_id": tool_id,
+                "selected_family": selected_family,
+                "status": readiness,
+                "validation_status": validation_status,
+                "missing_requirements": list(missing_requirements),
+                "notes": list(notes),
+                "last_validated_at": validated_at_utc,
+            }
+        )
+    return materialized_catalog, materialized_bindings, materialized_readiness
+
+
+def tool_definition_payloads(
+    tool_rows: list[dict[str, Any]],
+    binding_rows: list[dict[str, Any]],
+    readiness_rows: list[dict[str, Any]],
+) -> list[dict[str, Any]]:
+    binding_by_tool = {
+        str(row.get("tool_id", "")).strip(): row
+        for row in binding_rows
+        if isinstance(row, dict) and str(row.get("tool_id", "")).strip()
+    }
+    readiness_by_tool = {
+        str(row.get("tool_id", "")).strip(): row
+        for row in readiness_rows
+        if isinstance(row, dict) and str(row.get("tool_id", "")).strip()
+    }
+    payloads: list[dict[str, Any]] = []
+    for row in tool_rows:
+        tool_id = str(row.get("id", "")).strip()
+        if not tool_id:
+            continue
+        payloads.append(
+            {
+                "tool_id": tool_id,
+                "payload": {
+                    "tool_id": tool_id,
+                    "selected_family": row.get("selected_family"),
+                    "catalog": row,
+                    "binding": binding_by_tool.get(tool_id, {}),
+                    "readiness": readiness_by_tool.get(tool_id, {}),
+                },
+            }
+        )
+    return payloads
+
+
 __all__ = [
+    "DEGRADED_TOOL_READINESS",
     "FAMILY_TOOL_SEED_IDS",
+    "FAILED_TOOL_STATUS",
+    "INSTANCE_PROBE_SOURCE",
+    "MISSING_TOOL_READINESS",
     "TOOL_SEED_LIBRARY",
+    "VALIDATED_TOOL_STATUS",
+    "WARNING_TOOL_STATUS",
     "build_family_tool_catalog",
     "default_tool_bindings",
     "default_tool_readiness",
+    "materialize_tool_runtime",
+    "tool_definition_payloads",
 ]

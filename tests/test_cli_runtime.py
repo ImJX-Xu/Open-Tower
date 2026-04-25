@@ -555,10 +555,18 @@ def test_blueprint_tool_catalog_and_instance_runtime_files(tmp_path) -> None:
     )
 
     tool_rows = blueprint["tool_catalog"]["tools"]
+    skill_rows = blueprint["skill_catalog"]["skills"]
     assert tool_rows
+    assert skill_rows
     assert {row["source_tool_id"] for row in tool_rows} >= {"filesystem", "git"}
     assert {row["id"] for row in tool_rows} == {row["tool_id"] for row in blueprint["tool_bindings"]}
     assert {row["id"] for row in tool_rows} == {row["tool_id"] for row in blueprint["tool_readiness"]}
+    assert all(row["strategy"] and row["source_type"] and row["source_id"] for row in skill_rows)
+    assert all(isinstance(row["provenance"], dict) for row in skill_rows)
+    assert all(row["readiness"] == "ready" for row in skill_rows)
+    assert all(row["validation_status"] == "validated" for row in skill_rows)
+    assert all(row["strategy"] and row["source_type"] and row["source_id"] for row in tool_rows)
+    assert all(isinstance(row["provenance"], dict) for row in tool_rows)
 
     instance_root = instantiate_company_from_blueprint(
         root=root,
@@ -569,9 +577,21 @@ def test_blueprint_tool_catalog_and_instance_runtime_files(tmp_path) -> None:
     persisted_tool_bindings = json.loads((instance_root / "runtime" / "tool-bindings.json").read_text(encoding="utf-8"))
     persisted_tool_readiness = json.loads((instance_root / "runtime" / "tool-readiness.json").read_text(encoding="utf-8"))
 
-    assert persisted_tool_catalog["tools"] == blueprint["tool_catalog"]["tools"]
-    assert persisted_tool_bindings["tool_bindings"] == blueprint["tool_bindings"]
-    assert persisted_tool_readiness["tool_readiness"] == blueprint["tool_readiness"]
+    assert persisted_tool_catalog["tools"] != blueprint["tool_catalog"]["tools"]
+    assert all(row["readiness"] == "ready" for row in persisted_tool_catalog["tools"])
+    assert all(row["validation_status"] == "validated" for row in persisted_tool_catalog["tools"])
+    assert all(row["missing_requirements"] == [] for row in persisted_tool_catalog["tools"])
+    assert all(row["binding_state"] == "bound" for row in persisted_tool_bindings["tool_bindings"])
+    assert all(row["missing_requirements"] == [] for row in persisted_tool_bindings["tool_bindings"])
+    assert all(row["status"] == "ready" for row in persisted_tool_readiness["tool_readiness"])
+    assert all(row["validation_status"] == "validated" for row in persisted_tool_readiness["tool_readiness"])
+    assert all(row["missing_requirements"] == [] for row in persisted_tool_readiness["tool_readiness"])
+    assert all((instance_root / "generated" / "tools" / f"{row['id']}.json").exists() for row in persisted_tool_catalog["tools"])
+
+    instance_company, _instance_skills = load_materialized_company_runtime(instance_root, repo_root=root)
+    assert instance_company["tooling"]["tool_catalog"]["tools"] == persisted_tool_catalog["tools"]
+    assert instance_company["tooling"]["tool_bindings"] == persisted_tool_bindings["tool_bindings"]
+    assert instance_company["tooling"]["tool_readiness"] == persisted_tool_readiness["tool_readiness"]
 
 
 def test_build_migration_audit_reports_current_demo_shape() -> None:
@@ -778,6 +798,9 @@ def test_materialize_legacy_department_instance_creates_isolated_roots(tmp_path)
     assert (game_root / "lifecycle.json").exists()
     assert (game_root / "generated" / "agents" / f"{game_department['owner']}.md").exists()
     assert (game_root / "generated" / "skills" / game_skill["id"] / "SKILL.md").exists()
+    assert (game_root / "generated" / "tools").exists()
+    assert (game_root / "runtime" / "tool-bindings.json").exists()
+    assert (game_root / "runtime" / "tool-readiness.json").exists()
     assert (finance_root / "compatibility" / "legacy-department.json").exists()
 
 
@@ -4976,6 +4999,62 @@ def test_schema_validator_rejects_invalid_payloads_and_blueprint_contract_breaks
     with pytest.raises(ValueError, match="Schema validation failed for blueprint"):
         validate_blueprint(root, missing_tool_catalog_blueprint)
 
+    ready_tool_blueprint = build_company_blueprint(
+        root=root,
+        brief={
+            "company_name": "Ready Tool Blueprint",
+            "business_type": "product",
+            "delivery_model": "product",
+            "regulation_level": "medium",
+            "primary_artifacts": ["spec", "prototype"],
+        },
+        company_cfg=company,
+        skills_cfg=skills,
+    )
+    ready_tool_blueprint["tool_catalog"]["tools"][0]["readiness"] = "ready"
+    ready_tool_blueprint["tool_catalog"]["tools"][0]["validation_status"] = "validated"
+    ready_tool_blueprint["tool_catalog"]["tools"][0]["missing_requirements"] = []
+    ready_tool_blueprint["tool_bindings"][0]["binding_state"] = "bound"
+    ready_tool_blueprint["tool_bindings"][0]["binding_target"] = root.as_posix()
+    ready_tool_blueprint["tool_bindings"][0]["resolution_source"] = "test"
+    ready_tool_blueprint["tool_bindings"][0]["missing_requirements"] = []
+    ready_tool_blueprint["tool_readiness"][0]["status"] = "ready"
+    ready_tool_blueprint["tool_readiness"][0]["validation_status"] = "validated"
+    ready_tool_blueprint["tool_readiness"][0]["missing_requirements"] = []
+    validate_blueprint(root, ready_tool_blueprint)
+
+    binding_family_break_blueprint = build_company_blueprint(
+        root=root,
+        brief={
+            "company_name": "Binding Family Break",
+            "business_type": "product",
+            "delivery_model": "product",
+            "regulation_level": "medium",
+            "primary_artifacts": ["spec", "prototype"],
+        },
+        company_cfg=company,
+        skills_cfg=skills,
+    )
+    binding_family_break_blueprint["tool_bindings"][0]["selected_family"] = "regulated_analysis_risk"
+    with pytest.raises(ValueError, match="tool_bindings entry for tool"):
+        validate_blueprint(root, binding_family_break_blueprint)
+
+    readiness_family_break_blueprint = build_company_blueprint(
+        root=root,
+        brief={
+            "company_name": "Readiness Family Break",
+            "business_type": "product",
+            "delivery_model": "product",
+            "regulation_level": "medium",
+            "primary_artifacts": ["spec", "prototype"],
+        },
+        company_cfg=company,
+        skills_cfg=skills,
+    )
+    readiness_family_break_blueprint["tool_readiness"][0]["selected_family"] = "regulated_analysis_risk"
+    with pytest.raises(ValueError, match="tool_readiness entry for tool"):
+        validate_blueprint(root, readiness_family_break_blueprint)
+
 
 def test_execute_workflow_persists_kernel_state_for_generated_instance(tmp_path) -> None:
     class FakeClient:
@@ -8559,6 +8638,9 @@ def test_generated_execution_persists_loop_stage_cycle_metadata(tmp_path) -> Non
     assert log_payload["cycle_id"] == dispatch_result.cycle_id
     assert log_payload["stage_required_artifacts"] == skill_cfg["stage_required_artifacts"]
     assert log_payload["execution"]["stage_required_reviews"] == skill_cfg["stage_required_reviews"]
+    assert log_payload["tool_context"]["selected_tools"]
+    assert log_payload["tool_context"]["missing_tools"] == []
+    assert set(log_payload["tool_context"]["ready_tools"]) == set(log_payload["tool_context"]["selected_tools"])
 
     ctx = load_or_init_kernel(layout, instance_company)
     run_record = json.loads(ctx.view_path("run_outcome").read_text(encoding="utf-8"))["records"][f"run-{dispatch_result.run_id}"]
@@ -8569,9 +8651,12 @@ def test_generated_execution_persists_loop_stage_cycle_metadata(tmp_path) -> Non
     assert run_record["data"]["stage_required_artifacts"] == skill_cfg["stage_required_artifacts"]
     assert run_record["data"]["stage_required_reviews"] == skill_cfg["stage_required_reviews"]
     assert run_record["data"]["required_evidence"] == skill_cfg["stage_required_artifacts"]
+    assert run_record["data"]["tool_context"]["selected_tool_ids"]
+    assert run_record["data"]["tool_context"]["missing_tool_ids"] == []
     assert run_record["provenance"]["loop_id"] == skill_cfg["loop_id"]
     assert run_record["provenance"]["stage_id"] == skill_cfg["stage_id"]
     assert run_record["provenance"]["cycle_id"] == dispatch_result.cycle_id
+    assert run_record["provenance"]["selected_tool_ids"] == run_record["data"]["tool_context"]["selected_tool_ids"]
 
     approvals = json.loads(ctx.view_path("approval_record").read_text(encoding="utf-8"))["records"]
     review_kinds = {

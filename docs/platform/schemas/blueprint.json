@@ -270,6 +270,14 @@
               "source_skill_id",
               "department",
               "phase",
+              "selected_family",
+              "strategy",
+              "source_type",
+              "source_id",
+              "provenance",
+              "readiness",
+              "validation_status",
+              "last_validated_at",
               "summary",
               "command",
               "default_agents",
@@ -283,6 +291,14 @@
               "source_skill_id": { "type": "string", "minLength": 1 },
               "department": { "type": "string", "minLength": 1 },
               "phase": { "type": "string", "minLength": 1 },
+              "selected_family": { "type": "string", "minLength": 1 },
+              "strategy": { "type": "string", "minLength": 1 },
+              "source_type": { "type": "string", "minLength": 1 },
+              "source_id": { "type": "string", "minLength": 1 },
+              "provenance": { "type": "object" },
+              "readiness": { "type": "string", "minLength": 1 },
+              "validation_status": { "type": "string", "minLength": 1 },
+              "last_validated_at": { "type": "string", "minLength": 1 },
               "summary": { "type": "string", "minLength": 1 },
               "command": { "type": "string", "minLength": 1 },
               "default_agents": {
@@ -333,12 +349,15 @@
               "kind",
               "strategy",
               "source_type",
+              "source_id",
+              "provenance",
               "summary",
               "capabilities",
               "required_runtime",
               "required_credentials",
               "readiness",
               "validation_status",
+              "last_validated_at",
               "missing_requirements"
             ],
             "properties": {
@@ -348,6 +367,8 @@
               "kind": { "type": "string", "minLength": 1 },
               "strategy": { "type": "string", "minLength": 1 },
               "source_type": { "type": "string", "minLength": 1 },
+              "source_id": { "type": "string", "minLength": 1 },
+              "provenance": { "type": "object" },
               "summary": { "type": "string", "minLength": 1 },
               "capabilities": {
                 "type": "array",
@@ -365,9 +386,9 @@
               },
               "readiness": { "type": "string", "minLength": 1 },
               "validation_status": { "type": "string", "minLength": 1 },
+              "last_validated_at": { "type": "string", "minLength": 1 },
               "missing_requirements": {
                 "type": "array",
-                "minItems": 1,
                 "items": { "type": "string", "minLength": 1 }
               }
             },
@@ -398,9 +419,13 @@
           "binding_state": { "type": "string", "minLength": 1 },
           "binding_target": { "type": "string", "minLength": 1 },
           "resolution_source": { "type": "string", "minLength": 1 },
+          "last_validated_at": { "type": "string", "minLength": 1 },
+          "notes": {
+            "type": "array",
+            "items": { "type": "string", "minLength": 1 }
+          },
           "missing_requirements": {
             "type": "array",
-            "minItems": 1,
             "items": { "type": "string", "minLength": 1 }
           }
         },
@@ -425,9 +450,9 @@
           "selected_family": { "type": "string", "minLength": 1 },
           "status": { "type": "string", "minLength": 1 },
           "validation_status": { "type": "string", "minLength": 1 },
+          "last_validated_at": { "type": "string", "minLength": 1 },
           "missing_requirements": {
             "type": "array",
-            "minItems": 1,
             "items": { "type": "string", "minLength": 1 }
           },
           "notes": {

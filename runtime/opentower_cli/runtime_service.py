@@ -29,6 +29,7 @@ class RuntimeBundle:
     company_cfg: dict[str, Any]
     skills_cfg: dict[str, Any]
     runtime_root: Path | None = None
+    tooling: dict[str, Any] | None = None
 
 
 @dataclass(frozen=True)
@@ -83,10 +84,20 @@ def load_runtime_bundle(
             company_id=company_id,
             company_root=company_root,
         )
-        return RuntimeBundle(company_cfg=company_cfg, skills_cfg=skills_cfg, runtime_root=runtime_root)
+        return RuntimeBundle(
+            company_cfg=company_cfg,
+            skills_cfg=skills_cfg,
+            runtime_root=runtime_root,
+            tooling=company_cfg.get("tooling") if isinstance(company_cfg.get("tooling"), dict) else None,
+        )
 
     company_cfg, skills_cfg = load_repo_configs(root)
-    return RuntimeBundle(company_cfg=company_cfg, skills_cfg=skills_cfg, runtime_root=None)
+    return RuntimeBundle(
+        company_cfg=company_cfg,
+        skills_cfg=skills_cfg,
+        runtime_root=None,
+        tooling=company_cfg.get("tooling") if isinstance(company_cfg.get("tooling"), dict) else None,
+    )
 
 
 def dispatch_and_maybe_execute(

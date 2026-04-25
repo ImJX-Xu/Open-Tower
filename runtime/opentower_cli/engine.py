@@ -99,6 +99,73 @@ def _dispatch_stage_metadata(*, company_cfg: dict[str, Any], department: str, sk
     }
 
 
+def _dispatch_tool_context(*, company_cfg: dict[str, Any], selected_family: str) -> dict[str, Any]:
+    tooling = company_cfg.get("tooling", {})
+    if not isinstance(tooling, dict):
+        return {
+            "selected_tools": [],
+            "ready_tools": [],
+            "degraded_tools": [],
+            "missing_tools": [],
+            "tool_rows": [],
+        }
+    catalog_rows = tooling.get("tool_catalog", {}).get("tools", [])
+    if not isinstance(catalog_rows, list):
+        catalog_rows = []
+    binding_by_tool = {
+        str(row.get("tool_id", "")).strip(): row
+        for row in tooling.get("tool_bindings", [])
+        if isinstance(row, dict) and str(row.get("tool_id", "")).strip()
+    }
+    readiness_by_tool = {
+        str(row.get("tool_id", "")).strip(): row
+        for row in tooling.get("tool_readiness", [])
+        if isinstance(row, dict) and str(row.get("tool_id", "")).strip()
+    }
+    rows: list[dict[str, Any]] = []
+    ready_tools: list[str] = []
+    degraded_tools: list[str] = []
+    missing_tools: list[str] = []
+    for row in catalog_rows:
+        if not isinstance(row, dict):
+            continue
+        tool_id = str(row.get("id", "")).strip()
+        row_family = str(row.get("selected_family", "")).strip()
+        if selected_family and row_family and row_family != selected_family:
+            continue
+        binding = binding_by_tool.get(tool_id, {})
+        readiness = readiness_by_tool.get(tool_id, {})
+        readiness_status = str(readiness.get("status", row.get("readiness", ""))).strip()
+        missing_requirements = [
+            str(item).strip()
+            for item in readiness.get("missing_requirements", row.get("missing_requirements", []))
+            if str(item).strip()
+        ]
+        entry = {
+            "tool_id": tool_id,
+            "source_id": row.get("source_id", row.get("source_tool_id")),
+            "binding_state": str(binding.get("binding_state", "")).strip(),
+            "binding_target": str(binding.get("binding_target", "")).strip(),
+            "readiness": readiness_status,
+            "validation_status": str(readiness.get("validation_status", row.get("validation_status", ""))).strip(),
+            "missing_requirements": missing_requirements,
+        }
+        rows.append(entry)
+        if readiness_status == "ready":
+            ready_tools.append(tool_id)
+        elif readiness_status == "degraded":
+            degraded_tools.append(tool_id)
+        else:
+            missing_tools.append(tool_id)
+    return {
+        "selected_tools": [row["tool_id"] for row in rows],
+        "ready_tools": ready_tools,
+        "degraded_tools": degraded_tools,
+        "missing_tools": missing_tools,
+        "tool_rows": rows,
+    }
+
+
 def format_hierarchy(company_cfg: dict[str, Any]) -> str:
     lines: list[str] = []
     company = company_cfg.get("company", {})
@@ -176,6 +243,10 @@ def dispatch(
         skill=skill,
         run_id=run_id,
     )
+    tool_context = _dispatch_tool_context(
+        company_cfg=company_cfg,
+        selected_family=dispatch_stage["selected_family"],
+    )
 
     payload = {
         "run_id": run_id,
@@ -197,6 +268,7 @@ def dispatch(
         "cycle_id": dispatch_stage["cycle_id"],
         "stage_required_artifacts": dispatch_stage["stage_required_artifacts"],
         "stage_required_reviews": dispatch_stage["stage_required_reviews"],
+        "tool_context": tool_context,
         "runtime_context": layout.describe(),
     }
     log_file.write_text(json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8")
@@ -218,6 +290,10 @@ def dispatch(
                 f"- objective: {objective}",
                 f"- stage_required_artifacts: {', '.join(dispatch_stage['stage_required_artifacts'])}",
                 f"- stage_required_reviews: {', '.join(dispatch_stage['stage_required_reviews'])}",
+                f"- selected_tools: {', '.join(tool_context['selected_tools'])}",
+                f"- ready_tools: {', '.join(tool_context['ready_tools'])}",
+                f"- degraded_tools: {', '.join(tool_context['degraded_tools'])}",
+                f"- missing_tools: {', '.join(tool_context['missing_tools'])}",
                 f"- handoff_chain: {', '.join(skill.get('handoff_chain', []))}",
                 f"- escalation_path: {', '.join(skill.get('escalation_path', []))}",
                 f"- acceptance_checks: {', '.join(skill.get('acceptance_checks', []))}",
