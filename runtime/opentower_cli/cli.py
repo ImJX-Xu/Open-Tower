@@ -675,11 +675,27 @@ def _detect_shell_runtime(script_name: str, *, require_prereqs: bool) -> ShellRu
     raise RuntimeError("No bash runtime found for humanize commands")
 
 
+def _humanize_script_env(runtime: ShellRuntime) -> dict[str, str] | None:
+    if os.name != "nt" or runtime.flavor != "gitbash":
+        return None
+    temp_root = Path.home() / ".codex" / "memories" / "tmp"
+    temp_root.mkdir(parents=True, exist_ok=True)
+    env = os.environ.copy()
+    temp_root_text = str(temp_root)
+    # Codex workspace-write sandboxes break Git Bash startup on Windows.
+    env["HUMANIZE_CODEX_BYPASS_SANDBOX"] = "true"
+    env["TMP"] = temp_root_text
+    env["TEMP"] = temp_root_text
+    env["TMPDIR"] = temp_root_text
+    return env
+
+
 def _run_humanize_script(command_text: str, root: Path, runtime: ShellRuntime) -> int:
     cmd = [*runtime.launcher, command_text]
     proc = subprocess.run(
         cmd,
         cwd=str(root),
+        env=_humanize_script_env(runtime),
         capture_output=True,
         text=True,
         encoding="utf-8",

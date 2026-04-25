@@ -14,6 +14,7 @@ from opentower_cli import cli as cli_mod
 from opentower_cli.anthropic_client import AnthropicMessageResponse, AnthropicMessagesClient
 from opentower_cli.cli import (
     ShellRuntime,
+    _humanize_script_env,
     _humanize_script_path,
     _preferred_flavors_from_codex_home,
     _probe_runtime,
@@ -10379,6 +10380,66 @@ def test_humanize_root_keeps_posix_for_gitbash(monkeypatch) -> None:
     assert resolved == "/c/Users/alice/.codex"
     script = _humanize_script_path(resolved, "setup-rlcr-loop.sh", "gitbash")
     assert script == "/c/Users/alice/.codex/skills/humanize/scripts/setup-rlcr-loop.sh"
+
+
+def test_humanize_script_env_bootstraps_windows_gitbash(tmp_path, monkeypatch) -> None:
+    monkeypatch.setattr(cli_mod.os, "name", "nt", raising=False)
+    monkeypatch.setattr(cli_mod.Path, "home", lambda: tmp_path)
+    runtime = ShellRuntime("gitbash", ["bash", "-lc"])
+
+    env = _humanize_script_env(runtime)
+
+    expected = tmp_path / ".codex" / "memories" / "tmp"
+    assert env is not None
+    assert expected.is_dir()
+    assert env["HUMANIZE_CODEX_BYPASS_SANDBOX"] == "true"
+    assert env["TMP"] == str(expected)
+    assert env["TEMP"] == str(expected)
+    assert env["TMPDIR"] == str(expected)
+
+
+def test_humanize_script_env_skips_non_windows_or_non_gitbash(tmp_path, monkeypatch) -> None:
+    monkeypatch.setattr(cli_mod.Path, "home", lambda: tmp_path)
+    monkeypatch.setattr(cli_mod.os, "name", "posix", raising=False)
+    assert _humanize_script_env(ShellRuntime("gitbash", ["bash", "-lc"])) is None
+    monkeypatch.setattr(cli_mod.os, "name", "nt", raising=False)
+    assert _humanize_script_env(ShellRuntime("wsl", ["wsl.exe", "bash", "-lc"])) is None
+
+
+def test_run_humanize_script_passes_bootstrap_env(monkeypatch, tmp_path, capsys) -> None:
+    captured: dict[str, Any] = {}
+
+    class _Proc:
+        returncode = 0
+        stdout = "stdout line\n"
+        stderr = "stderr line\n"
+
+    def fake_run(cmd, cwd, env, capture_output, text, encoding, errors):
+        captured["cmd"] = cmd
+        captured["cwd"] = cwd
+        captured["env"] = env
+        captured["capture_output"] = capture_output
+        captured["text"] = text
+        captured["encoding"] = encoding
+        captured["errors"] = errors
+        return _Proc()
+
+    monkeypatch.setattr(cli_mod, "_humanize_script_env", lambda runtime: {"HUMANIZE_CODEX_BYPASS_SANDBOX": "true"})
+    monkeypatch.setattr(cli_mod.subprocess, "run", fake_run)
+
+    rc = cli_mod._run_humanize_script("echo hi", tmp_path, ShellRuntime("gitbash", ["bash", "-lc"]))
+    captured_io = capsys.readouterr()
+
+    assert rc == 0
+    assert captured["cmd"] == ["bash", "-lc", "echo hi"]
+    assert captured["cwd"] == str(tmp_path)
+    assert captured["env"] == {"HUMANIZE_CODEX_BYPASS_SANDBOX": "true"}
+    assert captured["capture_output"] is True
+    assert captured["text"] is True
+    assert captured["encoding"] == "utf-8"
+    assert captured["errors"] == "replace"
+    assert "stdout line" in captured_io.out
+    assert "stderr line" in captured_io.out
 
 
 def test_probe_runtime_timeout_is_handled(monkeypatch) -> None:
