@@ -436,24 +436,32 @@ TOOL_GATE_MANDATORY_LIVE_KINDS = {"workspace_io", "vcs"}
 TOOL_GATE_EXPLORATORY_PHASES = {"discover", "design", "improve"}
 
 
-def _normalized_tool_policy(policy_row: dict[str, Any] | None) -> dict[str, Any]:
+def _normalized_tool_policy(
+    policy_row: dict[str, Any] | None,
+    *,
+    defaults: dict[str, Any] | None = None,
+) -> dict[str, Any]:
     row = policy_row if isinstance(policy_row, dict) else {}
+    default_row = defaults if isinstance(defaults, dict) else {}
+
+    def _policy_list(key: str) -> list[str]:
+        source = row[key] if key in row else default_row.get(key, [])
+        if not isinstance(source, list):
+            source = []
+        return [str(item).strip() for item in source if str(item).strip()]
+
+    execution_mode_source = row.get("execution_mode") if "execution_mode" in row else default_row.get("execution_mode", "")
+    allow_degraded_source = row.get("allow_degraded_tools") if "allow_degraded_tools" in row else default_row.get("allow_degraded_tools", False)
     return {
-        "execution_mode": str(row.get("execution_mode", "")).strip() or "best_effort",
-        "allow_degraded_tools": bool(row.get("allow_degraded_tools", False)),
-        "allowed_tool_ids": [str(item).strip() for item in row.get("allowed_tool_ids", []) if str(item).strip()],
-        "required_tool_ids": [str(item).strip() for item in row.get("required_tool_ids", []) if str(item).strip()],
-        "prohibited_tool_ids": [str(item).strip() for item in row.get("prohibited_tool_ids", []) if str(item).strip()],
-        "required_tool_capabilities": [
-            str(item).strip()
-            for item in row.get("required_tool_capabilities", [])
-            if str(item).strip()
-        ],
-        "prohibited_tool_capabilities": [
-            str(item).strip()
-            for item in row.get("prohibited_tool_capabilities", [])
-            if str(item).strip()
-        ],
+        "execution_mode": str(execution_mode_source).strip()
+        or str(default_row.get("execution_mode", "")).strip()
+        or "best_effort",
+        "allow_degraded_tools": bool(allow_degraded_source),
+        "allowed_tool_ids": _policy_list("allowed_tool_ids"),
+        "required_tool_ids": _policy_list("required_tool_ids"),
+        "prohibited_tool_ids": _policy_list("prohibited_tool_ids"),
+        "required_tool_capabilities": _policy_list("required_tool_capabilities"),
+        "prohibited_tool_capabilities": _policy_list("prohibited_tool_capabilities"),
     }
 
 
@@ -1391,7 +1399,7 @@ def validate_blueprint(root: Path, blueprint: dict[str, Any]) -> None:
             raise ValueError(f"Blueprint tool_gates entry for skill '{row.get('id')}' does not match skill_catalog tool_gate_id")
         expected_tool_policy = tool_policy_from_gate(tool_gate_row)
         raw_tool_policy = row.get("tool_policy", {})
-        actual_tool_policy = _normalized_tool_policy(raw_tool_policy)
+        actual_tool_policy = _normalized_tool_policy(raw_tool_policy, defaults=expected_tool_policy)
         if not isinstance(raw_tool_policy, dict) or not raw_tool_policy:
             actual_tool_policy = expected_tool_policy
         if expected_tool_policy != actual_tool_policy:

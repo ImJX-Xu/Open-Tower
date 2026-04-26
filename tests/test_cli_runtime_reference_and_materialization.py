@@ -621,6 +621,39 @@ def test_instantiate_company_from_blueprint_accepts_sparse_tool_policy_payload(t
     assert recreated_skill["tool_policy"] == sparse_policy
 
 
+def test_instantiate_company_from_blueprint_inherits_missing_tool_policy_fields_from_gate(tmp_path) -> None:
+    from opentower_cli.company_builder import tool_policy_from_gate
+
+    root = repo_root()
+    instance_root, _instance_company, _instance_skills = create_generated_instance(
+        root=root,
+        tmp_path=tmp_path,
+        company_name="Partial Tool Policy Forge",
+    )
+    blueprint_payload = json.loads((instance_root / "org-versions" / "v1" / "blueprint.json").read_text(encoding="utf-8"))
+    target_skill = blueprint_payload["skill_catalog"]["skills"][0]
+    target_gate = next(row for row in blueprint_payload["tool_gates"] if row["skill_id"] == target_skill["id"])
+    target_gate["execution_mode"] = "required"
+    target_gate["allow_degraded_tools"] = True
+    target_gate["required_tool_ids"] = [target_gate["allowed_tool_ids"][0]]
+
+    partial_policy = tool_policy_from_gate(target_gate)
+    partial_policy.pop("execution_mode", None)
+    partial_policy.pop("allow_degraded_tools", None)
+    target_skill["tool_policy"] = partial_policy
+
+    recreated_root = instantiate_company_from_blueprint(
+        root=root,
+        blueprint=blueprint_payload,
+        output_root=tmp_path / "partial-tool-policy-instances",
+    )
+    recreated_blueprint = json.loads((recreated_root / "org-versions" / "v1" / "blueprint.json").read_text(encoding="utf-8"))
+    recreated_skill = next(row for row in recreated_blueprint["skill_catalog"]["skills"] if row["id"] == target_skill["id"])
+
+    assert recreated_root.exists()
+    assert recreated_skill["tool_policy"] == partial_policy
+
+
 def test_load_materialized_runtime_prefers_runtime_override_files_for_active_version(tmp_path) -> None:
     root = repo_root()
     instance_root, instance_company, _instance_skills = create_generated_instance(
