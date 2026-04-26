@@ -1027,6 +1027,118 @@ def test_apply_reorg_persists_updated_tool_gate_snapshot(tmp_path) -> None:
     assert reloaded_gate["prohibited_capabilities"] == custom_policy["prohibited_tool_capabilities"]
 
 
+def test_propose_reorg_drops_stale_capability_constraints_from_preserved_tool_policy(tmp_path) -> None:
+    root = repo_root()
+    instance_root, instance_company, instance_skills = create_generated_instance(
+        root=root,
+        tmp_path=tmp_path,
+        company_name="Reorg Capability Filter Forge",
+    )
+    complete_reviewed_run_in_instance(
+        root=root,
+        tmp_path=tmp_path,
+        instance_root=instance_root,
+        instance_company=instance_company,
+        instance_skills=instance_skills,
+        objective="Seed scorecard evidence before stale capability reorg",
+        skill_id=instance_skills["skills"][0]["id"],
+    )
+    blueprint_path = instance_root / "org-versions" / "v1" / "blueprint.json"
+    skill_catalog_path = instance_root / "org-versions" / "v1" / "skill-catalog.json"
+    tool_gates_path = instance_root / "org-versions" / "v1" / "tool-gates.json"
+    blueprint_payload = json.loads(blueprint_path.read_text(encoding="utf-8"))
+    skill_catalog_payload = json.loads(skill_catalog_path.read_text(encoding="utf-8"))
+    tool_gates_payload = json.loads(tool_gates_path.read_text(encoding="utf-8"))
+    target_skill = skill_catalog_payload["skills"][0]
+    target_gate = next(row for row in tool_gates_payload["tool_gates"] if row["skill_id"] == target_skill["id"])
+    old_tool_id = target_gate["allowed_tool_ids"][0]
+    runtime_binding = next(row for row in instance_company["tooling"]["tool_bindings"] if row["tool_id"] == old_tool_id)
+    runtime_readiness = next(row for row in instance_company["tooling"]["tool_readiness"] if row["tool_id"] == old_tool_id)
+    custom_policy = {
+        "execution_mode": "required",
+        "allow_degraded_tools": False,
+        "allowed_tool_ids": [old_tool_id],
+        "required_tool_ids": [old_tool_id],
+        "required_tool_capabilities": ["legacy_only_capability"],
+        "prohibited_tool_capabilities": ["legacy_forbidden_capability"],
+    }
+    target_skill["tool_policy"] = custom_policy
+    target_gate["execution_mode"] = custom_policy["execution_mode"]
+    target_gate["allow_degraded_tools"] = custom_policy["allow_degraded_tools"]
+    target_gate["allowed_tool_ids"] = list(custom_policy["allowed_tool_ids"])
+    target_gate["required_tool_ids"] = list(custom_policy["required_tool_ids"])
+    target_gate["required_capabilities"] = list(custom_policy["required_tool_capabilities"])
+    target_gate["prohibited_capabilities"] = list(custom_policy["prohibited_tool_capabilities"])
+    blueprint_payload["tool_gates"] = tool_gates_payload["tool_gates"]
+    skill_catalog_path.write_text(json.dumps(skill_catalog_payload, ensure_ascii=False, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    tool_gates_path.write_text(json.dumps(tool_gates_payload, ensure_ascii=False, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    blueprint_path.write_text(json.dumps(blueprint_payload, ensure_ascii=False, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+
+    replacement_tool_id = f"{old_tool_id}-replacement"
+    replacement_tool_catalog = []
+    for row in blueprint_payload["tool_catalog"]["tools"]:
+        updated_row = dict(row)
+        if row["id"] == old_tool_id:
+            updated_row["id"] = replacement_tool_id
+            updated_row["capabilities"] = ["replacement_capability"]
+        replacement_tool_catalog.append(updated_row)
+    replacement_tool_bindings = []
+    for row in blueprint_payload["tool_bindings"]:
+        if row["tool_id"] == old_tool_id:
+            replacement_tool_bindings.append(
+                {
+                    **runtime_binding,
+                    "tool_id": replacement_tool_id,
+                    "binding_id": f"{replacement_tool_id}-binding",
+                }
+            )
+        else:
+            replacement_tool_bindings.append(dict(row))
+    replacement_tool_readiness = []
+    for row in blueprint_payload["tool_readiness"]:
+        if row["tool_id"] == old_tool_id:
+            replacement_tool_readiness.append(
+                {
+                    **runtime_readiness,
+                    "tool_id": replacement_tool_id,
+                }
+            )
+        else:
+            replacement_tool_readiness.append(dict(row))
+
+    instance_company, instance_skills = load_materialized_company_runtime(instance_root, repo_root=root)
+    current_org = load_or_init_kernel(instance_runtime_layout(instance_root), instance_company)
+    current_org_shape = json.loads(current_org.view_path("org_shape_record").read_text(encoding="utf-8"))["records"]["org-shape-current"]
+    proposal = propose_reorg(
+        current_org,
+        actor="tool-capability-filter-analyst",
+        change_type="tooling_replace",
+        rationale="Replace a governed tool and drop capability constraints that the new catalog no longer exposes.",
+        expected_kpi_impact={"quality_pass_rate_delta": 0.02},
+        rollback_plan={"steps": ["restore previous org snapshot"]},
+        changes={
+            "org_graph": current_org_shape["data"]["org_graph"],
+            "role_charters": current_org_shape["data"]["role_charters"],
+            "decision_rights": current_org_shape["data"]["decision_rights"],
+            "blueprint_overrides": {
+                "tool_catalog": {"tools": replacement_tool_catalog},
+                "tool_bindings": replacement_tool_bindings,
+                "tool_readiness": replacement_tool_readiness,
+            },
+        },
+        evidence_scope_type="company",
+    )
+
+    proposed_skill = next(row for row in proposal["proposed_skill_catalog"]["skills"] if row["id"] == target_skill["id"])
+    proposed_gate = next(row for row in proposal["proposed_blueprint"]["tool_gates"] if row["skill_id"] == target_skill["id"])
+    assert old_tool_id not in proposed_skill["tool_policy"].get("allowed_tool_ids", [])
+    assert old_tool_id not in proposed_skill["tool_policy"].get("required_tool_ids", [])
+    assert proposed_skill["tool_policy"].get("required_tool_capabilities") in (None, [])
+    assert proposed_skill["tool_policy"].get("prohibited_tool_capabilities") in (None, [])
+    assert proposed_gate["required_capabilities"] == []
+    assert proposed_gate["prohibited_capabilities"] == []
+
+
 def test_reorg_tool_replacement_drops_stale_policy_ids_and_persists_runtime_tooling(tmp_path) -> None:
     root = repo_root()
     instance_root, instance_company, instance_skills = create_generated_instance(
@@ -1191,8 +1303,8 @@ def test_reorg_tool_free_catalog_persists_empty_runtime_snapshot(tmp_path) -> No
             "tool_readiness": [],
         },
     )
-    write_json(instance_root / "runtime" / "tool-bindings.json", stale_tool_bindings)
-    write_json(instance_root / "runtime" / "tool-readiness.json", stale_tool_readiness)
+    assert json.loads((instance_root / "runtime" / "tool-bindings.json").read_text(encoding="utf-8")) == stale_tool_bindings
+    assert json.loads((instance_root / "runtime" / "tool-readiness.json").read_text(encoding="utf-8")) == stale_tool_readiness
     active_org_version = json.loads((instance_root / "active-org-version.json").read_text(encoding="utf-8"))
     active_org_version["org_version_id"] = "v2"
     active_org_version["blueprint_snapshot"] = "org-versions/v2/blueprint.json"

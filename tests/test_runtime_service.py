@@ -677,6 +677,24 @@ def test_inspect_tooling_remediation_filters_candidates_and_related_reorgs(monke
     assert [row["proposal_id"] for row in payload["related_reorg_proposals"]] == ["reorg-linked"]
 
 
+def test_inspect_tooling_remediation_rejects_conflicting_skill_scope_identifiers(tmp_path) -> None:
+    runtime = RuntimeBundle(
+        company_cfg={"company": {"company_id": "tooling-remediation-demo", "name": "Tooling Remediation Demo"}},
+        skills_cfg={"skills": [_skill_entry(department="game", skill_id="game-core-loop-spec")]},
+        runtime_root=tmp_path / "instance",
+    )
+
+    with pytest.raises(ValueError, match="matching scope_id and skill_id"):
+        inspect_tooling_remediation(
+            root=tmp_path,
+            actor="tooling-remediation-operator",
+            runtime=runtime,
+            scope_type="skill",
+            scope_id="game-core-loop-spec",
+            skill_id="game-ui-polish",
+        )
+
+
 def test_checkpoint_dispatch_context_requires_complete_dispatch_metadata() -> None:
     checkpoint_record = {
         "data": {

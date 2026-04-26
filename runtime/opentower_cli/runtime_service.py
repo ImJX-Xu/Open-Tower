@@ -267,6 +267,8 @@ def inspect_tooling_remediation(
     if selected_scope_type == "skill":
         if not resolved_scope_id and not selected_skill_id:
             raise ValueError("Skill-scoped tooling remediation inspection requires skill_id or scope_id.")
+        if resolved_scope_id and selected_skill_id and resolved_scope_id != selected_skill_id:
+            raise ValueError("Skill-scoped tooling remediation inspection requires matching scope_id and skill_id.")
         if not resolved_scope_id:
             resolved_scope_id = selected_skill_id
         if not selected_skill_id:

@@ -49,11 +49,16 @@ def _write_generated_tool_definition_files(
     binding_rows: list[dict[str, Any]],
     readiness_rows: list[dict[str, Any]],
     org_version_id: str | None = None,
+    include_active_root: bool = True,
 ) -> None:
-    roots = [company_root / "generated" / "tools"]
+    roots: list[Path] = []
     normalized_org_version_id = str(org_version_id or "").strip()
     if normalized_org_version_id:
-        roots.insert(0, company_root / "org-versions" / normalized_org_version_id / "generated" / "tools")
+        roots.append(company_root / "org-versions" / normalized_org_version_id / "generated" / "tools")
+    if include_active_root:
+        roots.append(company_root / "generated" / "tools")
+    if not roots:
+        return
     for row in tool_definition_payloads(tool_rows, binding_rows, readiness_rows):
         for root in roots:
             _write_json(root / f"{row['tool_id']}.json", row["payload"])
