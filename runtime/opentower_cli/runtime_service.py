@@ -164,16 +164,16 @@ def inspect_tooling(
     allowed_ids = set(_string_list(tool_policy.get("allowed_tool_ids") or tool_policy.get("allowed_tools")))
     raw_registry_rows = build_tool_registry(company_cfg, selected_family=selected_family)
     selected_tool_id = str(tool_id or "").strip()
-    registry_rows = _filter_tool_rows(
+    resolution_registry_rows = _filter_tool_rows(
         raw_registry_rows,
-        allowed_ids=allowed_ids,
+        allowed_ids=set(),
         selected_family=selected_family,
         tool_id=selected_tool_id or None,
     )
     resolution_preview = resolve_tooling(
         selected_family=selected_family,
         policy_inputs={"tool_policy": tool_policy} if tool_policy else {},
-        registry_rows=registry_rows,
+        registry_rows=resolution_registry_rows,
     )
     filtered_catalog = _filter_tool_rows(
         tooling.get("tool_catalog", {}).get("tools", []),
@@ -223,7 +223,7 @@ def inspect_tooling(
         "tool_bindings": filtered_bindings,
         "tool_readiness": filtered_readiness,
         "tool_definitions": filtered_definitions if include_definitions else [],
-        "registry_rows": registry_rows,
+        "registry_rows": resolution_registry_rows,
         "resolution_preview": resolution_preview,
     }
 

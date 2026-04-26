@@ -434,6 +434,8 @@ def test_execute_workflow_records_tooling_sessions_and_tool_records(tmp_path) ->
     assert artifact_payload["live_tool_results"]
     assert "Live tool results:" in artifact_payload["prompt_context"]
     assert "executed live read-only probes" in artifact_payload["prompt_context"]
+    assert "\"entries\"" in artifact_payload["prompt_context"]
+    assert "\"status_lines\"" in artifact_payload["prompt_context"]
 
     resolution_records = json.loads(ctx.view_path("tool_resolution_record").read_text(encoding="utf-8"))["records"]
     output_records = json.loads(ctx.view_path("tool_output_record").read_text(encoding="utf-8"))["records"]
@@ -1004,6 +1006,30 @@ def test_execute_live_tool_result_normalizes_windows_binding_targets() -> None:
     assert workspace_result["binding_target"] == root_posix
     assert vcs_result["status"] == "executed"
     assert vcs_result["binding_target"] == root_posix
+
+
+def test_execute_live_tool_result_preserves_remote_binding_targets_for_unsupported_kinds() -> None:
+    from opentower_cli import tool_broker as tool_broker_mod
+
+    browser_result = tool_broker_mod._execute_live_tool_result(
+        {
+            "tool_id": "tool-live-browser",
+            "kind": "browser",
+            "binding_target": "external://browser-docs",
+        }
+    )
+    search_result = tool_broker_mod._execute_live_tool_result(
+        {
+            "tool_id": "tool-live-search",
+            "kind": "search",
+            "binding_target": "external://search-index",
+        }
+    )
+
+    assert browser_result["status"] == "skipped"
+    assert browser_result["binding_target"] == "external://browser-docs"
+    assert search_result["status"] == "skipped"
+    assert search_result["binding_target"] == "external://search-index"
 
 
 def test_execute_workflow_resolves_relative_live_targets_from_company_root(tmp_path) -> None:

@@ -368,7 +368,115 @@ def test_inspect_tooling_returns_skill_scoped_gate_and_resolution() -> None:
     assert payload["tool_gate"]["tool_gate_id"] == "game-core-loop-spec-tool-gate"
     assert [row["id"] for row in payload["tool_catalog"]["tools"]] == ["tool-inspect-runtime-filesystem"]
     assert payload["resolution_preview"]["allowed_tool_ids"] == ["tool-inspect-runtime-filesystem"]
-    assert payload["resolution_preview"]["status"] == "ready"
+    assert payload["resolution_preview"]["status"] == "degraded"
+    assert payload["resolution_preview"]["blocked_tool_ids"] == ["tool-inspect-runtime-browser-docs"]
+    assert payload["resolution_preview"]["blocked_tools"][0]["reasons"] == ["filtered_by_allowed_tool_ids"]
+
+
+def test_inspect_tooling_skill_scope_keeps_blocked_family_tools_in_resolution_preview() -> None:
+    runtime = RuntimeBundle(
+        company_cfg={
+            "company": {"company_id": "demo-company", "name": "Demo Company", "family": "interactive_product_studio"},
+            "tooling": {
+                "tool_catalog": {
+                    "tools": [
+                        {
+                            "id": "tool-inspect-runtime-filesystem",
+                            "selected_family": "interactive_product_studio",
+                            "kind": "workspace_io",
+                            "summary": "Filesystem",
+                            "capabilities": ["read_files"],
+                        },
+                        {
+                            "id": "tool-inspect-runtime-browser",
+                            "selected_family": "interactive_product_studio",
+                            "kind": "browser",
+                            "summary": "Browser",
+                            "capabilities": ["open_pages"],
+                        },
+                    ]
+                },
+                "tool_bindings": [
+                    {
+                        "tool_id": "tool-inspect-runtime-filesystem",
+                        "selected_family": "interactive_product_studio",
+                        "binding_state": "bound",
+                        "binding_target": "/tmp/workspace",
+                    },
+                    {
+                        "tool_id": "tool-inspect-runtime-browser",
+                        "selected_family": "interactive_product_studio",
+                        "binding_state": "bound",
+                        "binding_target": "external://browser-docs",
+                    },
+                ],
+                "tool_readiness": [
+                    {
+                        "tool_id": "tool-inspect-runtime-filesystem",
+                        "selected_family": "interactive_product_studio",
+                        "status": "ready",
+                        "validation_status": "validated",
+                        "missing_requirements": [],
+                    },
+                    {
+                        "tool_id": "tool-inspect-runtime-browser",
+                        "selected_family": "interactive_product_studio",
+                        "status": "ready",
+                        "validation_status": "validated",
+                        "missing_requirements": [],
+                    },
+                ],
+                "tool_gates": [
+                    {
+                        "tool_gate_id": "game-core-loop-spec-tool-gate",
+                        "skill_id": "game-core-loop-spec",
+                        "selected_family": "interactive_product_studio",
+                        "allowed_tool_ids": ["tool-inspect-runtime-filesystem"],
+                        "required_tool_ids": ["tool-inspect-runtime-filesystem"],
+                        "prohibited_tool_ids": [],
+                        "required_capabilities": [],
+                        "prohibited_capabilities": [],
+                        "allow_degraded_tools": False,
+                        "execution_mode": "required",
+                    }
+                ],
+                "tool_definitions": [],
+            },
+        },
+        skills_cfg={
+            "skills": [
+                {
+                    "id": "game-core-loop-spec",
+                    "department": "game",
+                    "phase": "design",
+                    "selected_family": "interactive_product_studio",
+                    "tool_gate_id": "game-core-loop-spec-tool-gate",
+                    "tool_policy": {
+                        "execution_mode": "required",
+                        "allow_degraded_tools": False,
+                        "allowed_tool_ids": ["tool-inspect-runtime-filesystem"],
+                        "required_tool_ids": ["tool-inspect-runtime-filesystem"],
+                        "required_tool_capabilities": [],
+                        "prohibited_tool_capabilities": [],
+                    },
+                }
+            ]
+        },
+    )
+
+    payload = inspect_tooling(
+        root=Path("."),
+        runtime=runtime,
+        skill_id="game-core-loop-spec",
+    )
+
+    assert payload["resolution_preview"]["allowed_tool_ids"] == ["tool-inspect-runtime-filesystem"]
+    assert payload["resolution_preview"]["blocked_tool_ids"] == ["tool-inspect-runtime-browser"]
+    assert payload["resolution_preview"]["blocked_tools"][0]["reasons"] == ["filtered_by_allowed_tool_ids"]
+    assert {row["tool_id"] for row in payload["registry_rows"]} == {
+        "tool-inspect-runtime-filesystem",
+        "tool-inspect-runtime-browser",
+    }
 
 
 def test_inspect_tooling_with_explicit_blocked_tool_id_preserves_block_reason() -> None:

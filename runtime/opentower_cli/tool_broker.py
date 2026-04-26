@@ -71,6 +71,9 @@ def _tool_line(row: dict[str, Any]) -> str:
 
 def _tool_result_line(row: dict[str, Any]) -> str:
     summary = str(row.get("summary", "")).strip() or str(row.get("status", "")).strip() or "no summary"
+    result = row.get("result", {})
+    if isinstance(result, dict) and result:
+        return f"- {row.get('tool_id')}: {summary}; payload={json.dumps(result, ensure_ascii=False, sort_keys=True)}"
     return f"- {row.get('tool_id')}: {summary}"
 
 
@@ -179,8 +182,8 @@ def _execute_live_tool_result(row: dict[str, Any], *, root: Path | None = None) 
             "reason": "binding_target_missing",
             "summary": "Skipped live probe because the binding target is missing.",
         }
-    target_path = path_from_user_input(binding_target, root=root).expanduser().resolve()
     if kind == "workspace_io":
+        target_path = path_from_user_input(binding_target, root=root).expanduser().resolve()
         if not target_path.exists():
             return {
                 "tool_id": tool_id,
@@ -210,6 +213,7 @@ def _execute_live_tool_result(row: dict[str, Any], *, root: Path | None = None) 
             "result": result,
         }
     if kind == "vcs":
+        target_path = path_from_user_input(binding_target, root=root).expanduser().resolve()
         if not target_path.exists():
             return {
                 "tool_id": tool_id,
@@ -243,7 +247,7 @@ def _execute_live_tool_result(row: dict[str, Any], *, root: Path | None = None) 
         "kind": kind,
         "status": "skipped",
         "reason": "unsupported_live_probe_kind",
-        "binding_target": target_path.as_posix(),
+        "binding_target": binding_target,
         "summary": "No live probe adapter is registered for this ready tool kind.",
     }
 
