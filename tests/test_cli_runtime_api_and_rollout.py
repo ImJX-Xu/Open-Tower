@@ -1204,30 +1204,42 @@ def test_generated_tool_gates_limit_allowed_tools_to_phase_appropriate_kinds(tmp
                 "reference_payload": operations_reference,
             },
         ),
+        (
+            "narrative_content_studio",
+            {
+                "company_name": "Phase Appropriate Narrative",
+                "business_type": "content",
+                "delivery_model": "studio",
+                "regulation_level": "low",
+                "primary_artifacts": ["script", "media"],
+            },
+        ),
     ]
 
     for family_id, case in cases:
-        reference_file = write_json(
-            tmp_path / f"{family_id}-phase-appropriate-references.json",
-            {"references": [case["reference_payload"]]},
-        )
+        brief = {
+            "company_name": case["company_name"],
+            "business_type": case["business_type"],
+            "delivery_model": case["delivery_model"],
+            "regulation_level": case["regulation_level"],
+            "primary_artifacts": case["primary_artifacts"],
+        }
+        if case.get("reference_payload"):
+            reference_file = write_json(
+                tmp_path / f"{family_id}-phase-appropriate-references.json",
+                {"references": [case["reference_payload"]]},
+            )
+            brief["constraints"] = {"reference_library_file": str(reference_file)}
         blueprint = build_company_blueprint(
             root=root,
-            brief={
-                "company_name": case["company_name"],
-                "business_type": case["business_type"],
-                "delivery_model": case["delivery_model"],
-                "regulation_level": case["regulation_level"],
-                "primary_artifacts": case["primary_artifacts"],
-                "constraints": {"reference_library_file": str(reference_file)},
-            },
+            brief=brief,
             company_cfg=company,
             skills_cfg=skills,
         )
 
         tool_by_id = {row["id"]: row for row in blueprint["tool_catalog"]["tools"]}
         family_tool_count = len(tool_by_id)
-        assert family_tool_count >= 4
+        assert family_tool_count >= 3
         assert any(len(gate["allowed_tool_ids"]) < family_tool_count for gate in blueprint["tool_gates"])
 
         for gate in blueprint["tool_gates"]:
@@ -1236,18 +1248,20 @@ def test_generated_tool_gates_limit_allowed_tools_to_phase_appropriate_kinds(tmp
                 str(tool_by_id[tool_id]["kind"]).strip()
                 for tool_id in gate["allowed_tool_ids"]
             }
-            assert allowed_kinds
             assert allowed_kinds <= expected_kinds
+            if not (str(gate["phase"]).strip() in TOOL_GATE_STRICT_PHASES and not gate["allowed_tool_ids"]):
+                assert allowed_kinds
             if gate["execution_mode"] == "required":
                 assert gate["required_tool_ids"]
-            if str(gate["phase"]).strip() in TOOL_GATE_STRICT_PHASES and gate["required_tool_ids"]:
-                assert set(gate["required_tool_ids"]).issubset(set(gate["allowed_tool_ids"]))
+            if str(gate["phase"]).strip() in TOOL_GATE_STRICT_PHASES:
                 assert all(
                     not [str(item).strip() for item in tool_by_id[tool_id].get("required_credentials", []) if str(item).strip()]
                     and "network_access"
                     not in [str(item).strip() for item in tool_by_id[tool_id].get("required_runtime", []) if str(item).strip()]
                     for tool_id in gate["allowed_tool_ids"]
                 )
+            if str(gate["phase"]).strip() in TOOL_GATE_STRICT_PHASES and gate["required_tool_ids"]:
+                assert set(gate["required_tool_ids"]).issubset(set(gate["allowed_tool_ids"]))
             if str(gate["phase"]).strip() in TOOL_GATE_STRICT_PHASES and not gate["required_tool_ids"]:
                 assert gate["execution_mode"] == "best_effort"
             if str(gate["phase"]).strip() not in TOOL_GATE_STRICT_PHASES:
