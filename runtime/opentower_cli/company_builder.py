@@ -494,19 +494,24 @@ def build_company_tool_gates(
         ]
         if not preferred_tool_ids:
             preferred_tool_ids = list(family_tool_ids)
-        strict_default_tool_ids = [
+        strict_allowed_tool_ids = [
             str(tool_row.get("id", "")).strip()
             for tool_row in family_tool_rows
             if str(tool_row.get("id", "")).strip() in preferred_tool_ids
-            and str(tool_row.get("kind", "")).strip() in TOOL_GATE_MANDATORY_LIVE_KINDS
             and not [str(item).strip() for item in tool_row.get("required_credentials", []) if str(item).strip()]
             and "network_access"
             not in [str(item).strip() for item in tool_row.get("required_runtime", []) if str(item).strip()]
         ]
+        strict_default_tool_ids = [
+            str(tool_row.get("id", "")).strip()
+            for tool_row in family_tool_rows
+            if str(tool_row.get("id", "")).strip() in strict_allowed_tool_ids
+            and str(tool_row.get("kind", "")).strip() in TOOL_GATE_MANDATORY_LIVE_KINDS
+        ]
         allowed_tool_ids = list(preferred_tool_ids)
         required_tool_ids = list(strict_default_tool_ids)
-        if phase in TOOL_GATE_STRICT_PHASES and strict_default_tool_ids:
-            allowed_tool_ids = list(strict_default_tool_ids)
+        if phase in TOOL_GATE_STRICT_PHASES and strict_allowed_tool_ids:
+            allowed_tool_ids = list(strict_allowed_tool_ids)
             execution_mode = "required"
             rationale = [
                 "This stage is execution-adjacent, so require local tools that can be validated deterministically.",

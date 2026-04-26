@@ -427,7 +427,48 @@ def _seed_tooling_remediation_instance(root: Path, tmp_path: Path, *, company_na
         regulation_level="high",
         primary_artifacts=["memo", "risk_report"],
     )
-    skill_cfg = _skill_with_degraded_allowed_tool(instance_company, instance_skills)
+    try:
+        skill_cfg = _skill_with_degraded_allowed_tool(instance_company, instance_skills)
+    except AssertionError:
+        degraded_tool_id = next(
+            str(row.get("tool_id", "")).strip()
+            for row in instance_company.get("tooling", {}).get("tool_readiness", [])
+            if isinstance(row, dict)
+            and (str(row.get("status", "")).strip() or str(row.get("readiness", "")).strip()) == "degraded"
+            and str(row.get("tool_id", "")).strip()
+        )
+        blueprint_path = instance_root / "org-versions" / "v1" / "blueprint.json"
+        skill_catalog_path = instance_root / "org-versions" / "v1" / "skill-catalog.json"
+        tool_gates_path = instance_root / "org-versions" / "v1" / "tool-gates.json"
+        blueprint_payload = json.loads(blueprint_path.read_text(encoding="utf-8"))
+        skill_catalog_payload = json.loads(skill_catalog_path.read_text(encoding="utf-8"))
+        tool_gates_payload = json.loads(tool_gates_path.read_text(encoding="utf-8"))
+        target_skill = skill_catalog_payload["skills"][0]
+        target_gate = next(row for row in tool_gates_payload["tool_gates"] if row["skill_id"] == target_skill["id"])
+        custom_policy = {
+            "execution_mode": "best_effort",
+            "allow_degraded_tools": False,
+            "allowed_tool_ids": [degraded_tool_id],
+            "required_tool_ids": [],
+            "prohibited_tool_ids": [],
+            "required_tool_capabilities": [],
+            "prohibited_tool_capabilities": [],
+        }
+        target_skill["tool_policy"] = custom_policy
+        target_gate["allowed_tool_ids"] = list(custom_policy["allowed_tool_ids"])
+        target_gate["preferred_tool_ids"] = list(custom_policy["allowed_tool_ids"])
+        target_gate["required_tool_ids"] = []
+        target_gate["prohibited_tool_ids"] = []
+        target_gate["required_capabilities"] = []
+        target_gate["prohibited_capabilities"] = []
+        target_gate["execution_mode"] = custom_policy["execution_mode"]
+        target_gate["allow_degraded_tools"] = custom_policy["allow_degraded_tools"]
+        blueprint_payload["tool_gates"] = tool_gates_payload["tool_gates"]
+        skill_catalog_path.write_text(json.dumps(skill_catalog_payload, ensure_ascii=False, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+        tool_gates_path.write_text(json.dumps(tool_gates_payload, ensure_ascii=False, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+        blueprint_path.write_text(json.dumps(blueprint_payload, ensure_ascii=False, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+        instance_company, instance_skills = load_materialized_company_runtime(instance_root, repo_root=root)
+        skill_cfg = next(row for row in instance_skills["skills"] if row["id"] == target_skill["id"])
     complete_reviewed_run_in_instance(
         root=root,
         tmp_path=tmp_path,
@@ -1895,6 +1936,50 @@ def test_materialize_legacy_department_instance_creates_isolated_roots(tmp_path)
     assert (game_root / "runtime" / "tool-bindings.json").exists()
     assert (game_root / "runtime" / "tool-readiness.json").exists()
     assert (finance_root / "compatibility" / "legacy-department.json").exists()
+
+
+def test_materialize_legacy_department_instance_supports_custom_family_fallback_tooling(tmp_path) -> None:
+    root = repo_root()
+    company = json.loads(json.dumps(load_company_config(root)))
+    skills = json.loads(json.dumps(load_skills_catalog(root)))
+    game_department = next(row for row in company["departments"] if row["id"] == "game")
+    game_skill = next(row for row in skills["skills"] if row["department"] == "game")
+    company["departments"].append(
+        {
+            **game_department,
+            "id": "custom-lab",
+            "name": "Custom Lab",
+        }
+    )
+    skills["skills"].append(
+        {
+            **game_skill,
+            "id": "custom-lab-build",
+            "department": "custom-lab",
+            "phase": "build",
+        }
+    )
+
+    company_root = materialize_legacy_department_instance(
+        root=root,
+        company_cfg=company,
+        skills_cfg=skills,
+        department_id="custom-lab",
+        company_id="custom-family-seed",
+        output_root=tmp_path / "companies",
+    )
+
+    blueprint = json.loads((company_root / "blueprint.json").read_text(encoding="utf-8"))
+    validate_payload(root, "blueprint", blueprint)
+    assert blueprint["selected_family"] == "custom_family"
+    assert blueprint["tool_catalog"]["tools"]
+    assert all(row["selected_family"] == "custom_family" for row in blueprint["tool_catalog"]["tools"])
+    assert all(gate["allowed_tool_ids"] for gate in blueprint["tool_gates"])
+    assert all(gate["preferred_tool_ids"] for gate in blueprint["tool_gates"])
+
+    instance_company, instance_skills = load_materialized_company_runtime(company_root, repo_root=root)
+    assert instance_company["tooling"]["tool_catalog"]["tools"]
+    assert any(row["department"] == "custom-lab" for row in instance_skills["skills"])
 
 
 def test_materialized_seed_instance_supports_reorg_lifecycle(tmp_path) -> None:

@@ -26,6 +26,7 @@ from .tool_catalog import (
 
 
 DEFAULT_COMPANY_ROOT = Path("production") / "companies"
+LEGACY_CUSTOM_FAMILY_TOOL_FALLBACK = "interactive_product_studio"
 
 
 def _utc_now_iso() -> str:
@@ -418,6 +419,21 @@ def _legacy_seed_blueprint(
         brief={"company_id": company_id, "constraints": {}},
         generated_at_utc=generated_at_utc,
     )
+    if not tool_rows:
+        fallback_tool_rows = build_family_tool_catalog(
+            company_id=company_id,
+            family_id=LEGACY_CUSTOM_FAMILY_TOOL_FALLBACK,
+            brief={"company_id": company_id, "constraints": {}},
+            generated_at_utc=generated_at_utc,
+        )
+        tool_rows = [
+            {
+                **row,
+                "selected_family": selected_family,
+            }
+            for row in fallback_tool_rows
+            if isinstance(row, dict)
+        ]
     tool_gates = build_company_tool_gates(normalized_skill_rows, tool_rows)
     tool_gate_by_skill = {
         str(row.get("skill_id", "")).strip(): row

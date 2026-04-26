@@ -1158,7 +1158,6 @@ def test_generated_blueprint_binds_skills_to_family_operating_loops() -> None:
 
 def test_generated_tool_gates_limit_allowed_tools_to_phase_appropriate_kinds(tmp_path) -> None:
     from opentower_cli.company_builder import (
-        TOOL_GATE_MANDATORY_LIVE_KINDS,
         TOOL_GATE_PREFERRED_KINDS_BY_PHASE,
         TOOL_GATE_STRICT_PHASES,
     )
@@ -1240,8 +1239,13 @@ def test_generated_tool_gates_limit_allowed_tools_to_phase_appropriate_kinds(tmp
             assert allowed_kinds
             assert allowed_kinds <= expected_kinds
             if str(gate["phase"]).strip() in TOOL_GATE_STRICT_PHASES and gate["required_tool_ids"]:
-                assert set(gate["allowed_tool_ids"]) == set(gate["required_tool_ids"])
-                assert allowed_kinds <= TOOL_GATE_MANDATORY_LIVE_KINDS
+                assert set(gate["required_tool_ids"]).issubset(set(gate["allowed_tool_ids"]))
+                assert all(
+                    not [str(item).strip() for item in tool_by_id[tool_id].get("required_credentials", []) if str(item).strip()]
+                    and "network_access"
+                    not in [str(item).strip() for item in tool_by_id[tool_id].get("required_runtime", []) if str(item).strip()]
+                    for tool_id in gate["allowed_tool_ids"]
+                )
 
 
 def test_family_loop_binding_covers_supported_generated_families(tmp_path) -> None:
