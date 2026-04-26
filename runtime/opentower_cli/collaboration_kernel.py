@@ -3701,6 +3701,7 @@ def _persist_org_version_snapshot(
             tool_rows=tool_rows,
             binding_rows=tool_bindings,
             readiness_rows=tool_readiness,
+            org_version_id=org_version_id,
         )
 
 
@@ -3777,6 +3778,7 @@ def _resolved_reorg_tooling_snapshot(
     company_root: Path,
     blueprint: dict[str, Any],
     base_tooling: dict[str, Any] | None = None,
+    tooling_override_intent: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     from .tool_catalog import default_tool_bindings, default_tool_readiness, materialize_tool_runtime
 
@@ -3790,6 +3792,7 @@ def _resolved_reorg_tooling_snapshot(
         }
 
     base_tooling = base_tooling if isinstance(base_tooling, dict) else {}
+    tooling_override_intent = tooling_override_intent if isinstance(tooling_override_intent, dict) else {}
     base_tool_catalog = base_tooling.get("tool_catalog", {}) if isinstance(base_tooling.get("tool_catalog", {}), dict) else {}
     base_tool_rows = base_tool_catalog.get("tools", []) if isinstance(base_tool_catalog.get("tools", []), list) else []
     blueprint_tool_by_id = _rows_by_tool_id(blueprint_tool_rows, key="id")
@@ -3864,8 +3867,12 @@ def _resolved_reorg_tooling_snapshot(
     default_readiness_by_tool = _rows_by_tool_id(default_tool_readiness(blueprint_tool_rows), key="tool_id")
     blueprint_binding_by_tool = _rows_by_tool_id(blueprint_binding_rows, key="tool_id")
     blueprint_readiness_by_tool = _rows_by_tool_id(blueprint_readiness_rows, key="tool_id")
-    explicit_binding_overrides = bool(blueprint_binding_by_tool) and blueprint_binding_by_tool != default_binding_by_tool
-    explicit_readiness_overrides = bool(blueprint_readiness_by_tool) and blueprint_readiness_by_tool != default_readiness_by_tool
+    explicit_binding_overrides = bool(tooling_override_intent.get("tool_bindings"))
+    explicit_readiness_overrides = bool(tooling_override_intent.get("tool_readiness"))
+    if not explicit_binding_overrides:
+        explicit_binding_overrides = bool(blueprint_binding_by_tool) and blueprint_binding_by_tool != default_binding_by_tool
+    if not explicit_readiness_overrides:
+        explicit_readiness_overrides = bool(blueprint_readiness_by_tool) and blueprint_readiness_by_tool != default_readiness_by_tool
 
     if explicit_binding_overrides or explicit_readiness_overrides:
         binding_by_tool = _rows_by_tool_id(tool_bindings, key="tool_id")
@@ -4763,6 +4770,8 @@ def propose_reorg(
     agent_id: str | None = None,
     org_version_id: str | None = None,
 ) -> dict[str, Any]:
+    from .tool_catalog import default_tool_bindings, default_tool_readiness
+
     if not isinstance(expected_kpi_impact, dict) or not expected_kpi_impact:
         raise ValueError("Reorg proposal requires non-empty expected_kpi_impact.")
     if not isinstance(rollback_plan, dict) or not rollback_plan:
@@ -4775,8 +4784,21 @@ def propose_reorg(
     current_blueprint, current_skill_catalog = _load_org_version_snapshot(company_root, current_org_version_id)
     current_org_shape = _current_org_shape(ctx)
 
+    blueprint_overrides = changes.get("blueprint_overrides", {}) if isinstance(changes.get("blueprint_overrides"), dict) else {}
+    tooling_override_intent = {
+        "tool_bindings": isinstance(blueprint_overrides.get("tool_bindings"), list),
+        "tool_readiness": isinstance(blueprint_overrides.get("tool_readiness"), list),
+    }
     proposed_blueprint = dict(current_blueprint)
-    proposed_blueprint.update(changes.get("blueprint_overrides", {}) if isinstance(changes.get("blueprint_overrides"), dict) else {})
+    proposed_blueprint.update(blueprint_overrides)
+    if isinstance(blueprint_overrides.get("tool_catalog"), dict):
+        proposed_tool_catalog = proposed_blueprint.get("tool_catalog", {})
+        proposed_tool_rows = proposed_tool_catalog.get("tools", []) if isinstance(proposed_tool_catalog, dict) else []
+        if isinstance(proposed_tool_rows, list):
+            if not tooling_override_intent["tool_bindings"]:
+                proposed_blueprint["tool_bindings"] = default_tool_bindings(proposed_tool_rows)
+            if not tooling_override_intent["tool_readiness"]:
+                proposed_blueprint["tool_readiness"] = default_tool_readiness(proposed_tool_rows)
     proposed_blueprint["org_graph"] = changes.get("org_graph", current_org_shape.get("data", {}).get("org_graph", current_blueprint.get("org_graph", {})))
     proposed_blueprint["role_charters"] = changes.get("role_charters", current_org_shape.get("data", {}).get("role_charters", current_blueprint.get("role_charters", [])))
     proposed_blueprint["decision_rights"] = changes.get("decision_rights", current_org_shape.get("data", {}).get("decision_rights", current_blueprint.get("decision_rights", {})))
@@ -4866,6 +4888,7 @@ def propose_reorg(
         },
         "proposed_blueprint": proposed_blueprint,
         "proposed_skill_catalog": proposed_skill_catalog,
+        "tooling_override_intent": tooling_override_intent,
     }
     _validate_reorg_payload(proposal)
     payload = _reorg_proposals(ctx)
@@ -4999,6 +5022,7 @@ def apply_reorg(
         company_root=company_root,
         blueprint=proposed_blueprint,
         base_tooling=current_tooling_snapshot,
+        tooling_override_intent=proposal.get("tooling_override_intent"),
     )
     _validate_reorg_snapshot(
         company_root=company_root,

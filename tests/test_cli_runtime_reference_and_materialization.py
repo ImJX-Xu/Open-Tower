@@ -1003,6 +1003,8 @@ def test_reorg_tool_catalog_change_preserves_unchanged_runtime_state(tmp_path) -
     ]
     write_json(instance_root / "runtime" / "tool-bindings.json", runtime_binding_payload)
     write_json(instance_root / "runtime" / "tool-readiness.json", runtime_readiness_payload)
+    write_json(instance_root / "org-versions" / "v1" / "tool-bindings.json", runtime_binding_payload)
+    write_json(instance_root / "org-versions" / "v1" / "tool-readiness.json", runtime_readiness_payload)
 
     generated_tool_definition = json.loads(
         (instance_root / "generated" / "tools" / f"{preserved_tool_id}.json").read_text(encoding="utf-8")
@@ -1010,6 +1012,7 @@ def test_reorg_tool_catalog_change_preserves_unchanged_runtime_state(tmp_path) -
     generated_tool_definition["binding"] = custom_binding
     generated_tool_definition["readiness"] = custom_readiness
     write_json(instance_root / "generated" / "tools" / f"{preserved_tool_id}.json", generated_tool_definition)
+    write_json(instance_root / "org-versions" / "v1" / "generated" / "tools" / f"{preserved_tool_id}.json", generated_tool_definition)
 
     replacement_tool_catalog = []
     for row in blueprint_payload["tool_catalog"]["tools"]:
@@ -1017,29 +1020,6 @@ def test_reorg_tool_catalog_change_preserves_unchanged_runtime_state(tmp_path) -
         if row["id"] == old_tool_id:
             updated_row["id"] = replacement_tool_id
         replacement_tool_catalog.append(updated_row)
-    replacement_tool_bindings = []
-    for row in blueprint_payload["tool_bindings"]:
-        if row["tool_id"] == old_tool_id:
-            replacement_tool_bindings.append(
-                {
-                    **row,
-                    "tool_id": replacement_tool_id,
-                    "binding_id": f"{replacement_tool_id}-binding",
-                }
-            )
-        else:
-            replacement_tool_bindings.append(dict(row))
-    replacement_tool_readiness = []
-    for row in blueprint_payload["tool_readiness"]:
-        if row["tool_id"] == old_tool_id:
-            replacement_tool_readiness.append(
-                {
-                    **row,
-                    "tool_id": replacement_tool_id,
-                }
-            )
-        else:
-            replacement_tool_readiness.append(dict(row))
 
     proposal = propose_reorg(
         current_org,
@@ -1054,8 +1034,6 @@ def test_reorg_tool_catalog_change_preserves_unchanged_runtime_state(tmp_path) -
             "decision_rights": current_org_shape["data"]["decision_rights"],
             "blueprint_overrides": {
                 "tool_catalog": {"tools": replacement_tool_catalog},
-                "tool_bindings": replacement_tool_bindings,
-                "tool_readiness": replacement_tool_readiness,
             },
         },
         evidence_scope_type="company",
@@ -1105,6 +1083,125 @@ def test_reorg_tool_catalog_change_preserves_unchanged_runtime_state(tmp_path) -
     assert reloaded_readiness_row == custom_readiness
     assert reloaded_definition["binding"] == custom_binding
     assert reloaded_definition["readiness"] == custom_readiness
+
+
+def test_reorg_tool_runtime_defaults_explicitly_reset_custom_state(tmp_path) -> None:
+    root = repo_root()
+    instance_root, instance_company, instance_skills = create_generated_instance(
+        root=root,
+        tmp_path=tmp_path,
+        company_name="Tool Runtime Reset Forge",
+    )
+    complete_reviewed_run_in_instance(
+        root=root,
+        tmp_path=tmp_path,
+        instance_root=instance_root,
+        instance_company=instance_company,
+        instance_skills=instance_skills,
+        objective="Seed scorecard evidence before explicit tooling reset reorg",
+        skill_id=instance_skills["skills"][0]["id"],
+    )
+    blueprint_payload = json.loads((instance_root / "org-versions" / "v1" / "blueprint.json").read_text(encoding="utf-8"))
+    current_org = load_or_init_kernel(instance_runtime_layout(instance_root), instance_company)
+    current_org_shape = json.loads(current_org.view_path("org_shape_record").read_text(encoding="utf-8"))["records"]["org-shape-current"]
+
+    target_tool_id = instance_company["tooling"]["tool_catalog"]["tools"][0]["id"]
+    default_binding = next(row for row in blueprint_payload["tool_bindings"] if row["tool_id"] == target_tool_id)
+    default_readiness = next(row for row in blueprint_payload["tool_readiness"] if row["tool_id"] == target_tool_id)
+
+    runtime_binding_payload = json.loads((instance_root / "runtime" / "tool-bindings.json").read_text(encoding="utf-8"))
+    runtime_readiness_payload = json.loads((instance_root / "runtime" / "tool-readiness.json").read_text(encoding="utf-8"))
+    custom_binding = {
+        **next(row for row in runtime_binding_payload["tool_bindings"] if row["tool_id"] == target_tool_id),
+        "binding_target": "custom-reset-target",
+        "resolution_source": "manual-override",
+    }
+    custom_readiness = {
+        **next(row for row in runtime_readiness_payload["tool_readiness"] if row["tool_id"] == target_tool_id),
+        "notes": ["Custom runtime note that should be cleared by explicit defaults."],
+    }
+    runtime_binding_payload["tool_bindings"] = [
+        custom_binding if row["tool_id"] == target_tool_id else row
+        for row in runtime_binding_payload["tool_bindings"]
+    ]
+    runtime_readiness_payload["tool_readiness"] = [
+        custom_readiness if row["tool_id"] == target_tool_id else row
+        for row in runtime_readiness_payload["tool_readiness"]
+    ]
+    write_json(instance_root / "runtime" / "tool-bindings.json", runtime_binding_payload)
+    write_json(instance_root / "runtime" / "tool-readiness.json", runtime_readiness_payload)
+    write_json(instance_root / "org-versions" / "v1" / "tool-bindings.json", runtime_binding_payload)
+    write_json(instance_root / "org-versions" / "v1" / "tool-readiness.json", runtime_readiness_payload)
+
+    generated_tool_definition = json.loads(
+        (instance_root / "generated" / "tools" / f"{target_tool_id}.json").read_text(encoding="utf-8")
+    )
+    generated_tool_definition["binding"] = custom_binding
+    generated_tool_definition["readiness"] = custom_readiness
+    write_json(instance_root / "generated" / "tools" / f"{target_tool_id}.json", generated_tool_definition)
+    write_json(instance_root / "org-versions" / "v1" / "generated" / "tools" / f"{target_tool_id}.json", generated_tool_definition)
+
+    proposal = propose_reorg(
+        current_org,
+        actor="tool-reset-analyst",
+        change_type="tooling_reset_defaults",
+        rationale="Explicitly reset a custom tool runtime state back to the blueprint defaults.",
+        expected_kpi_impact={"quality_pass_rate_delta": 0.01},
+        rollback_plan={"steps": ["restore previous org snapshot"]},
+        changes={
+            "org_graph": current_org_shape["data"]["org_graph"],
+            "role_charters": current_org_shape["data"]["role_charters"],
+            "decision_rights": current_org_shape["data"]["decision_rights"],
+            "blueprint_overrides": {
+                "tool_bindings": blueprint_payload["tool_bindings"],
+                "tool_readiness": blueprint_payload["tool_readiness"],
+            },
+        },
+        evidence_scope_type="company",
+    )
+
+    review_reorg_with_evidence(
+        current_org,
+        proposal=proposal,
+        reviewer="tool-reset-reviewer",
+        rationale="Approve explicit default tooling reset coverage.",
+        approve=True,
+    )
+    applied = apply_reorg(current_org, proposal_id=proposal["proposal_id"], actor="tool-reset-operator")
+    assert applied["status"] == "applied"
+
+    persisted_tool_bindings = json.loads((instance_root / "org-versions" / "v2" / "tool-bindings.json").read_text(encoding="utf-8"))
+    persisted_tool_readiness = json.loads((instance_root / "org-versions" / "v2" / "tool-readiness.json").read_text(encoding="utf-8"))
+    persisted_binding_row = next(row for row in persisted_tool_bindings["tool_bindings"] if row["tool_id"] == target_tool_id)
+    persisted_readiness_row = next(row for row in persisted_tool_readiness["tool_readiness"] if row["tool_id"] == target_tool_id)
+
+    for key, value in default_binding.items():
+        assert persisted_binding_row[key] == value
+    for key, value in default_readiness.items():
+        assert persisted_readiness_row[key] == value
+    assert persisted_binding_row["binding_target"] != custom_binding["binding_target"]
+    assert persisted_readiness_row["notes"] != custom_readiness["notes"]
+
+    reloaded_company, _reloaded_skills = load_materialized_company_runtime(instance_root, repo_root=root)
+    reloaded_binding_row = next(
+        row for row in reloaded_company["tooling"]["tool_bindings"]
+        if row["tool_id"] == target_tool_id
+    )
+    reloaded_readiness_row = next(
+        row for row in reloaded_company["tooling"]["tool_readiness"]
+        if row["tool_id"] == target_tool_id
+    )
+    reloaded_definition = next(
+        row for row in reloaded_company["tooling"]["tool_definitions"]
+        if row["tool_id"] == target_tool_id
+    )
+
+    for key, value in default_binding.items():
+        assert reloaded_binding_row[key] == value
+        assert reloaded_definition["binding"][key] == value
+    for key, value in default_readiness.items():
+        assert reloaded_readiness_row[key] == value
+        assert reloaded_definition["readiness"][key] == value
 
 
 def test_tooling_remediation_cli_refreshes_candidates_with_policy_snapshots(tmp_path, monkeypatch, capsys) -> None:

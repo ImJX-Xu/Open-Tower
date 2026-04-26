@@ -533,6 +533,104 @@ def test_replay_checkpoint_cli_uses_checkpoint_org_version_after_reorg(tmp_path,
     assert replay_run["data"]["skill_id"] == skill_cfg["id"]
 
 
+def test_replay_checkpoint_cli_uses_historical_tool_snapshot_after_tool_reorg(tmp_path, monkeypatch, capsys) -> None:
+    from opentower_cli.migration_adapter import load_materialized_company_runtime_snapshot
+
+    monkeypatch.setattr(cli_mod, "_repo_root", lambda: repo_root())
+    root = repo_root()
+    instance_root, instance_company, instance_skills = create_generated_instance(
+        root=root,
+        tmp_path=tmp_path,
+        company_name="Replay Tool Snapshot Forge",
+    )
+    skill_cfg, reviewed_run_id, _evidence_ids = complete_reviewed_run_in_instance(
+        root=root,
+        tmp_path=tmp_path,
+        instance_root=instance_root,
+        instance_company=instance_company,
+        instance_skills=instance_skills,
+        objective="Create checkpoint before tool-changing reorg",
+        skill_id=instance_skills["skills"][0]["id"],
+    )
+    layout = instance_runtime_layout(instance_root)
+    ctx = load_or_init_kernel(layout, instance_company)
+    execution_checkpoint = next(
+        row for row in list_checkpoints(ctx, run_id=reviewed_run_id)
+        if row["data"]["checkpoint_kind"] == "execution"
+    )
+    current_org = json.loads(ctx.view_path("org_shape_record").read_text(encoding="utf-8"))["records"]["org-shape-current"]
+    blueprint_payload = json.loads((instance_root / "org-versions" / "v1" / "blueprint.json").read_text(encoding="utf-8"))
+    old_tool_id = next(
+        row["id"]
+        for row in blueprint_payload["tool_catalog"]["tools"]
+        if row["kind"] == "workspace_io"
+    )
+    replacement_tool_id = f"{old_tool_id}-replay-replacement"
+    replacement_tool_catalog = []
+    for row in blueprint_payload["tool_catalog"]["tools"]:
+        updated_row = dict(row)
+        if row["id"] == old_tool_id:
+            updated_row["id"] = replacement_tool_id
+        replacement_tool_catalog.append(updated_row)
+
+    proposal = propose_reorg(
+        ctx,
+        actor="replay-tool-reorg-analyst",
+        change_type="tooling_replace",
+        rationale="Replace a tool after the checkpoint and verify replay still loads the historical tool snapshot.",
+        expected_kpi_impact={"throughput_delta": 0.03},
+        rollback_plan={"steps": ["restore previous org snapshot"]},
+        changes={
+            "org_graph": current_org["data"]["org_graph"],
+            "role_charters": current_org["data"]["role_charters"],
+            "decision_rights": current_org["data"]["decision_rights"],
+            "blueprint_overrides": {
+                "tool_catalog": {"tools": replacement_tool_catalog},
+            },
+        },
+        evidence_scope_type="company",
+    )
+    review_reorg_with_evidence(
+        ctx,
+        proposal=proposal,
+        reviewer="replay-tool-reorg-reviewer",
+        rationale="Approved for historical tool snapshot replay coverage.",
+        approve=True,
+    )
+    apply_reorg(ctx, proposal_id=proposal["proposal_id"], actor="replay-tool-reorg-operator")
+
+    historical_company, _historical_skills = load_materialized_company_runtime_snapshot(
+        instance_root,
+        repo_root=root,
+        org_version_id="v1",
+    )
+    assert old_tool_id in {row["id"] for row in historical_company["tooling"]["tool_catalog"]["tools"]}
+    assert replacement_tool_id not in {row["id"] for row in historical_company["tooling"]["tool_catalog"]["tools"]}
+    assert old_tool_id in {row["tool_id"] for row in historical_company["tooling"]["tool_definitions"]}
+    assert replacement_tool_id not in {row["tool_id"] for row in historical_company["tooling"]["tool_definitions"]}
+
+    rc = cli_mod.main(
+        [
+            "replay-checkpoint",
+            "--company-root",
+            str(instance_root),
+            "--checkpoint-id",
+            execution_checkpoint["data"]["checkpoint_id"],
+            "--actor",
+            "replay-tool-operator",
+        ]
+    )
+    replay_out = capsys.readouterr().out
+    assert rc == 0
+    replay_run_id = next(line.split(": ", 1)[1].strip() for line in replay_out.splitlines() if line.startswith("new_run_id: "))
+
+    reloaded_company, _reloaded_skills = load_materialized_company_runtime(instance_root, repo_root=root)
+    ctx = load_or_init_kernel(layout, reloaded_company)
+    replay_run = json.loads(ctx.view_path("run_outcome").read_text(encoding="utf-8"))["records"][f"run-{replay_run_id}"]
+    assert replay_run["org_version_id"] == "v1"
+    assert replay_run["data"]["skill_id"] == skill_cfg["id"]
+
+
 def test_replay_checkpoint_execute_uses_checkpoint_snapshot_after_reorg(tmp_path, monkeypatch, capsys) -> None:
     monkeypatch.setattr(cli_mod, "_repo_root", lambda: repo_root())
     root = repo_root()

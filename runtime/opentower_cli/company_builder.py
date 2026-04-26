@@ -576,10 +576,15 @@ def _write_generated_tool_definition_files(
     tool_rows: list[dict[str, Any]],
     binding_rows: list[dict[str, Any]],
     readiness_rows: list[dict[str, Any]],
+    org_version_id: str | None = None,
 ) -> None:
+    roots = [company_root / "generated" / "tools"]
+    normalized_org_version_id = str(org_version_id or "").strip()
+    if normalized_org_version_id:
+        roots.insert(0, company_root / "org-versions" / normalized_org_version_id / "generated" / "tools")
     for row in tool_definition_payloads(tool_rows, binding_rows, readiness_rows):
-        path = company_root / "generated" / "tools" / f"{row['tool_id']}.json"
-        _write_json(path, row["payload"])
+        for root in roots:
+            _write_json(root / f"{row['tool_id']}.json", row["payload"])
 
 
 def load_brief(path: Path) -> dict[str, Any]:
@@ -1981,6 +1986,8 @@ def instantiate_company_from_blueprint(
     _write_json(company_root / "org-versions" / "v1" / "skill-catalog.json", normalized_blueprint["skill_catalog"])
     _write_json(company_root / "org-versions" / "v1" / "tool-catalog.json", {"tools": resolved_tool_catalog})
     _write_json(company_root / "org-versions" / "v1" / "tool-gates.json", {"tool_gates": normalized_blueprint.get("tool_gates", [])})
+    _write_json(company_root / "org-versions" / "v1" / "tool-bindings.json", {"tool_bindings": resolved_tool_bindings})
+    _write_json(company_root / "org-versions" / "v1" / "tool-readiness.json", {"tool_readiness": resolved_tool_readiness})
     _write_json(company_root / "compatibility" / "skill-catalog.json", normalized_blueprint["skill_catalog"])
     _write_json(company_root / "compatibility" / "tool-catalog.json", {"tools": resolved_tool_catalog})
     _write_json(company_root / "compatibility" / "tool-gates.json", {"tool_gates": normalized_blueprint.get("tool_gates", [])})
@@ -2000,5 +2007,6 @@ def instantiate_company_from_blueprint(
         tool_rows=resolved_tool_catalog,
         binding_rows=resolved_tool_bindings,
         readiness_rows=resolved_tool_readiness,
+        org_version_id="v1",
     )
     return company_root

@@ -48,13 +48,23 @@ def _write_generated_tool_definition_files(
     tool_rows: list[dict[str, Any]],
     binding_rows: list[dict[str, Any]],
     readiness_rows: list[dict[str, Any]],
+    org_version_id: str | None = None,
 ) -> None:
+    roots = [company_root / "generated" / "tools"]
+    normalized_org_version_id = str(org_version_id or "").strip()
+    if normalized_org_version_id:
+        roots.insert(0, company_root / "org-versions" / normalized_org_version_id / "generated" / "tools")
     for row in tool_definition_payloads(tool_rows, binding_rows, readiness_rows):
-        _write_json(company_root / "generated" / "tools" / f"{row['tool_id']}.json", row["payload"])
+        for root in roots:
+            _write_json(root / f"{row['tool_id']}.json", row["payload"])
 
 
-def _generated_tool_definition_path(company_root: Path, tool_id: str) -> Path:
-    return company_root / "generated" / "tools" / f"{ensure_safe_path_component(tool_id, label='tool_id')}.json"
+def _generated_tool_definition_path(company_root: Path, tool_id: str, org_version_id: str | None = None) -> Path:
+    safe_tool_id = ensure_safe_path_component(tool_id, label="tool_id")
+    normalized_org_version_id = str(org_version_id or "").strip()
+    if normalized_org_version_id:
+        return company_root / "org-versions" / normalized_org_version_id / "generated" / "tools" / f"{safe_tool_id}.json"
+    return company_root / "generated" / "tools" / f"{safe_tool_id}.json"
 
 
 def _validate_generated_tool_definition(
@@ -95,6 +105,7 @@ def _load_generated_tool_definitions(
     tool_catalog: dict[str, Any],
     binding_rows: list[dict[str, Any]],
     readiness_rows: list[dict[str, Any]],
+    org_version_id: str | None = None,
 ) -> list[dict[str, Any]]:
     tool_rows = tool_catalog.get("tools", []) if isinstance(tool_catalog, dict) else []
     if not isinstance(tool_rows, list) or not tool_rows:
@@ -109,6 +120,11 @@ def _load_generated_tool_definitions(
         for row in readiness_rows
         if isinstance(row, dict) and str(row.get("tool_id", "")).strip()
     }
+    generated_payload_by_tool = {
+        str(row["tool_id"]).strip(): dict(row["payload"])
+        for row in tool_definition_payloads(tool_rows, binding_rows, readiness_rows)
+        if isinstance(row, dict) and str(row.get("tool_id", "")).strip() and isinstance(row.get("payload"), dict)
+    }
     definitions: list[dict[str, Any]] = []
     for row in tool_rows:
         if not isinstance(row, dict):
@@ -116,12 +132,17 @@ def _load_generated_tool_definitions(
         tool_id = str(row.get("id", "")).strip()
         if not tool_id:
             continue
-        definition_path = _generated_tool_definition_path(company_root, tool_id)
-        if not definition_path.exists():
+        definition_path = _generated_tool_definition_path(company_root, tool_id, org_version_id)
+        if definition_path.exists():
+            payload = _read_json(definition_path)
+            if not isinstance(payload, dict):
+                raise ValueError(f"Generated tool definition must be a mapping: {definition_path.as_posix()}")
+        elif org_version_id:
+            payload = generated_payload_by_tool.get(tool_id)
+            if not isinstance(payload, dict):
+                raise ValueError(f"Missing generated tool definition for '{tool_id}': {definition_path.as_posix()}")
+        else:
             raise ValueError(f"Missing generated tool definition for '{tool_id}': {definition_path.as_posix()}")
-        payload = _read_json(definition_path)
-        if not isinstance(payload, dict):
-            raise ValueError(f"Generated tool definition must be a mapping: {definition_path.as_posix()}")
         definitions.append(
             _validate_generated_tool_definition(
                 path=definition_path,
@@ -576,6 +597,7 @@ def _tool_runtime_payload(company_root: Path, org_version_id: str | None = None)
             tool_catalog=tool_catalog,
             binding_rows=tool_bindings if isinstance(tool_bindings, list) else [],
             readiness_rows=tool_readiness if isinstance(tool_readiness, list) else [],
+            org_version_id=org_version_id,
         ),
     }
 
@@ -966,6 +988,8 @@ def materialize_legacy_department_instance(
     _write_json(company_root / "org-versions" / "v1" / "blueprint.json", blueprint)
     _write_json(company_root / "org-versions" / "v1" / "tool-catalog.json", {"tools": resolved_tool_catalog})
     _write_json(company_root / "org-versions" / "v1" / "tool-gates.json", {"tool_gates": blueprint.get("tool_gates", [])})
+    _write_json(company_root / "org-versions" / "v1" / "tool-bindings.json", {"tool_bindings": resolved_tool_bindings})
+    _write_json(company_root / "org-versions" / "v1" / "tool-readiness.json", {"tool_readiness": resolved_tool_readiness})
     _write_json(company_root / "runtime" / "tool-bindings.json", {"tool_bindings": resolved_tool_bindings})
     _write_json(company_root / "runtime" / "tool-readiness.json", {"tool_readiness": resolved_tool_readiness})
     _write_generated_tool_definition_files(
@@ -973,6 +997,7 @@ def materialize_legacy_department_instance(
         tool_rows=resolved_tool_catalog,
         binding_rows=resolved_tool_bindings,
         readiness_rows=resolved_tool_readiness,
+        org_version_id="v1",
     )
     return company_root
 
