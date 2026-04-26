@@ -609,6 +609,96 @@ def test_load_materialized_runtime_prefers_runtime_override_files_for_active_ver
     assert next(row for row in versioned_readiness_payload["tool_readiness"] if row["tool_id"] == target_tool_id) != custom_readiness
 
 
+def test_historical_snapshot_does_not_fall_back_to_active_runtime_tool_state(tmp_path) -> None:
+    from opentower_cli.migration_adapter import load_materialized_company_runtime_snapshot
+
+    root = repo_root()
+    instance_root, instance_company, _instance_skills = create_generated_instance(
+        root=root,
+        tmp_path=tmp_path,
+        company_name="Historical Tool Snapshot Forge",
+    )
+    target_tool_id = instance_company["tooling"]["tool_catalog"]["tools"][0]["id"]
+    v1_binding_payload = json.loads((instance_root / "org-versions" / "v1" / "tool-bindings.json").read_text(encoding="utf-8"))
+    v1_readiness_payload = json.loads((instance_root / "org-versions" / "v1" / "tool-readiness.json").read_text(encoding="utf-8"))
+    runtime_binding_payload = json.loads((instance_root / "runtime" / "tool-bindings.json").read_text(encoding="utf-8"))
+    runtime_readiness_payload = json.loads((instance_root / "runtime" / "tool-readiness.json").read_text(encoding="utf-8"))
+
+    historical_binding = {
+        **next(row for row in v1_binding_payload["tool_bindings"] if row["tool_id"] == target_tool_id),
+        "binding_target": "historical-v1-target",
+        "resolution_source": "historical-v1",
+    }
+    historical_readiness = {
+        **next(row for row in v1_readiness_payload["tool_readiness"] if row["tool_id"] == target_tool_id),
+        "notes": ["Historical v1 tooling state should survive snapshot loading."],
+    }
+    v1_binding_payload["tool_bindings"] = [
+        historical_binding if row["tool_id"] == target_tool_id else row
+        for row in v1_binding_payload["tool_bindings"]
+    ]
+    v1_readiness_payload["tool_readiness"] = [
+        historical_readiness if row["tool_id"] == target_tool_id else row
+        for row in v1_readiness_payload["tool_readiness"]
+    ]
+    write_json(instance_root / "org-versions" / "v1" / "tool-bindings.json", v1_binding_payload)
+    write_json(instance_root / "org-versions" / "v1" / "tool-readiness.json", v1_readiness_payload)
+
+    historical_definition_path = instance_root / "org-versions" / "v1" / "generated" / "tools" / f"{target_tool_id}.json"
+    historical_definition = json.loads(historical_definition_path.read_text(encoding="utf-8"))
+    historical_definition["binding"] = historical_binding
+    historical_definition["readiness"] = historical_readiness
+    write_json(historical_definition_path, historical_definition)
+
+    active_binding = {
+        **next(row for row in runtime_binding_payload["tool_bindings"] if row["tool_id"] == target_tool_id),
+        "binding_target": "active-runtime-v2-target",
+        "resolution_source": "active-runtime-v2",
+    }
+    active_readiness = {
+        **next(row for row in runtime_readiness_payload["tool_readiness"] if row["tool_id"] == target_tool_id),
+        "notes": ["Active runtime should not leak into historical v1 snapshot loading."],
+    }
+    runtime_binding_payload["tool_bindings"] = [
+        active_binding if row["tool_id"] == target_tool_id else row
+        for row in runtime_binding_payload["tool_bindings"]
+    ]
+    runtime_readiness_payload["tool_readiness"] = [
+        active_readiness if row["tool_id"] == target_tool_id else row
+        for row in runtime_readiness_payload["tool_readiness"]
+    ]
+    write_json(instance_root / "runtime" / "tool-bindings.json", runtime_binding_payload)
+    write_json(instance_root / "runtime" / "tool-readiness.json", runtime_readiness_payload)
+
+    (instance_root / "org-versions" / "v1" / "tool-bindings.json").unlink()
+    (instance_root / "org-versions" / "v1" / "tool-readiness.json").unlink()
+
+    historical_company, _historical_skills = load_materialized_company_runtime_snapshot(
+        instance_root,
+        repo_root=root,
+        org_version_id="v1",
+    )
+    reloaded_binding = next(
+        row for row in historical_company["tooling"]["tool_bindings"]
+        if row["tool_id"] == target_tool_id
+    )
+    reloaded_readiness = next(
+        row for row in historical_company["tooling"]["tool_readiness"]
+        if row["tool_id"] == target_tool_id
+    )
+    reloaded_definition = next(
+        row for row in historical_company["tooling"]["tool_definitions"]
+        if row["tool_id"] == target_tool_id
+    )
+
+    assert reloaded_binding == historical_binding
+    assert reloaded_readiness == historical_readiness
+    assert reloaded_definition["binding"] == historical_binding
+    assert reloaded_definition["readiness"] == historical_readiness
+    assert reloaded_binding != active_binding
+    assert reloaded_readiness != active_readiness
+
+
 def test_apply_reorg_preserves_active_runtime_tool_overrides(tmp_path) -> None:
     root = repo_root()
     instance_root, instance_company, instance_skills = create_generated_instance(

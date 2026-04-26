@@ -568,7 +568,7 @@ def _tool_bindings_path(company_root: Path, org_version_id: str | None = None) -
         return runtime_bindings
     if native_bindings.exists():
         return native_bindings
-    return runtime_bindings
+    return native_bindings if org_version_id is not None else runtime_bindings
 
 
 def _tool_readiness_path(company_root: Path, org_version_id: str | None = None) -> Path:
@@ -579,7 +579,45 @@ def _tool_readiness_path(company_root: Path, org_version_id: str | None = None) 
         return runtime_readiness
     if native_readiness.exists():
         return native_readiness
-    return runtime_readiness
+    return native_readiness if org_version_id is not None else runtime_readiness
+
+
+def _fallback_versioned_tool_runtime_rows(
+    company_root: Path,
+    *,
+    tool_rows: list[dict[str, Any]],
+    org_version_id: str,
+    row_key: str,
+) -> list[dict[str, Any]]:
+    generated_rows: list[dict[str, Any]] = []
+    payload_key = "binding" if row_key == "tool_bindings" else "readiness"
+    for row in tool_rows:
+        if not isinstance(row, dict):
+            continue
+        tool_id = str(row.get("id", "")).strip()
+        if not tool_id:
+            continue
+        definition_path = _generated_tool_definition_path(company_root, tool_id, org_version_id)
+        if not definition_path.exists():
+            generated_rows = []
+            break
+        definition_payload = _read_json(definition_path)
+        payload = definition_payload.get(payload_key, {}) if isinstance(definition_payload, dict) else {}
+        if not isinstance(payload, dict):
+            generated_rows = []
+            break
+        generated_rows.append(dict(payload))
+    if generated_rows:
+        return generated_rows
+
+    blueprint_path = _blueprint_path(company_root, org_version_id)
+    blueprint_payload = _read_json(blueprint_path) if blueprint_path.exists() else {}
+    blueprint_rows = blueprint_payload.get(row_key, []) if isinstance(blueprint_payload, dict) else []
+    if isinstance(blueprint_rows, list) and blueprint_rows:
+        return [dict(row) for row in blueprint_rows if isinstance(row, dict)]
+    if row_key == "tool_bindings":
+        return default_tool_bindings(tool_rows)
+    return default_tool_readiness(tool_rows)
 
 
 def _tool_runtime_payload(company_root: Path, org_version_id: str | None = None) -> dict[str, Any]:
@@ -589,11 +627,25 @@ def _tool_runtime_payload(company_root: Path, org_version_id: str | None = None)
     tool_gates_payload = _read_json(tool_gates_path) if tool_gates_path.exists() else {"tool_gates": []}
     bindings_path = _tool_bindings_path(company_root, org_version_id)
     readiness_path = _tool_readiness_path(company_root, org_version_id)
-    binding_payload = _read_json(bindings_path) if bindings_path.exists() else {"tool_bindings": []}
-    readiness_payload = _read_json(readiness_path) if readiness_path.exists() else {"tool_readiness": []}
+    tool_rows = tool_catalog.get("tools", []) if isinstance(tool_catalog, dict) else []
+    binding_payload = _read_json(bindings_path) if bindings_path.exists() else {
+        "tool_bindings": _fallback_versioned_tool_runtime_rows(
+            company_root,
+            tool_rows=tool_rows if isinstance(tool_rows, list) else [],
+            org_version_id=_resolved_org_version_id(company_root, org_version_id),
+            row_key="tool_bindings",
+        ) if org_version_id is not None else []
+    }
+    readiness_payload = _read_json(readiness_path) if readiness_path.exists() else {
+        "tool_readiness": _fallback_versioned_tool_runtime_rows(
+            company_root,
+            tool_rows=tool_rows if isinstance(tool_rows, list) else [],
+            org_version_id=_resolved_org_version_id(company_root, org_version_id),
+            row_key="tool_readiness",
+        ) if org_version_id is not None else []
+    }
     tool_bindings = binding_payload.get("tool_bindings", [])
     tool_readiness = readiness_payload.get("tool_readiness", [])
-    tool_rows = tool_catalog.get("tools", []) if isinstance(tool_catalog, dict) else []
     valid_tool_ids = {
         str(row.get("id", "")).strip()
         for row in tool_rows
