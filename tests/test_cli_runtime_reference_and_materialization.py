@@ -777,7 +777,7 @@ def test_explicit_active_org_version_prefers_runtime_override_files_for_legacy_t
     assert reloaded_definition["readiness"] == custom_readiness
 
 
-def test_historical_snapshot_falls_back_to_runtime_overrides_when_legacy_version_rows_are_missing(tmp_path) -> None:
+def test_apply_reorg_backfills_missing_legacy_versioned_tool_runtime_snapshot(tmp_path) -> None:
     from opentower_cli.migration_adapter import load_materialized_company_runtime_snapshot
 
     root = repo_root()
@@ -828,11 +828,16 @@ def test_historical_snapshot_falls_back_to_runtime_overrides_when_legacy_version
     generated_tool_definition["readiness"] = custom_readiness
     write_json(instance_root / "generated" / "tools" / f"{target_tool_id}.json", generated_tool_definition)
 
+    (instance_root / "org-versions" / "v1" / "tool-bindings.json").unlink()
+    (instance_root / "org-versions" / "v1" / "tool-readiness.json").unlink()
+    for path in (instance_root / "org-versions" / "v1" / "generated" / "tools").glob("*.json"):
+        path.unlink()
+
     proposal = propose_reorg(
         current_org,
         actor="historical-runtime-fallback-analyst",
         change_type="noop_reorg",
-        rationale="Advance the active org version without changing runtime tooling so historical fallback can preserve the legacy runtime state.",
+        rationale="Advance the active org version after backfilling missing legacy runtime tooling snapshots.",
         expected_kpi_impact={"quality_pass_rate_delta": 0.0},
         rollback_plan={"steps": ["restore previous org snapshot"]},
         changes={
@@ -852,10 +857,33 @@ def test_historical_snapshot_falls_back_to_runtime_overrides_when_legacy_version
     applied = apply_reorg(current_org, proposal_id=proposal["proposal_id"], actor="historical-runtime-fallback-operator")
     assert applied["status"] == "applied"
 
-    (instance_root / "org-versions" / "v1" / "tool-bindings.json").unlink()
-    (instance_root / "org-versions" / "v1" / "tool-readiness.json").unlink()
-    for path in (instance_root / "org-versions" / "v1" / "generated" / "tools").glob("*.json"):
-        path.unlink()
+    persisted_v1_bindings = json.loads((instance_root / "org-versions" / "v1" / "tool-bindings.json").read_text(encoding="utf-8"))
+    persisted_v1_readiness = json.loads((instance_root / "org-versions" / "v1" / "tool-readiness.json").read_text(encoding="utf-8"))
+    assert next(row for row in persisted_v1_bindings["tool_bindings"] if row["tool_id"] == target_tool_id) == custom_binding
+    assert next(row for row in persisted_v1_readiness["tool_readiness"] if row["tool_id"] == target_tool_id) == custom_readiness
+
+    active_binding = {
+        **custom_binding,
+        "binding_target": "active-runtime-v2-target",
+        "resolution_source": "active-runtime-v2",
+    }
+    active_readiness = {
+        **custom_readiness,
+        "notes": ["Active runtime should not replace the backfilled legacy v1 snapshot."],
+    }
+    runtime_binding_payload["tool_bindings"] = [
+        active_binding if row["tool_id"] == target_tool_id else row
+        for row in runtime_binding_payload["tool_bindings"]
+    ]
+    runtime_readiness_payload["tool_readiness"] = [
+        active_readiness if row["tool_id"] == target_tool_id else row
+        for row in runtime_readiness_payload["tool_readiness"]
+    ]
+    write_json(instance_root / "runtime" / "tool-bindings.json", runtime_binding_payload)
+    write_json(instance_root / "runtime" / "tool-readiness.json", runtime_readiness_payload)
+    generated_tool_definition["binding"] = active_binding
+    generated_tool_definition["readiness"] = active_readiness
+    write_json(instance_root / "generated" / "tools" / f"{target_tool_id}.json", generated_tool_definition)
 
     historical_company, _historical_skills = load_materialized_company_runtime_snapshot(
         instance_root,
@@ -879,6 +907,8 @@ def test_historical_snapshot_falls_back_to_runtime_overrides_when_legacy_version
     assert historical_readiness == custom_readiness
     assert historical_definition["binding"] == custom_binding
     assert historical_definition["readiness"] == custom_readiness
+    assert historical_binding != active_binding
+    assert historical_readiness != active_readiness
 
 
 def test_historical_snapshot_does_not_fall_back_to_active_runtime_tool_state(tmp_path) -> None:

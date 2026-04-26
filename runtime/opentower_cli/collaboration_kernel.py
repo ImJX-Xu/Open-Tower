@@ -3704,6 +3704,31 @@ def _persist_org_version_snapshot(
         )
 
 
+def _ensure_org_version_tooling_snapshot(
+    company_root: Path,
+    *,
+    org_version_id: str,
+    tooling_snapshot: dict[str, Any] | None = None,
+) -> None:
+    org_version_root = company_root / "org-versions" / org_version_id
+    bindings_path = org_version_root / "tool-bindings.json"
+    readiness_path = org_version_root / "tool-readiness.json"
+    if bindings_path.exists() and readiness_path.exists():
+        return
+    blueprint, skill_catalog = _load_org_version_snapshot(company_root, org_version_id)
+    rebuilt_blueprint = _rebuild_reorg_blueprint(
+        blueprint,
+        skill_catalog=skill_catalog,
+    )
+    _persist_org_version_snapshot(
+        company_root,
+        org_version_id=org_version_id,
+        blueprint=rebuilt_blueprint,
+        skill_catalog=skill_catalog,
+        tooling_snapshot=tooling_snapshot,
+    )
+
+
 def _write_active_runtime_tooling_snapshot(
     company_root: Path,
     *,
@@ -5094,6 +5119,11 @@ def apply_reorg(
 
     _ensure_org_history_seed(ctx)
     current_tooling_snapshot = _tool_runtime_payload(company_root)
+    _ensure_org_version_tooling_snapshot(
+        company_root,
+        org_version_id=current_org_version_id,
+        tooling_snapshot=current_tooling_snapshot,
+    )
     proposed_blueprint = _rebuild_reorg_blueprint(
         proposed_blueprint,
         skill_catalog=proposed_skill_catalog,
