@@ -163,6 +163,14 @@ def _execute_live_tool_result(row: dict[str, Any]) -> dict[str, Any]:
     if not tool_id:
         return {}
     if not binding_target:
+        if kind in {"workspace_io", "vcs"}:
+            return {
+                "tool_id": tool_id,
+                "kind": kind,
+                "status": "error",
+                "reason": "binding_target_missing",
+                "summary": "Live probe failed because the bound local target is missing.",
+            }
         return {
             "tool_id": tool_id,
             "kind": kind,
@@ -172,6 +180,24 @@ def _execute_live_tool_result(row: dict[str, Any]) -> dict[str, Any]:
         }
     target_path = Path(binding_target).expanduser().resolve()
     if kind == "workspace_io":
+        if not target_path.exists():
+            return {
+                "tool_id": tool_id,
+                "kind": kind,
+                "status": "error",
+                "reason": "binding_target_missing",
+                "binding_target": target_path.as_posix(),
+                "summary": "Live probe failed because the bound workspace path does not exist.",
+            }
+        if not target_path.is_dir():
+            return {
+                "tool_id": tool_id,
+                "kind": kind,
+                "status": "error",
+                "reason": "binding_target_unusable",
+                "binding_target": target_path.as_posix(),
+                "summary": "Live probe failed because the bound workspace path is not a directory.",
+            }
         result = _workspace_probe(target_path)
         return {
             "tool_id": tool_id,
@@ -183,6 +209,24 @@ def _execute_live_tool_result(row: dict[str, Any]) -> dict[str, Any]:
             "result": result,
         }
     if kind == "vcs":
+        if not target_path.exists():
+            return {
+                "tool_id": tool_id,
+                "kind": kind,
+                "status": "error",
+                "reason": "binding_target_missing",
+                "binding_target": target_path.as_posix(),
+                "summary": "Live probe failed because the bound repository path does not exist.",
+            }
+        if not target_path.is_dir():
+            return {
+                "tool_id": tool_id,
+                "kind": kind,
+                "status": "error",
+                "reason": "binding_target_unusable",
+                "binding_target": target_path.as_posix(),
+                "summary": "Live probe failed because the bound repository path is not a directory.",
+            }
         result = _git_probe(target_path)
         return {
             "tool_id": tool_id,
@@ -211,11 +255,26 @@ def _live_tool_results(resolution: dict[str, Any]) -> list[dict[str, Any]]:
     for row in rows:
         if not isinstance(row, dict):
             continue
+        tool_id = str(row.get("tool_id", "")).strip()
+        disposition = str(row.get("disposition", "")).strip()
+        if disposition == "allowed_degraded" and tool_id:
+            skipped_result = {
+                "tool_id": tool_id,
+                "kind": str(row.get("kind", "")).strip(),
+                "status": "skipped",
+                "reason": "degraded_tool_not_executed",
+                "summary": "Skipped live probe because the tool is only allowed in degraded mode.",
+            }
+            binding_target = str(row.get("binding_target", "")).strip()
+            if binding_target:
+                skipped_result["binding_target"] = binding_target
+            results.append(skipped_result)
+            continue
         try:
             live_result = _execute_live_tool_result(row)
         except Exception as exc:
             live_result = {
-                "tool_id": str(row.get("tool_id", "")).strip(),
+                "tool_id": tool_id,
                 "kind": str(row.get("kind", "")).strip(),
                 "status": "error",
                 "summary": f"Live probe failed: {exc}",

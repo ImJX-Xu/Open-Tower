@@ -548,6 +548,108 @@ def test_propose_reorg_preserves_existing_tool_policy_overrides(tmp_path) -> Non
     assert proposed_gate["prohibited_capabilities"] == custom_policy["prohibited_tool_capabilities"]
 
 
+def test_apply_reorg_persists_updated_tool_gate_snapshot(tmp_path) -> None:
+    root = repo_root()
+    instance_root, instance_company, instance_skills = create_generated_instance(
+        root=root,
+        tmp_path=tmp_path,
+        company_name="Reorg Tool Gate Persistence Forge",
+    )
+    complete_reviewed_run_in_instance(
+        root=root,
+        tmp_path=tmp_path,
+        instance_root=instance_root,
+        instance_company=instance_company,
+        instance_skills=instance_skills,
+        objective="Seed scorecard evidence before persisted tool gate reorg",
+        skill_id=instance_skills["skills"][0]["id"],
+    )
+    blueprint_path = instance_root / "org-versions" / "v1" / "blueprint.json"
+    skill_catalog_path = instance_root / "org-versions" / "v1" / "skill-catalog.json"
+    tool_gates_path = instance_root / "org-versions" / "v1" / "tool-gates.json"
+    blueprint_payload = json.loads(blueprint_path.read_text(encoding="utf-8"))
+    skill_catalog_payload = json.loads(skill_catalog_path.read_text(encoding="utf-8"))
+    tool_gates_payload = json.loads(tool_gates_path.read_text(encoding="utf-8"))
+    target_skill = skill_catalog_payload["skills"][0]
+    target_gate = next(row for row in tool_gates_payload["tool_gates"] if row["skill_id"] == target_skill["id"])
+    allowed_tool_ids = list(target_gate["allowed_tool_ids"])
+    assert len(allowed_tool_ids) >= 2
+    custom_policy = {
+        "execution_mode": "required",
+        "allow_degraded_tools": False,
+        "allowed_tool_ids": [allowed_tool_ids[0]],
+        "required_tool_ids": [allowed_tool_ids[0]],
+        "prohibited_tool_ids": [allowed_tool_ids[1]],
+        "required_tool_capabilities": ["read_files"],
+        "prohibited_tool_capabilities": ["history"],
+    }
+    target_skill["tool_policy"] = custom_policy
+    target_gate["execution_mode"] = custom_policy["execution_mode"]
+    target_gate["allow_degraded_tools"] = custom_policy["allow_degraded_tools"]
+    target_gate["allowed_tool_ids"] = list(custom_policy["allowed_tool_ids"])
+    target_gate["required_tool_ids"] = list(custom_policy["required_tool_ids"])
+    target_gate["prohibited_tool_ids"] = list(custom_policy["prohibited_tool_ids"])
+    target_gate["required_capabilities"] = list(custom_policy["required_tool_capabilities"])
+    target_gate["prohibited_capabilities"] = list(custom_policy["prohibited_tool_capabilities"])
+    blueprint_payload["tool_gates"] = tool_gates_payload["tool_gates"]
+    skill_catalog_path.write_text(json.dumps(skill_catalog_payload, ensure_ascii=False, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    tool_gates_path.write_text(json.dumps(tool_gates_payload, ensure_ascii=False, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    blueprint_path.write_text(json.dumps(blueprint_payload, ensure_ascii=False, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+
+    instance_company, instance_skills = load_materialized_company_runtime(instance_root, repo_root=root)
+    layout = instance_runtime_layout(instance_root)
+    ctx = load_or_init_kernel(layout, instance_company)
+    current_org = json.loads(ctx.view_path("org_shape_record").read_text(encoding="utf-8"))["records"]["org-shape-current"]
+    proposal = propose_reorg(
+        ctx,
+        actor="tool-gate-persist-analyst",
+        change_type="policy_refresh",
+        rationale="Refresh a non-tooling blueprint section while persisting the active tool gate baseline.",
+        expected_kpi_impact={"quality_pass_rate_delta": 0.01},
+        rollback_plan={"steps": ["restore previous org snapshot"]},
+        changes={
+            "org_graph": current_org["data"]["org_graph"],
+            "role_charters": current_org["data"]["role_charters"],
+            "decision_rights": current_org["data"]["decision_rights"],
+            "blueprint_overrides": {
+                "policy_constraints": {
+                    **ctx.blueprint.get("policy_constraints", {}),
+                    "memory_policy": "Persist tool gates while refreshing policy constraints.",
+                },
+            },
+        },
+        evidence_scope_type="company",
+    )
+    review_reorg_with_evidence(
+        ctx,
+        proposal=proposal,
+        reviewer="tool-gate-persist-reviewer",
+        rationale="Approve persisted tool gate regression coverage.",
+        approve=True,
+    )
+
+    applied = apply_reorg(ctx, proposal_id=proposal["proposal_id"], actor="tool-gate-persist-operator")
+    assert applied["status"] == "applied"
+
+    persisted_tool_gates = json.loads((instance_root / "org-versions" / "v2" / "tool-gates.json").read_text(encoding="utf-8"))
+    persisted_gate = next(row for row in persisted_tool_gates["tool_gates"] if row["skill_id"] == target_skill["id"])
+    assert persisted_gate["allowed_tool_ids"] == custom_policy["allowed_tool_ids"]
+    assert persisted_gate["required_tool_ids"] == custom_policy["required_tool_ids"]
+    assert persisted_gate["prohibited_tool_ids"] == custom_policy["prohibited_tool_ids"]
+    assert persisted_gate["required_capabilities"] == custom_policy["required_tool_capabilities"]
+    assert persisted_gate["prohibited_capabilities"] == custom_policy["prohibited_tool_capabilities"]
+
+    reloaded_company, reloaded_skills = load_materialized_company_runtime(instance_root, repo_root=root)
+    reloaded_gate = next(row for row in reloaded_company["tooling"]["tool_gates"] if row["skill_id"] == target_skill["id"])
+    reloaded_skill = next(row for row in reloaded_skills["skills"] if row["id"] == target_skill["id"])
+    assert reloaded_skill["tool_policy"] == custom_policy
+    assert reloaded_gate["allowed_tool_ids"] == custom_policy["allowed_tool_ids"]
+    assert reloaded_gate["required_tool_ids"] == custom_policy["required_tool_ids"]
+    assert reloaded_gate["prohibited_tool_ids"] == custom_policy["prohibited_tool_ids"]
+    assert reloaded_gate["required_capabilities"] == custom_policy["required_tool_capabilities"]
+    assert reloaded_gate["prohibited_capabilities"] == custom_policy["prohibited_tool_capabilities"]
+
+
 def test_tooling_remediation_cli_refreshes_candidates_with_policy_snapshots(tmp_path, monkeypatch, capsys) -> None:
     monkeypatch.setattr(cli_mod, "_repo_root", lambda: repo_root())
     root = repo_root()

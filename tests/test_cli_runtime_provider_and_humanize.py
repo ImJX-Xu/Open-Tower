@@ -655,6 +655,217 @@ def test_execute_workflow_degrades_when_live_tool_probe_fails(tmp_path, monkeypa
     )
 
 
+def test_execute_live_tool_result_errors_for_missing_local_targets(tmp_path) -> None:
+    from opentower_cli import tool_broker as tool_broker_mod
+
+    missing_target = (tmp_path / "missing-local-target").as_posix()
+    workspace_result = tool_broker_mod._execute_live_tool_result(
+        {
+            "tool_id": "tool-live-workspace",
+            "kind": "workspace_io",
+            "binding_target": missing_target,
+        }
+    )
+    vcs_result = tool_broker_mod._execute_live_tool_result(
+        {
+            "tool_id": "tool-live-vcs",
+            "kind": "vcs",
+            "binding_target": missing_target,
+        }
+    )
+
+    assert workspace_result["status"] == "error"
+    assert workspace_result["reason"] == "binding_target_missing"
+    assert vcs_result["status"] == "error"
+    assert vcs_result["reason"] == "binding_target_missing"
+
+
+def test_execute_workflow_skips_live_probe_for_allowed_degraded_tool(tmp_path) -> None:
+    class FakeClient:
+        def __init__(self) -> None:
+            self.calls = 0
+
+        def create_message(self, *, system: str, user_text: str, model: str | None = None, max_tokens: int = 1400, temperature: float = 0.2):
+            self.calls += 1
+            return AnthropicMessageResponse(
+                id=f"msg-tooling-degraded-{self.calls}",
+                model=model or "claude-sonnet-4-20250514",
+                text=f"Summary\n\ndegraded tool turn {self.calls}",
+                stop_reason="end_turn",
+                usage={"input_tokens": 60, "output_tokens": 25},
+                raw={},
+            )
+
+    root = repo_root()
+    instance_root, instance_company, instance_skills = create_generated_instance(
+        root=root,
+        tmp_path=tmp_path,
+        company_name="Allowed Degraded Tool Forge",
+    )
+    degraded_tool = next(
+        row for row in instance_company["tooling"]["tool_catalog"]["tools"]
+        if row["kind"] in {"workspace_io", "vcs"}
+    )
+    tool_id = degraded_tool["id"]
+    definition = next(row for row in instance_company["tooling"]["tool_definitions"] if row["tool_id"] == tool_id)
+    binding = next(row for row in instance_company["tooling"]["tool_bindings"] if row["tool_id"] == tool_id)
+    readiness = next(row for row in instance_company["tooling"]["tool_readiness"] if row["tool_id"] == tool_id)
+    binding["binding_state"] = "degraded"
+    binding["missing_requirements"] = ["binding_stale"]
+    readiness["status"] = "degraded"
+    readiness["missing_requirements"] = ["binding_stale"]
+    definition["binding"]["binding_state"] = "degraded"
+    definition["binding"]["missing_requirements"] = ["binding_stale"]
+    definition["readiness"]["status"] = "degraded"
+    definition["readiness"]["missing_requirements"] = ["binding_stale"]
+
+    base_skill = instance_skills["skills"][0]
+    skill_cfg = {
+        **base_skill,
+        "tool_policy": {
+            "execution_mode": "best_effort",
+            "allow_degraded_tools": True,
+            "allowed_tool_ids": [tool_id],
+            "required_tool_ids": [],
+            "prohibited_tool_ids": [],
+            "required_tool_capabilities": [],
+            "prohibited_tool_capabilities": [],
+        },
+    }
+    layout = instance_runtime_layout(instance_root)
+    dispatch_result = dispatch(
+        company_cfg=instance_company,
+        skills_cfg={"skills": [skill_cfg]},
+        department=skill_cfg["department"],
+        skill_id=skill_cfg["id"],
+        objective="Allow degraded tooling without executing live probes",
+        root=root,
+        runtime_layout=layout,
+    )
+    execute_workflow(
+        repo_root=root,
+        company_cfg=instance_company,
+        skill_cfg=skill_cfg,
+        department=skill_cfg["department"],
+        objective="Allow degraded tooling without executing live probes",
+        run_id=dispatch_result.run_id,
+        client=FakeClient(),
+        runtime_layout=layout,
+    )
+
+    ctx = load_or_init_kernel(layout, instance_company)
+    run_record = json.loads(ctx.view_path("run_outcome").read_text(encoding="utf-8"))["records"][f"run-{dispatch_result.run_id}"]
+    assert run_record["data"]["tooling_status"] == "degraded"
+    assert all(session["live_execution_status"] == "skipped" for session in run_record["data"]["tooling_sessions"])
+
+    output_records = json.loads(ctx.view_path("tool_output_record").read_text(encoding="utf-8"))["records"]
+    assert output_records
+    assert all(record["data"]["live_execution_status"] == "skipped" for record in output_records.values())
+    assert all(
+        any(
+            result["tool_id"] == tool_id
+            and result["status"] == "skipped"
+            and result["reason"] == "degraded_tool_not_executed"
+            for result in record["data"]["live_tool_results"]
+        )
+        for record in output_records.values()
+    )
+    assert all(
+        all(
+            result["status"] != "executed"
+            for result in record["data"]["live_tool_results"]
+            if result["tool_id"] == tool_id
+        )
+        for record in output_records.values()
+    )
+
+
+def test_execute_workflow_degrades_when_live_workspace_target_is_missing(tmp_path) -> None:
+    class FakeClient:
+        def __init__(self) -> None:
+            self.calls = 0
+
+        def create_message(self, *, system: str, user_text: str, model: str | None = None, max_tokens: int = 1400, temperature: float = 0.2):
+            self.calls += 1
+            return AnthropicMessageResponse(
+                id=f"msg-tooling-missing-target-{self.calls}",
+                model=model or "claude-sonnet-4-20250514",
+                text=f"Summary\n\nmissing target turn {self.calls}",
+                stop_reason="end_turn",
+                usage={"input_tokens": 60, "output_tokens": 25},
+                raw={},
+            )
+
+    root = repo_root()
+    instance_root, instance_company, instance_skills = create_generated_instance(
+        root=root,
+        tmp_path=tmp_path,
+        company_name="Missing Live Target Forge",
+    )
+    workspace_tool = next(
+        row for row in instance_company["tooling"]["tool_catalog"]["tools"]
+        if row["kind"] == "workspace_io"
+    )
+    tool_id = workspace_tool["id"]
+    definition = next(row for row in instance_company["tooling"]["tool_definitions"] if row["tool_id"] == tool_id)
+    binding = next(row for row in instance_company["tooling"]["tool_bindings"] if row["tool_id"] == tool_id)
+    binding["binding_target"] = (tmp_path / "missing-live-workspace").as_posix()
+    definition["binding"]["binding_target"] = binding["binding_target"]
+
+    base_skill = instance_skills["skills"][0]
+    skill_cfg = {
+        **base_skill,
+        "tool_policy": {
+            "execution_mode": "best_effort",
+            "allow_degraded_tools": False,
+            "allowed_tool_ids": [tool_id],
+            "required_tool_ids": [],
+            "prohibited_tool_ids": [],
+            "required_tool_capabilities": [],
+            "prohibited_tool_capabilities": [],
+        },
+    }
+    layout = instance_runtime_layout(instance_root)
+    dispatch_result = dispatch(
+        company_cfg=instance_company,
+        skills_cfg={"skills": [skill_cfg]},
+        department=skill_cfg["department"],
+        skill_id=skill_cfg["id"],
+        objective="Degrade when a ready live workspace target is missing",
+        root=root,
+        runtime_layout=layout,
+    )
+    execute_workflow(
+        repo_root=root,
+        company_cfg=instance_company,
+        skill_cfg=skill_cfg,
+        department=skill_cfg["department"],
+        objective="Degrade when a ready live workspace target is missing",
+        run_id=dispatch_result.run_id,
+        client=FakeClient(),
+        runtime_layout=layout,
+    )
+
+    ctx = load_or_init_kernel(layout, instance_company)
+    run_record = json.loads(ctx.view_path("run_outcome").read_text(encoding="utf-8"))["records"][f"run-{dispatch_result.run_id}"]
+    assert run_record["data"]["tooling_status"] == "degraded"
+    assert all(session["live_execution_status"] == "degraded" for session in run_record["data"]["tooling_sessions"])
+    assert any("live_probe_failed:" in reason for reason in run_record["data"]["tooling_blocking_reasons"])
+
+    output_records = json.loads(ctx.view_path("tool_output_record").read_text(encoding="utf-8"))["records"]
+    assert output_records
+    assert all(record["data"]["live_execution_status"] == "degraded" for record in output_records.values())
+    assert all(
+        any(
+            result["tool_id"] == tool_id
+            and result["status"] == "error"
+            and result["reason"] == "binding_target_missing"
+            for result in record["data"]["live_tool_results"]
+        )
+        for record in output_records.values()
+    )
+
+
 def test_propose_reorg_consumes_tooling_remediation_candidates(tmp_path) -> None:
     root = repo_root()
     instance_root, instance_company, instance_skills = create_generated_instance(

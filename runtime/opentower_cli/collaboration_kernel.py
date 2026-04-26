@@ -3675,8 +3675,13 @@ def _persist_org_version_snapshot(
     blueprint: dict[str, Any],
     skill_catalog: dict[str, Any],
 ) -> None:
+    org_version_root = company_root / "org-versions" / org_version_id
+    tool_gates = blueprint.get("tool_gates", [])
+    if not isinstance(tool_gates, list):
+        tool_gates = []
     _write_json(_org_version_blueprint_path(company_root, org_version_id), blueprint)
-    _write_json(company_root / "org-versions" / org_version_id / "skill-catalog.json", skill_catalog)
+    _write_json(org_version_root / "skill-catalog.json", skill_catalog)
+    _write_json(org_version_root / "tool-gates.json", {"tool_gates": tool_gates})
 
 
 def _generated_agent_docs_payload(role_charters: list[dict[str, Any]]) -> list[dict[str, Any]]:
