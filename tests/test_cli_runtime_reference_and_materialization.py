@@ -582,10 +582,15 @@ def test_instantiate_company_from_legacy_blueprint_backfills_missing_tool_gates(
         output_root=tmp_path / "legacy-blueprint-instances",
     )
     reloaded_company, reloaded_skills = load_materialized_company_runtime(recreated_root, repo_root=root)
+    persisted_tool_gates = json.loads((recreated_root / "org-versions" / "v1" / "tool-gates.json").read_text(encoding="utf-8"))
+    persisted_skill_catalog = json.loads((recreated_root / "org-versions" / "v1" / "skill-catalog.json").read_text(encoding="utf-8"))
 
     assert reloaded_company["tooling"]["tool_gates"]
     assert all(str(row.get("tool_gate_id", "")).strip() for row in reloaded_skills["skills"])
     assert all(isinstance(row.get("tool_policy"), dict) and row.get("tool_policy") for row in reloaded_skills["skills"])
+    assert persisted_tool_gates["tool_gates"]
+    assert all(str(row.get("tool_gate_id", "")).strip() for row in persisted_skill_catalog["skills"])
+    assert all(isinstance(row.get("tool_policy"), dict) and row.get("tool_policy") for row in persisted_skill_catalog["skills"])
 
 
 def test_load_materialized_runtime_prefers_runtime_override_files_for_active_version(tmp_path) -> None:

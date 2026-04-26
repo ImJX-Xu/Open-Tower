@@ -232,7 +232,17 @@ def _execute_live_tool_result(row: dict[str, Any], *, root: Path | None = None) 
                 "binding_target": target_path.as_posix(),
                 "summary": "Live probe failed because the bound repository path is not a directory.",
             }
-        result = _git_probe(target_path)
+        try:
+            result = _git_probe(target_path)
+        except FileNotFoundError:
+            return {
+                "tool_id": tool_id,
+                "kind": kind,
+                "status": "skipped",
+                "reason": "unsupported_live_probe_runtime",
+                "binding_target": target_path.as_posix(),
+                "summary": "Skipped live probe because the git binary is unavailable on PATH.",
+            }
         return {
             "tool_id": tool_id,
             "kind": kind,
@@ -628,7 +638,7 @@ def broker_tooling_turn(
         if (
             isinstance(row, dict)
             and str(row.get("status", "")).strip() == "skipped"
-            and str(row.get("reason", "")).strip() != "degraded_tool_not_executed"
+            and str(row.get("reason", "")).strip() not in {"degraded_tool_not_executed", "unsupported_live_probe_runtime"}
             and str(row.get("tool_id", "")).strip()
         )
     ]
@@ -638,7 +648,7 @@ def broker_tooling_turn(
             for row in live_tool_results
             if (
                 isinstance(row, dict)
-                and str(row.get("reason", "")).strip() != "degraded_tool_not_executed"
+                and str(row.get("reason", "")).strip() not in {"degraded_tool_not_executed", "unsupported_live_probe_runtime"}
                 and str(row.get("tool_id", "")).strip()
             )
         ]

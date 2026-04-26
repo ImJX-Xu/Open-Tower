@@ -1934,6 +1934,8 @@ def instantiate_company_from_blueprint(
     output_root: Path | None = None,
     company_id: str | None = None,
 ) -> Path:
+    from .migration_adapter import _backfill_tooling_governance
+
     validate_blueprint(root, blueprint)
     original_company_id = str(blueprint["company_id"])
     final_company_id = ensure_safe_path_component(company_id or original_company_id, label="company_id")
@@ -1947,6 +1949,35 @@ def instantiate_company_from_blueprint(
         else dict(blueprint)
     )
     normalized_blueprint["company_id"] = final_company_id
+    normalized_skill_catalog = (
+        dict(normalized_blueprint.get("skill_catalog", {}))
+        if isinstance(normalized_blueprint.get("skill_catalog", {}), dict)
+        else {"skills": []}
+    )
+    normalized_blueprint, normalized_skill_catalog, normalized_tooling = _backfill_tooling_governance(
+        blueprint=normalized_blueprint,
+        skills_cfg=normalized_skill_catalog,
+        tooling={
+            "tool_catalog": dict(normalized_blueprint.get("tool_catalog", {}))
+            if isinstance(normalized_blueprint.get("tool_catalog", {}), dict)
+            else {"tools": []},
+            "tool_gates": list(normalized_blueprint.get("tool_gates", []))
+            if isinstance(normalized_blueprint.get("tool_gates", []), list)
+            else [],
+            "tool_bindings": list(normalized_blueprint.get("tool_bindings", []))
+            if isinstance(normalized_blueprint.get("tool_bindings", []), list)
+            else [],
+            "tool_readiness": list(normalized_blueprint.get("tool_readiness", []))
+            if isinstance(normalized_blueprint.get("tool_readiness", []), list)
+            else [],
+        },
+    )
+    normalized_blueprint["skill_catalog"] = normalized_skill_catalog
+    normalized_blueprint["tool_gates"] = (
+        list(normalized_tooling.get("tool_gates", []))
+        if isinstance(normalized_tooling.get("tool_gates", []), list)
+        else []
+    )
     validate_blueprint(root, normalized_blueprint)
     company_root_parent = output_root or (root / "production" / "companies")
     _validate_instantiable_blueprint(root, normalized_blueprint, staging_parent=company_root_parent)
