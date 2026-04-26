@@ -2077,6 +2077,22 @@ def test_tooling_remediation_cli_refreshes_candidates_with_policy_snapshots(tmp_
     )
 
 
+def test_tooling_remediation_cli_requires_company_locator(monkeypatch, capsys) -> None:
+    monkeypatch.setattr(cli_mod, "_repo_root", lambda: repo_root())
+
+    rc = cli_mod.main(
+        [
+            "tooling-remediation",
+            "--actor",
+            "tooling-remediation-operator",
+        ]
+    )
+    output = capsys.readouterr().out
+
+    assert rc == 2
+    assert "tooling-remediation requires --company-id or --company-root" in output
+
+
 def test_tooling_remediation_api_returns_policy_snapshots(tmp_path) -> None:
     root = repo_root()
     instance_root, _instance_company, _instance_skills, skill_cfg = _seed_tooling_remediation_instance(
@@ -2109,6 +2125,20 @@ def test_tooling_remediation_api_returns_policy_snapshots(tmp_path) -> None:
         )
         for row in payload["remediation_candidates"]
     )
+
+
+def test_tooling_remediation_api_requires_company_locator() -> None:
+    status, payload = api_json(
+        repo_root(),
+        "POST",
+        "/tooling/remediation",
+        {
+            "actor": "tooling-remediation-api-operator",
+        },
+    )
+
+    assert status == 400
+    assert payload["error"] == "/tooling/remediation requires company_id or company_root"
 
 
 def test_load_materialized_runtime_rejects_invalid_generated_tool_definition(tmp_path) -> None:

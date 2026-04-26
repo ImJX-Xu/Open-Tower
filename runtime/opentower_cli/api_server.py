@@ -1232,11 +1232,15 @@ def _handler_factory(repo_root: Path) -> type[BaseHTTPRequestHandler]:
                 )
 
             if method == "POST" and path == "/tooling/remediation":
+                company_id = str(body.get("company_id", "")).strip() or None
+                company_root = str(body.get("company_root", "")).strip() or None
+                if not company_id and not company_root:
+                    raise ValueError("/tooling/remediation requires company_id or company_root")
                 return inspect_tooling_remediation(
                     root=repo_root,
                     actor=str(body["actor"]).strip(),
-                    company_id=str(body.get("company_id", "")).strip() or None,
-                    company_root=str(body.get("company_root", "")).strip() or None,
+                    company_id=company_id,
+                    company_root=company_root,
                     scope_type=str(body.get("scope_type", "")).strip() or "company",
                     scope_id=str(body.get("scope_id", "")).strip() or None,
                     skill_id=str(body.get("skill_id", "")).strip() or None,

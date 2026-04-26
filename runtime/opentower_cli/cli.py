@@ -1387,6 +1387,8 @@ def main(argv: Sequence[str] | None = None, *, apply_startup_defaults: bool = Tr
             return 0
 
         if args.command == "tooling-remediation":
+            if not _has_company_locator(args):
+                raise ValueError("tooling-remediation requires --company-id or --company-root")
             runtime_bundle = RuntimeBundle(
                 company_cfg=company,
                 skills_cfg=skills_cfg,
