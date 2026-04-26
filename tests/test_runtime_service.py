@@ -578,15 +578,13 @@ def test_inspect_tooling_treats_explicit_empty_allowlist_as_deny_all() -> None:
         skill_id="game-core-loop-spec",
     )
 
+    assert payload["registry_rows"] == []
+    assert payload["tool_catalog"]["tools"] == []
+    assert payload["tool_bindings"] == []
+    assert payload["tool_readiness"] == []
+    assert payload["tool_definitions"] == []
+    assert payload["resolution_preview"]["candidate_tool_ids"] == []
     assert payload["resolution_preview"]["allowed_tool_ids"] == []
-    assert set(payload["resolution_preview"]["blocked_tool_ids"]) == {
-        "tool-inspect-runtime-filesystem",
-        "tool-inspect-runtime-browser",
-    }
-    assert all(
-        row["reasons"] == ["filtered_by_allowed_tool_ids"]
-        for row in payload["resolution_preview"]["blocked_tools"]
-    )
     assert payload["family_resolution_preview"]["allowed_tool_ids"] == []
     assert set(payload["family_resolution_preview"]["blocked_tool_ids"]) == {
         "tool-inspect-runtime-filesystem",

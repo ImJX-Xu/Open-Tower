@@ -4698,7 +4698,7 @@ def _policy_org_version_id_for_tooling_scope(
             if isinstance(run_record, dict) and str(run_record.get("org_version_id", "")).strip()
         ]
     )
-    if len(source_org_version_ids) == 1:
+    if source_org_version_ids:
         return source_org_version_ids[0]
     return _active_org_version_id(company_root)
 

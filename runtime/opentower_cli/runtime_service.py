@@ -82,7 +82,14 @@ def _tooling_payload(runtime: RuntimeBundle) -> dict[str, Any]:
     return company_tooling if isinstance(company_tooling, dict) else {}
 
 
-def _filter_tool_rows(rows: Any, *, allowed_ids: set[str], selected_family: str, tool_id: str | None) -> list[dict[str, Any]]:
+def _filter_tool_rows(
+    rows: Any,
+    *,
+    allowed_ids: set[str],
+    allowed_ids_specified: bool,
+    selected_family: str,
+    tool_id: str | None,
+) -> list[dict[str, Any]]:
     if not isinstance(rows, list):
         return []
     selected_tool_id = str(tool_id or "").strip()
@@ -95,7 +102,7 @@ def _filter_tool_rows(rows: Any, *, allowed_ids: set[str], selected_family: str,
         row_family = str(row.get("selected_family", catalog.get("selected_family", ""))).strip()
         if selected_family and row_family and row_family != selected_family:
             continue
-        if allowed_ids and row_tool_id and row_tool_id not in allowed_ids and row_tool_id != selected_tool_id:
+        if allowed_ids_specified and row_tool_id and row_tool_id not in allowed_ids and row_tool_id != selected_tool_id:
             continue
         if selected_tool_id and row_tool_id != selected_tool_id:
             continue
@@ -161,12 +168,14 @@ def inspect_tooling(
             "prohibited_tool_capabilities": _string_list(selected_tool_gate.get("prohibited_capabilities")),
         }
 
+    allowed_ids_specified = bool(tool_policy) and any(key in tool_policy for key in ("allowed_tool_ids", "allowed_tools"))
     allowed_ids = set(_string_list(tool_policy.get("allowed_tool_ids") or tool_policy.get("allowed_tools")))
     raw_registry_rows = build_tool_registry(company_cfg, selected_family=selected_family)
     selected_tool_id = str(tool_id or "").strip()
     registry_rows = _filter_tool_rows(
         raw_registry_rows,
         allowed_ids=allowed_ids,
+        allowed_ids_specified=allowed_ids_specified,
         selected_family=selected_family,
         tool_id=selected_tool_id or None,
     )
@@ -178,6 +187,7 @@ def inspect_tooling(
     family_registry_rows = _filter_tool_rows(
         raw_registry_rows,
         allowed_ids=set(),
+        allowed_ids_specified=False,
         selected_family=selected_family,
         tool_id=None,
     )
@@ -189,24 +199,28 @@ def inspect_tooling(
     filtered_catalog = _filter_tool_rows(
         tooling.get("tool_catalog", {}).get("tools", []),
         allowed_ids=allowed_ids,
+        allowed_ids_specified=allowed_ids_specified,
         selected_family=selected_family,
         tool_id=selected_tool_id or None,
     )
     filtered_bindings = _filter_tool_rows(
         tooling.get("tool_bindings", []),
         allowed_ids=allowed_ids,
+        allowed_ids_specified=allowed_ids_specified,
         selected_family=selected_family,
         tool_id=selected_tool_id or None,
     )
     filtered_readiness = _filter_tool_rows(
         tooling.get("tool_readiness", []),
         allowed_ids=allowed_ids,
+        allowed_ids_specified=allowed_ids_specified,
         selected_family=selected_family,
         tool_id=selected_tool_id or None,
     )
     filtered_gates = _filter_tool_rows(
         tool_gates,
         allowed_ids=set(),
+        allowed_ids_specified=False,
         selected_family=selected_family,
         tool_id=None,
     )
@@ -218,6 +232,7 @@ def inspect_tooling(
     filtered_definitions = _filter_tool_rows(
         tooling.get("tool_definitions", []),
         allowed_ids=allowed_ids,
+        allowed_ids_specified=allowed_ids_specified,
         selected_family=selected_family,
         tool_id=selected_tool_id or None,
     )

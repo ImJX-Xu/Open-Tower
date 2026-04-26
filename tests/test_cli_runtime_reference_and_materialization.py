@@ -1267,6 +1267,36 @@ def test_tooling_remediation_uses_source_org_version_policy_after_reorg(tmp_path
     reloaded_ctx = load_or_init_kernel(layout, reloaded_company)
     reloaded_skill = next(row for row in reloaded_skills["skills"] if row["id"] == skill_cfg["id"])
     assert reloaded_skill["tool_policy"] == v2_policy
+    v2_ready_tool_id = next(
+        str(row.get("tool_id", "")).strip()
+        for row in reloaded_company["tooling"]["tool_readiness"]
+        if isinstance(row, dict)
+        and (str(row.get("status", "")).strip() or str(row.get("readiness", "")).strip()) == "ready"
+        and str(row.get("tool_id", "")).strip()
+    )
+    v2_run_skills = json.loads(json.dumps(reloaded_skills))
+    v2_run_skill = next(row for row in v2_run_skills["skills"] if row["id"] == skill_cfg["id"])
+    v2_run_skill["tool_policy"] = {
+        "execution_mode": "best_effort",
+        "allow_degraded_tools": False,
+        "allowed_tool_ids": [v2_ready_tool_id],
+        "required_tool_ids": [],
+        "prohibited_tool_ids": [],
+        "required_tool_capabilities": [],
+        "prohibited_tool_capabilities": [],
+    }
+    complete_reviewed_run_in_instance(
+        root=root,
+        tmp_path=tmp_path,
+        instance_root=instance_root,
+        instance_company=reloaded_company,
+        instance_skills=v2_run_skills,
+        objective="Create a v2 tooling run after the policy refresh.",
+        skill_id=skill_cfg["id"],
+    )
+    reloaded_company, reloaded_skills = load_materialized_company_runtime(instance_root, repo_root=root)
+    reloaded_ctx = load_or_init_kernel(layout, reloaded_company)
+    reloaded_skill = next(row for row in reloaded_skills["skills"] if row["id"] == skill_cfg["id"])
 
     remediation_records = build_tooling_remediation_candidates(
         reloaded_ctx,
