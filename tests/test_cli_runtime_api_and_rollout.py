@@ -1238,6 +1238,8 @@ def test_generated_tool_gates_limit_allowed_tools_to_phase_appropriate_kinds(tmp
             }
             assert allowed_kinds
             assert allowed_kinds <= expected_kinds
+            if gate["execution_mode"] == "required":
+                assert gate["required_tool_ids"]
             if str(gate["phase"]).strip() in TOOL_GATE_STRICT_PHASES and gate["required_tool_ids"]:
                 assert set(gate["required_tool_ids"]).issubset(set(gate["allowed_tool_ids"]))
                 assert all(
@@ -1246,6 +1248,8 @@ def test_generated_tool_gates_limit_allowed_tools_to_phase_appropriate_kinds(tmp
                     not in [str(item).strip() for item in tool_by_id[tool_id].get("required_runtime", []) if str(item).strip()]
                     for tool_id in gate["allowed_tool_ids"]
                 )
+            if str(gate["phase"]).strip() in TOOL_GATE_STRICT_PHASES and not gate["required_tool_ids"]:
+                assert gate["execution_mode"] == "best_effort"
             if str(gate["phase"]).strip() not in TOOL_GATE_STRICT_PHASES:
                 assert gate["required_tool_ids"] == []
 

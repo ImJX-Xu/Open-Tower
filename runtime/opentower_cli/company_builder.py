@@ -527,12 +527,19 @@ def build_company_tool_gates(
         required_tool_ids: list[str] = []
         if phase in TOOL_GATE_STRICT_PHASES and strict_allowed_tool_ids:
             allowed_tool_ids = list(strict_allowed_tool_ids)
-            required_tool_ids = list(strict_default_tool_ids)
-            execution_mode = "required"
-            rationale = [
-                "This stage is execution-adjacent, so require local tools that can be validated deterministically.",
-                "Default allowlists stay local and deterministic; external or credential-bound tools require explicit policy overrides.",
-            ]
+            if strict_default_tool_ids:
+                required_tool_ids = list(strict_default_tool_ids)
+                execution_mode = "required"
+                rationale = [
+                    "This stage is execution-adjacent, so require local tools that can be validated deterministically.",
+                    "Default allowlists stay local and deterministic; external or credential-bound tools require explicit policy overrides.",
+                ]
+            else:
+                execution_mode = "best_effort"
+                rationale = [
+                    "This stage narrows execution to deterministic local tools, but no mandatory live-gated tool is available by default.",
+                    "Execution remains best-effort until the operator pins a required live tool through an explicit policy override.",
+                ]
         else:
             execution_mode = "best_effort"
             rationale = [

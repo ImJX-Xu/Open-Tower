@@ -637,6 +637,12 @@ def _fallback_versioned_tool_runtime_rows(
     if generated_rows:
         return generated_rows
 
+    runtime_path = company_root / "runtime" / ("tool-bindings.json" if row_key == "tool_bindings" else "tool-readiness.json")
+    runtime_payload = _read_json(runtime_path) if runtime_path.exists() else {}
+    runtime_rows = runtime_payload.get(row_key, []) if isinstance(runtime_payload, dict) else []
+    if isinstance(runtime_rows, list) and runtime_rows:
+        return [dict(row) for row in runtime_rows if isinstance(row, dict)]
+
     blueprint_path = _blueprint_path(company_root, org_version_id)
     blueprint_payload = _read_json(blueprint_path) if blueprint_path.exists() else {}
     blueprint_rows = blueprint_payload.get(row_key, []) if isinstance(blueprint_payload, dict) else []

@@ -744,6 +744,110 @@ def test_explicit_active_org_version_prefers_runtime_override_files_for_legacy_t
     assert reloaded_definition["readiness"] == custom_readiness
 
 
+def test_historical_snapshot_falls_back_to_runtime_overrides_when_legacy_version_rows_are_missing(tmp_path) -> None:
+    from opentower_cli.migration_adapter import load_materialized_company_runtime_snapshot
+
+    root = repo_root()
+    instance_root, instance_company, instance_skills = create_generated_instance(
+        root=root,
+        tmp_path=tmp_path,
+        company_name="Historical Runtime Fallback Forge",
+    )
+    complete_reviewed_run_in_instance(
+        root=root,
+        tmp_path=tmp_path,
+        instance_root=instance_root,
+        instance_company=instance_company,
+        instance_skills=instance_skills,
+        objective="Seed scorecard evidence before historical runtime fallback reorg",
+        skill_id=instance_skills["skills"][0]["id"],
+    )
+    current_org = load_or_init_kernel(instance_runtime_layout(instance_root), instance_company)
+    current_org_shape = json.loads(current_org.view_path("org_shape_record").read_text(encoding="utf-8"))["records"]["org-shape-current"]
+
+    target_tool_id = instance_company["tooling"]["tool_catalog"]["tools"][0]["id"]
+    runtime_binding_payload = json.loads((instance_root / "runtime" / "tool-bindings.json").read_text(encoding="utf-8"))
+    runtime_readiness_payload = json.loads((instance_root / "runtime" / "tool-readiness.json").read_text(encoding="utf-8"))
+    custom_binding = {
+        **next(row for row in runtime_binding_payload["tool_bindings"] if row["tool_id"] == target_tool_id),
+        "binding_target": "historical-runtime-fallback-target",
+        "resolution_source": "historical-runtime-fallback",
+    }
+    custom_readiness = {
+        **next(row for row in runtime_readiness_payload["tool_readiness"] if row["tool_id"] == target_tool_id),
+        "notes": ["Historical v1 loads should fall back to the preserved runtime tooling state."],
+    }
+    runtime_binding_payload["tool_bindings"] = [
+        custom_binding if row["tool_id"] == target_tool_id else row
+        for row in runtime_binding_payload["tool_bindings"]
+    ]
+    runtime_readiness_payload["tool_readiness"] = [
+        custom_readiness if row["tool_id"] == target_tool_id else row
+        for row in runtime_readiness_payload["tool_readiness"]
+    ]
+    write_json(instance_root / "runtime" / "tool-bindings.json", runtime_binding_payload)
+    write_json(instance_root / "runtime" / "tool-readiness.json", runtime_readiness_payload)
+
+    generated_tool_definition = json.loads(
+        (instance_root / "generated" / "tools" / f"{target_tool_id}.json").read_text(encoding="utf-8")
+    )
+    generated_tool_definition["binding"] = custom_binding
+    generated_tool_definition["readiness"] = custom_readiness
+    write_json(instance_root / "generated" / "tools" / f"{target_tool_id}.json", generated_tool_definition)
+
+    proposal = propose_reorg(
+        current_org,
+        actor="historical-runtime-fallback-analyst",
+        change_type="noop_reorg",
+        rationale="Advance the active org version without changing runtime tooling so historical fallback can preserve the legacy runtime state.",
+        expected_kpi_impact={"quality_pass_rate_delta": 0.0},
+        rollback_plan={"steps": ["restore previous org snapshot"]},
+        changes={
+            "org_graph": current_org_shape["data"]["org_graph"],
+            "role_charters": current_org_shape["data"]["role_charters"],
+            "decision_rights": current_org_shape["data"]["decision_rights"],
+        },
+        evidence_scope_type="company",
+    )
+    review_reorg_with_evidence(
+        current_org,
+        proposal=proposal,
+        reviewer="historical-runtime-fallback-reviewer",
+        rationale="Approve historical runtime fallback coverage.",
+        approve=True,
+    )
+    applied = apply_reorg(current_org, proposal_id=proposal["proposal_id"], actor="historical-runtime-fallback-operator")
+    assert applied["status"] == "applied"
+
+    (instance_root / "org-versions" / "v1" / "tool-bindings.json").unlink()
+    (instance_root / "org-versions" / "v1" / "tool-readiness.json").unlink()
+    for path in (instance_root / "org-versions" / "v1" / "generated" / "tools").glob("*.json"):
+        path.unlink()
+
+    historical_company, _historical_skills = load_materialized_company_runtime_snapshot(
+        instance_root,
+        repo_root=root,
+        org_version_id="v1",
+    )
+    historical_binding = next(
+        row for row in historical_company["tooling"]["tool_bindings"]
+        if row["tool_id"] == target_tool_id
+    )
+    historical_readiness = next(
+        row for row in historical_company["tooling"]["tool_readiness"]
+        if row["tool_id"] == target_tool_id
+    )
+    historical_definition = next(
+        row for row in historical_company["tooling"]["tool_definitions"]
+        if row["tool_id"] == target_tool_id
+    )
+
+    assert historical_binding == custom_binding
+    assert historical_readiness == custom_readiness
+    assert historical_definition["binding"] == custom_binding
+    assert historical_definition["readiness"] == custom_readiness
+
+
 def test_historical_snapshot_does_not_fall_back_to_active_runtime_tool_state(tmp_path) -> None:
     from opentower_cli.collaboration_kernel import _persist_org_version_snapshot
     from opentower_cli.migration_adapter import load_materialized_company_runtime_snapshot
