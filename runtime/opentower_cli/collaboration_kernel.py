@@ -4657,6 +4657,27 @@ def _skill_policy_snapshots(
     return snapshots
 
 
+def _policy_org_version_id_for_tooling_scope(
+    company_root: Path,
+    *,
+    scope_state: dict[str, Any],
+    filters: PerformanceFilters,
+) -> str:
+    filtered_org_version_id = str(filters.org_version_id or "").strip()
+    if filtered_org_version_id:
+        return filtered_org_version_id
+    source_org_version_ids = _stable_unique_ids(
+        [
+            str(run_record.get("org_version_id", "")).strip()
+            for run_record in scope_state.get("tooling_runs", [])
+            if isinstance(run_record, dict) and str(run_record.get("org_version_id", "")).strip()
+        ]
+    )
+    if len(source_org_version_ids) == 1:
+        return source_org_version_ids[0]
+    return _active_org_version_id(company_root)
+
+
 def build_tooling_remediation_candidates(
     ctx: KernelContext,
     *,
@@ -4676,7 +4697,11 @@ def build_tooling_remediation_candidates(
     if not scope_state["tooling_runs"]:
         return []
     company_root = _company_root_from_ctx(ctx)
-    policy_org_version_id = str(filters.org_version_id or _active_org_version_id(company_root)).strip() or "v1"
+    policy_org_version_id = _policy_org_version_id_for_tooling_scope(
+        company_root,
+        scope_state=scope_state,
+        filters=filters,
+    )
     skill_policy_snapshots = _skill_policy_snapshots(
         ctx,
         skill_ids=list(scope_state["impacted_skill_ids"]),

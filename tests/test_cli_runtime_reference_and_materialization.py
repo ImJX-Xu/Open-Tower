@@ -928,6 +928,92 @@ def test_tooling_remediation_backfills_legacy_skill_policy_snapshots(tmp_path) -
     )
 
 
+def test_tooling_remediation_uses_source_org_version_policy_after_reorg(tmp_path) -> None:
+    root = repo_root()
+    instance_root, instance_company, instance_skills, skill_cfg = _seed_tooling_remediation_instance(
+        root,
+        tmp_path,
+        company_name="Reorg Tooling Remediation Version Forge",
+    )
+    target_tool_id = skill_cfg["tool_policy"]["allowed_tool_ids"][0]
+    target_capability = next(
+        capability
+        for row in instance_company["tooling"]["tool_catalog"]["tools"]
+        if row["id"] == target_tool_id
+        for capability in [str(item).strip() for item in row.get("capabilities", []) if str(item).strip()]
+    )
+    v1_policy = dict(skill_cfg["tool_policy"])
+    v2_policy = {
+        "execution_mode": "required",
+        "allow_degraded_tools": False,
+        "allowed_tool_ids": [target_tool_id],
+        "required_tool_ids": [target_tool_id],
+        "prohibited_tool_ids": [],
+        "required_tool_capabilities": [target_capability],
+        "prohibited_tool_capabilities": [],
+    }
+
+    proposed_skill_catalog = json.loads(json.dumps(instance_skills))
+    target_skill = next(row for row in proposed_skill_catalog["skills"] if row["id"] == skill_cfg["id"])
+    target_skill["tool_policy"] = v2_policy
+
+    layout = instance_runtime_layout(instance_root)
+    ctx = load_or_init_kernel(layout, instance_company)
+    current_org = json.loads(ctx.view_path("org_shape_record").read_text(encoding="utf-8"))["records"]["org-shape-current"]
+    proposal = propose_reorg(
+        ctx,
+        actor="tooling-remediation-version-analyst",
+        change_type="policy_refresh",
+        rationale="Change the active tool policy after a tooling incident to verify remediation snapshot versioning.",
+        expected_kpi_impact={"quality_pass_rate_delta": 0.01},
+        rollback_plan={"steps": ["restore previous org snapshot"]},
+        changes={
+            "org_graph": current_org["data"]["org_graph"],
+            "role_charters": current_org["data"]["role_charters"],
+            "decision_rights": current_org["data"]["decision_rights"],
+            "skill_catalog": proposed_skill_catalog,
+        },
+        evidence_scope_type="company",
+    )
+    review_reorg_with_evidence(
+        ctx,
+        proposal=proposal,
+        reviewer="tooling-remediation-version-reviewer",
+        rationale="Approve org-version remediation snapshot regression coverage.",
+        approve=True,
+    )
+    applied = apply_reorg(
+        ctx,
+        proposal_id=proposal["proposal_id"],
+        actor="tooling-remediation-version-operator",
+    )
+    assert applied["status"] == "applied"
+
+    reloaded_company, reloaded_skills = load_materialized_company_runtime(instance_root, repo_root=root)
+    reloaded_ctx = load_or_init_kernel(layout, reloaded_company)
+    reloaded_skill = next(row for row in reloaded_skills["skills"] if row["id"] == skill_cfg["id"])
+    assert reloaded_skill["tool_policy"] == v2_policy
+
+    remediation_records = build_tooling_remediation_candidates(
+        reloaded_ctx,
+        actor="tooling-remediation-version-analyst",
+        scope_type="skill",
+        scope_id=skill_cfg["id"],
+    )
+
+    assert remediation_records
+    assert all(row["data"]["policy_org_version_id"] == "v1" for row in remediation_records)
+    assert all(
+        any(
+            snapshot["skill_id"] == skill_cfg["id"]
+            and snapshot["tool_policy"] == v1_policy
+            and snapshot["tool_policy"] != v2_policy
+            for snapshot in row["data"]["skill_policy_snapshots"]
+        )
+        for row in remediation_records
+    )
+
+
 def test_propose_reorg_preserves_existing_tool_policy_overrides(tmp_path) -> None:
     root = repo_root()
     instance_root, instance_company, instance_skills = create_generated_instance(
@@ -1416,6 +1502,63 @@ def test_reorg_tool_free_catalog_persists_empty_runtime_snapshot(tmp_path) -> No
     assert reloaded_company["tooling"]["tool_readiness"] == []
     assert reloaded_company["tooling"]["tool_definitions"] == []
     assert reloaded_skills["skills"]
+
+
+def test_apply_reorg_allows_tool_free_catalog_blueprints(tmp_path) -> None:
+    root = repo_root()
+    instance_root, instance_company, instance_skills, _skill_cfg, _run_id, _evidence_ids = complete_reviewed_run(
+        root=root,
+        tmp_path=tmp_path,
+        company_name="Tool Free Reorg Apply Forge",
+        objective="Create governed evidence before applying a tool-free reorg",
+    )
+    layout = instance_runtime_layout(instance_root)
+    ctx = load_or_init_kernel(layout, instance_company)
+    current_org = json.loads(ctx.view_path("org_shape_record").read_text(encoding="utf-8"))["records"]["org-shape-current"]
+
+    proposal = propose_reorg(
+        ctx,
+        actor="tool-free-reorg-analyst",
+        change_type="boundary_change",
+        rationale="Temporarily clear the tool catalog while validating empty tooling snapshot support.",
+        expected_kpi_impact={"throughput_delta": -0.1},
+        rollback_plan={"steps": ["restore previous org snapshot"]},
+        changes={
+            "org_graph": current_org["data"]["org_graph"],
+            "role_charters": current_org["data"]["role_charters"],
+            "decision_rights": current_org["data"]["decision_rights"],
+            "blueprint_overrides": {
+                "tool_catalog": {"tools": []},
+            },
+        },
+        evidence_scope_type="company",
+    )
+
+    assert all(not row["allowed_tool_ids"] for row in proposal["proposed_blueprint"]["tool_gates"])
+    assert all(not row["preferred_tool_ids"] for row in proposal["proposed_blueprint"]["tool_gates"])
+    review_reorg_with_evidence(
+        ctx,
+        proposal=proposal,
+        reviewer="tool-free-reorg-reviewer",
+        rationale="Approve tool-free reorg regression coverage.",
+        approve=True,
+    )
+    applied = apply_reorg(
+        ctx,
+        proposal_id=proposal["proposal_id"],
+        actor="tool-free-reorg-operator",
+    )
+    assert applied["status"] == "applied"
+
+    persisted_tool_catalog = json.loads((instance_root / "org-versions" / "v2" / "tool-catalog.json").read_text(encoding="utf-8"))
+    persisted_tool_bindings = json.loads((instance_root / "org-versions" / "v2" / "tool-bindings.json").read_text(encoding="utf-8"))
+    persisted_tool_readiness = json.loads((instance_root / "org-versions" / "v2" / "tool-readiness.json").read_text(encoding="utf-8"))
+    persisted_tool_gates = json.loads((instance_root / "org-versions" / "v2" / "tool-gates.json").read_text(encoding="utf-8"))
+    assert persisted_tool_catalog["tools"] == []
+    assert persisted_tool_bindings["tool_bindings"] == []
+    assert persisted_tool_readiness["tool_readiness"] == []
+    assert all(not row["allowed_tool_ids"] for row in persisted_tool_gates["tool_gates"])
+    assert all(not row["preferred_tool_ids"] for row in persisted_tool_gates["tool_gates"])
 
 
 def test_reorg_tool_catalog_change_preserves_unchanged_runtime_state(tmp_path) -> None:
