@@ -646,10 +646,11 @@ def broker_tooling_turn(
     required_tool_ids = set(_string_list(resolution.get("required_tool_ids")))
     execution_mode = str(resolution.get("policy", {}).get("execution_mode", "")).strip().lower()
     strict_execution_mode = execution_mode in {"required", "strict", "must_use"}
-    strict_skipped_tool_ids: list[str] = []
-    single_live_probe_path = len(live_probe_candidate_tool_ids) == 1
-    if strict_execution_mode and single_live_probe_path and not resolution["executed_tool_ids"]:
-        strict_skipped_tool_ids = list(live_probe_skipped_tool_ids)
+    strict_skipped_tool_ids = [
+        tool_id
+        for tool_id in live_probe_skipped_tool_ids
+        if strict_execution_mode and tool_id in required_tool_ids
+    ]
     live_probe_failed_tool_ids = _stable_unique_strings(
         live_probe_error_tool_ids
         + strict_skipped_tool_ids

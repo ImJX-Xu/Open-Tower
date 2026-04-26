@@ -432,6 +432,7 @@ TOOL_GATE_PREFERRED_KINDS_BY_PHASE: dict[str, set[str]] = {
     "improve": {"analysis", "search", "browser", "vcs", "review", "workspace_io"},
 }
 TOOL_GATE_STRICT_PHASES = {"build", "validate", "operate"}
+TOOL_GATE_MANDATORY_LIVE_KINDS = {"workspace_io", "vcs"}
 TOOL_GATE_EXPLORATORY_PHASES = {"discover", "design", "improve"}
 
 
@@ -498,6 +499,7 @@ def build_company_tool_gates(
             str(tool_row.get("id", "")).strip()
             for tool_row in family_tool_rows
             if str(tool_row.get("id", "")).strip() in preferred_tool_ids
+            and str(tool_row.get("kind", "")).strip() in TOOL_GATE_MANDATORY_LIVE_KINDS
             and not [str(item).strip() for item in tool_row.get("required_credentials", []) if str(item).strip()]
             and "network_access"
             not in [str(item).strip() for item in tool_row.get("required_runtime", []) if str(item).strip()]

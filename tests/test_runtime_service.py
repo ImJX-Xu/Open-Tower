@@ -368,12 +368,13 @@ def test_inspect_tooling_returns_skill_scoped_gate_and_resolution() -> None:
     assert payload["tool_gate"]["tool_gate_id"] == "game-core-loop-spec-tool-gate"
     assert [row["id"] for row in payload["tool_catalog"]["tools"]] == ["tool-inspect-runtime-filesystem"]
     assert payload["resolution_preview"]["allowed_tool_ids"] == ["tool-inspect-runtime-filesystem"]
-    assert payload["resolution_preview"]["status"] == "degraded"
-    assert payload["resolution_preview"]["blocked_tool_ids"] == ["tool-inspect-runtime-browser-docs"]
-    assert payload["resolution_preview"]["blocked_tools"][0]["reasons"] == ["filtered_by_allowed_tool_ids"]
+    assert payload["resolution_preview"]["status"] == "ready"
+    assert payload["family_resolution_preview"]["status"] == "degraded"
+    assert payload["family_resolution_preview"]["blocked_tool_ids"] == ["tool-inspect-runtime-browser-docs"]
+    assert payload["family_resolution_preview"]["blocked_tools"][0]["reasons"] == ["filtered_by_allowed_tool_ids"]
 
 
-def test_inspect_tooling_skill_scope_keeps_blocked_family_tools_in_resolution_preview() -> None:
+def test_inspect_tooling_skill_scope_keeps_blocked_family_tools_in_family_resolution_preview() -> None:
     runtime = RuntimeBundle(
         company_cfg={
             "company": {"company_id": "demo-company", "name": "Demo Company", "family": "interactive_product_studio"},
@@ -471,9 +472,10 @@ def test_inspect_tooling_skill_scope_keeps_blocked_family_tools_in_resolution_pr
     )
 
     assert payload["resolution_preview"]["allowed_tool_ids"] == ["tool-inspect-runtime-filesystem"]
-    assert payload["resolution_preview"]["blocked_tool_ids"] == ["tool-inspect-runtime-browser"]
-    assert payload["resolution_preview"]["blocked_tools"][0]["reasons"] == ["filtered_by_allowed_tool_ids"]
-    assert {row["tool_id"] for row in payload["registry_rows"]} == {
+    assert payload["resolution_preview"]["status"] == "ready"
+    assert payload["family_resolution_preview"]["blocked_tool_ids"] == ["tool-inspect-runtime-browser"]
+    assert payload["family_resolution_preview"]["blocked_tools"][0]["reasons"] == ["filtered_by_allowed_tool_ids"]
+    assert {row["tool_id"] for row in payload["family_registry_rows"]} == {
         "tool-inspect-runtime-filesystem",
         "tool-inspect-runtime-browser",
     }

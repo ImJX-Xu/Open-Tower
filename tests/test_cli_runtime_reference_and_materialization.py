@@ -151,6 +151,13 @@ def test_blueprint_tool_catalog_and_instance_runtime_files(tmp_path) -> None:
     assert {row["id"] for row in tool_rows} == {row["tool_id"] for row in blueprint["tool_bindings"]}
     assert {row["id"] for row in tool_rows} == {row["tool_id"] for row in blueprint["tool_readiness"]}
     assert {row["id"] for row in skill_rows} == {row["skill_id"] for row in tool_gate_rows}
+    tool_kind_by_id = {row["id"]: row["kind"] for row in tool_rows}
+    assert all(
+        tool_kind_by_id[tool_id] in {"workspace_io", "vcs"}
+        for gate_row in tool_gate_rows
+        if gate_row["execution_mode"] == "required"
+        for tool_id in gate_row["required_tool_ids"]
+    )
     assert all(row["strategy"] and row["source_type"] and row["source_id"] for row in skill_rows)
     assert all(isinstance(row["provenance"], dict) for row in skill_rows)
     assert all(row["readiness"] == "ready" for row in skill_rows)
