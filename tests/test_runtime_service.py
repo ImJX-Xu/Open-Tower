@@ -583,6 +583,14 @@ def test_inspect_tooling_with_explicit_blocked_tool_id_preserves_block_reason() 
     assert payload["resolution_preview"]["status"] == "blocked"
     assert payload["resolution_preview"]["blocked_tool_ids"] == ["tool-inspect-runtime-browser"]
     assert payload["resolution_preview"]["blocked_tools"][0]["reasons"] == ["filtered_by_allowed_tool_ids"]
+    assert payload["family_resolution_preview"]["status"] == "degraded"
+    assert payload["family_resolution_preview"]["allowed_tool_ids"] == ["tool-inspect-runtime-filesystem"]
+    assert payload["family_resolution_preview"]["blocked_tool_ids"] == ["tool-inspect-runtime-browser"]
+    assert payload["family_resolution_preview"]["blocked_tools"][0]["reasons"] == ["filtered_by_allowed_tool_ids"]
+    assert {row["tool_id"] for row in payload["family_registry_rows"]} == {
+        "tool-inspect-runtime-filesystem",
+        "tool-inspect-runtime-browser",
+    }
 
 
 def test_inspect_tooling_remediation_filters_candidates_and_related_reorgs(monkeypatch, tmp_path) -> None:

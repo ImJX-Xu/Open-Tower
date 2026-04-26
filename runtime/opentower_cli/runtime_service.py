@@ -179,7 +179,7 @@ def inspect_tooling(
         raw_registry_rows,
         allowed_ids=set(),
         selected_family=selected_family,
-        tool_id=selected_tool_id or None,
+        tool_id=None,
     )
     family_resolution_preview = resolve_tooling(
         selected_family=selected_family,

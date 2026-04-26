@@ -578,7 +578,7 @@ def _tool_gates_path(company_root: Path, org_version_id: str | None = None) -> P
     native_gates = company_root / "org-versions" / active_version_id / "tool-gates.json"
     if native_gates.exists():
         return native_gates
-    return company_root / "compatibility" / "tool-gates.json"
+    return native_gates if org_version_id is not None else company_root / "compatibility" / "tool-gates.json"
 
 
 def _tool_bindings_path(company_root: Path, org_version_id: str | None = None) -> Path:

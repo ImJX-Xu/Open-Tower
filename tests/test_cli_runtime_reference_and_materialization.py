@@ -745,6 +745,46 @@ def test_historical_snapshot_does_not_fall_back_to_active_runtime_tool_state(tmp
     assert reloaded_readiness != active_readiness
 
 
+def test_historical_snapshot_rebuilds_tool_gates_when_versioned_gate_file_is_missing(tmp_path) -> None:
+    from opentower_cli.migration_adapter import load_materialized_company_runtime_snapshot
+
+    root = repo_root()
+    instance_root, _instance_company, _instance_skills = create_generated_instance(
+        root=root,
+        tmp_path=tmp_path,
+        company_name="Historical Tool Gate Snapshot Forge",
+    )
+    versioned_tool_gates_path = instance_root / "org-versions" / "v1" / "tool-gates.json"
+    compatibility_tool_gates_path = instance_root / "compatibility" / "tool-gates.json"
+    versioned_tool_gates = json.loads(versioned_tool_gates_path.read_text(encoding="utf-8"))
+    compatibility_tool_gates = json.loads(compatibility_tool_gates_path.read_text(encoding="utf-8"))
+
+    compatibility_tool_gates["tool_gates"][0]["tool_gate_id"] = "compatibility-tool-gate"
+    compatibility_tool_gates["tool_gates"][0]["allowed_tool_ids"] = []
+    compatibility_tool_gates["tool_gates"][0]["required_tool_ids"] = []
+    compatibility_tool_gates["tool_gates"][0]["required_capabilities"] = ["compatibility_only_capability"]
+    compatibility_tool_gates["tool_gates"][0]["execution_mode"] = "best_effort"
+    write_json(compatibility_tool_gates_path, compatibility_tool_gates)
+    versioned_tool_gates_path.unlink()
+
+    historical_company, historical_skills = load_materialized_company_runtime_snapshot(
+        instance_root,
+        repo_root=root,
+        org_version_id="v1",
+    )
+
+    assert historical_company["tooling"]["tool_gates"] == versioned_tool_gates["tool_gates"]
+    assert all(
+        str(row.get("tool_gate_id", "")).strip() != "compatibility-tool-gate"
+        for row in historical_skills["skills"]
+    )
+    assert all(
+        "compatibility_only_capability" not in row.get("tool_policy", {}).get("required_tool_capabilities", [])
+        for row in historical_skills["skills"]
+        if isinstance(row, dict)
+    )
+
+
 def test_apply_reorg_preserves_active_runtime_tool_overrides(tmp_path) -> None:
     root = repo_root()
     instance_root, instance_company, instance_skills = create_generated_instance(
