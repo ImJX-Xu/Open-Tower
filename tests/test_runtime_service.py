@@ -481,6 +481,119 @@ def test_inspect_tooling_skill_scope_keeps_blocked_family_tools_in_family_resolu
     }
 
 
+def test_inspect_tooling_treats_explicit_empty_allowlist_as_deny_all() -> None:
+    runtime = RuntimeBundle(
+        company_cfg={
+            "company": {"company_id": "demo-company", "name": "Demo Company", "family": "interactive_product_studio"},
+            "tooling": {
+                "tool_catalog": {
+                    "tools": [
+                        {
+                            "id": "tool-inspect-runtime-filesystem",
+                            "selected_family": "interactive_product_studio",
+                            "kind": "workspace_io",
+                            "summary": "Filesystem",
+                            "capabilities": ["read_files"],
+                        },
+                        {
+                            "id": "tool-inspect-runtime-browser",
+                            "selected_family": "interactive_product_studio",
+                            "kind": "browser",
+                            "summary": "Browser",
+                            "capabilities": ["open_pages"],
+                        },
+                    ]
+                },
+                "tool_bindings": [
+                    {
+                        "tool_id": "tool-inspect-runtime-filesystem",
+                        "selected_family": "interactive_product_studio",
+                        "binding_state": "bound",
+                        "binding_target": "/tmp/workspace",
+                    },
+                    {
+                        "tool_id": "tool-inspect-runtime-browser",
+                        "selected_family": "interactive_product_studio",
+                        "binding_state": "bound",
+                        "binding_target": "external://browser-docs",
+                    },
+                ],
+                "tool_readiness": [
+                    {
+                        "tool_id": "tool-inspect-runtime-filesystem",
+                        "selected_family": "interactive_product_studio",
+                        "status": "ready",
+                        "validation_status": "validated",
+                        "missing_requirements": [],
+                    },
+                    {
+                        "tool_id": "tool-inspect-runtime-browser",
+                        "selected_family": "interactive_product_studio",
+                        "status": "ready",
+                        "validation_status": "validated",
+                        "missing_requirements": [],
+                    },
+                ],
+                "tool_gates": [
+                    {
+                        "tool_gate_id": "game-core-loop-spec-tool-gate",
+                        "skill_id": "game-core-loop-spec",
+                        "selected_family": "interactive_product_studio",
+                        "allowed_tool_ids": [],
+                        "required_tool_ids": [],
+                        "prohibited_tool_ids": [],
+                        "required_capabilities": [],
+                        "prohibited_capabilities": [],
+                        "allow_degraded_tools": False,
+                        "execution_mode": "best_effort",
+                    }
+                ],
+                "tool_definitions": [],
+            },
+        },
+        skills_cfg={
+            "skills": [
+                {
+                    "id": "game-core-loop-spec",
+                    "department": "game",
+                    "phase": "operate",
+                    "selected_family": "interactive_product_studio",
+                    "tool_gate_id": "game-core-loop-spec-tool-gate",
+                    "tool_policy": {
+                        "execution_mode": "best_effort",
+                        "allow_degraded_tools": False,
+                        "allowed_tool_ids": [],
+                        "required_tool_ids": [],
+                        "required_tool_capabilities": [],
+                        "prohibited_tool_capabilities": [],
+                    },
+                }
+            ]
+        },
+    )
+
+    payload = inspect_tooling(
+        root=Path("."),
+        runtime=runtime,
+        skill_id="game-core-loop-spec",
+    )
+
+    assert payload["resolution_preview"]["allowed_tool_ids"] == []
+    assert set(payload["resolution_preview"]["blocked_tool_ids"]) == {
+        "tool-inspect-runtime-filesystem",
+        "tool-inspect-runtime-browser",
+    }
+    assert all(
+        row["reasons"] == ["filtered_by_allowed_tool_ids"]
+        for row in payload["resolution_preview"]["blocked_tools"]
+    )
+    assert payload["family_resolution_preview"]["allowed_tool_ids"] == []
+    assert set(payload["family_resolution_preview"]["blocked_tool_ids"]) == {
+        "tool-inspect-runtime-filesystem",
+        "tool-inspect-runtime-browser",
+    }
+
+
 def test_inspect_tooling_with_explicit_blocked_tool_id_preserves_block_reason() -> None:
     runtime = RuntimeBundle(
         company_cfg={

@@ -31,6 +31,13 @@ def _truthy(value: Any) -> bool:
     return False
 
 
+def _policy_sources(policy_inputs: dict[str, Any] | None) -> list[dict[str, Any]]:
+    root = policy_inputs if isinstance(policy_inputs, dict) else {}
+    nested = root.get("tool_policy", {})
+    nested_policy = nested if isinstance(nested, dict) else {}
+    return [nested_policy, root]
+
+
 def _first_string(sources: list[dict[str, Any]], *keys: str) -> str:
     for source in sources:
         for key in keys:
@@ -38,6 +45,10 @@ def _first_string(sources: list[dict[str, Any]], *keys: str) -> str:
             if isinstance(value, str) and value.strip():
                 return value.strip()
     return ""
+
+
+def _has_any_key(sources: list[dict[str, Any]], *keys: str) -> bool:
+    return any(key in source for source in sources for key in keys)
 
 
 def _first_bool(sources: list[dict[str, Any]], *keys: str) -> bool | None:
@@ -64,10 +75,7 @@ def _merged_string_list(sources: list[dict[str, Any]], *keys: str) -> list[str]:
 
 
 def _normalized_policy(policy_inputs: dict[str, Any] | None) -> dict[str, Any]:
-    root = policy_inputs if isinstance(policy_inputs, dict) else {}
-    nested = root.get("tool_policy", {})
-    nested_policy = nested if isinstance(nested, dict) else {}
-    sources = [nested_policy, root]
+    sources = _policy_sources(policy_inputs)
     execution_mode = _first_string(
         sources,
         "execution_mode",
@@ -117,8 +125,10 @@ def resolve_tooling(
     registry_rows: list[dict[str, Any]] | None = None,
 ) -> dict[str, Any]:
     rows = registry_rows if registry_rows is not None else build_tool_registry(company_cfg or {}, selected_family=selected_family)
+    sources = _policy_sources(policy_inputs)
     policy = _normalized_policy(policy_inputs)
     allowed_tool_filter = set(policy["allowed_tool_ids"])
+    allowed_tool_filter_specified = _has_any_key(sources, "allowed_tool_ids", "allowed_tools")
     prohibited_tool_filter = set(policy["prohibited_tool_ids"])
     allowed_capabilities = set(policy["allowed_capabilities"])
     prohibited_capabilities = set(policy["prohibited_capabilities"])
@@ -140,7 +150,7 @@ def resolve_tooling(
         candidate_tool_ids.append(tool_id)
         capabilities = set(_string_list(row.get("capabilities")))
         reasons: list[str] = []
-        if allowed_tool_filter and tool_id not in allowed_tool_filter:
+        if allowed_tool_filter_specified and tool_id not in allowed_tool_filter:
             reasons.append("filtered_by_allowed_tool_ids")
         if tool_id in prohibited_tool_filter:
             reasons.append("prohibited_tool_id")
