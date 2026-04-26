@@ -10,6 +10,8 @@ from uuid import uuid4
 from .collaboration_kernel import KernelContext, record_dispatch
 from .runtime_layout import RuntimeLayout, repo_runtime_layout
 from .skill_catalog import list_skill_rows, require_skill_config
+from .tool_registry import build_tool_registry
+from .tool_resolver import resolve_tooling
 
 
 @dataclass
@@ -102,7 +104,6 @@ def _dispatch_stage_metadata(*, company_cfg: dict[str, Any], department: str, sk
 def _dispatch_tool_context(*, company_cfg: dict[str, Any], selected_family: str, skill: dict[str, Any]) -> dict[str, Any]:
     tooling = company_cfg.get("tooling", {})
     tool_policy = skill.get("tool_policy", {}) if isinstance(skill.get("tool_policy", {}), dict) else {}
-    allowed_tool_ids = set(_string_list(tool_policy.get("allowed_tool_ids") or tool_policy.get("allowed_tools")))
     required_tool_ids = _string_list(tool_policy.get("required_tool_ids") or tool_policy.get("required_tools"))
     required_capabilities = _string_list(
         tool_policy.get("required_tool_capabilities") or tool_policy.get("required_capabilities")
@@ -119,124 +120,83 @@ def _dispatch_tool_context(*, company_cfg: dict[str, Any], selected_family: str,
             "required_tool_ids": required_tool_ids,
             "required_capabilities": required_capabilities,
         }
-    tool_definitions = tooling.get("tool_definitions", [])
-    if isinstance(tool_definitions, list) and tool_definitions:
-        rows: list[dict[str, Any]] = []
-        ready_tools: list[str] = []
-        degraded_tools: list[str] = []
-        missing_tools: list[str] = []
-        for definition in tool_definitions:
-            if not isinstance(definition, dict):
-                continue
-            catalog = definition.get("catalog", {})
-            binding = definition.get("binding", {})
-            readiness = definition.get("readiness", {})
-            if not isinstance(catalog, dict):
-                continue
-            tool_id = str(definition.get("tool_id", catalog.get("id", ""))).strip()
-            row_family = str(catalog.get("selected_family", "")).strip()
-            if not tool_id:
-                continue
-            if selected_family and row_family and row_family != selected_family:
-                continue
-            if allowed_tool_ids and tool_id not in allowed_tool_ids:
-                continue
-            readiness_status = str(readiness.get("status", catalog.get("readiness", ""))).strip()
-            missing_requirements = [
-                str(item).strip()
-                for item in readiness.get("missing_requirements", catalog.get("missing_requirements", []))
-                if str(item).strip()
-            ]
-            entry = {
-                "tool_id": tool_id,
-                "source_id": catalog.get("source_id", catalog.get("source_tool_id")),
-                "kind": str(catalog.get("kind", "")).strip(),
-                "summary": str(catalog.get("summary", "")).strip(),
-                "capabilities": [
+    registry_rows = build_tool_registry(company_cfg, selected_family=selected_family)
+    resolution = resolve_tooling(
+        selected_family=selected_family,
+        policy_inputs=skill,
+        registry_rows=registry_rows,
+    )
+    registry_by_tool = {
+        str(row.get("tool_id", "")).strip(): row
+        for row in registry_rows
+        if isinstance(row, dict) and str(row.get("tool_id", "")).strip()
+    }
+    selected_tool_ids = list(
+        dict.fromkeys(
+            [
+                *[
                     str(item).strip()
-                    for item in catalog.get("capabilities", [])
+                    for item in resolution.get("allowed_tool_ids", [])
                     if str(item).strip()
                 ],
-                "strategy": str(catalog.get("strategy", "")).strip(),
-                "source_type": str(catalog.get("source_type", "")).strip(),
-                "binding_state": str(binding.get("binding_state", "")).strip(),
-                "binding_target": str(binding.get("binding_target", "")).strip(),
-                "readiness": readiness_status,
-                "validation_status": str(readiness.get("validation_status", catalog.get("validation_status", ""))).strip(),
-                "missing_requirements": missing_requirements,
-            }
-            rows.append(entry)
-            if readiness_status == "ready":
-                ready_tools.append(tool_id)
-            elif readiness_status == "degraded":
-                degraded_tools.append(tool_id)
-            else:
-                missing_tools.append(tool_id)
-        return {
-            "selected_tools": [row["tool_id"] for row in rows],
-            "ready_tools": ready_tools,
-            "degraded_tools": degraded_tools,
-            "missing_tools": missing_tools,
-            "tool_rows": rows,
-            "tool_gate_id": str(skill.get("tool_gate_id", "")).strip(),
-            "tool_policy": tool_policy,
-            "required_tool_ids": required_tool_ids,
-            "required_capabilities": required_capabilities,
-        }
-    catalog_rows = tooling.get("tool_catalog", {}).get("tools", [])
-    if not isinstance(catalog_rows, list):
-        catalog_rows = []
-    binding_by_tool = {
-        str(row.get("tool_id", "")).strip(): row
-        for row in tooling.get("tool_bindings", [])
-        if isinstance(row, dict) and str(row.get("tool_id", "")).strip()
-    }
-    readiness_by_tool = {
-        str(row.get("tool_id", "")).strip(): row
-        for row in tooling.get("tool_readiness", [])
-        if isinstance(row, dict) and str(row.get("tool_id", "")).strip()
-    }
-    rows: list[dict[str, Any]] = []
-    ready_tools: list[str] = []
-    degraded_tools: list[str] = []
+                *[
+                    str(item).strip()
+                    for item in resolution.get("degraded_tool_ids", [])
+                    if str(item).strip()
+                ],
+            ]
+        )
+    )
     missing_tools: list[str] = []
-    for row in catalog_rows:
-        if not isinstance(row, dict):
+    for blocked_row in resolution.get("blocked_tools", []):
+        if not isinstance(blocked_row, dict):
             continue
-        tool_id = str(row.get("id", "")).strip()
-        row_family = str(row.get("selected_family", "")).strip()
-        if selected_family and row_family and row_family != selected_family:
+        tool_id = str(blocked_row.get("tool_id", "")).strip()
+        reasons = _string_list(blocked_row.get("reasons"))
+        if (
+            not tool_id
+            or tool_id in selected_tool_ids
+            or "filtered_by_allowed_tool_ids" in reasons
+            or "filtered_by_allowed_capabilities" in reasons
+            or "prohibited_tool_id" in reasons
+            or any(reason.startswith("prohibited_capability:") for reason in reasons)
+        ):
             continue
-        if allowed_tool_ids and tool_id not in allowed_tool_ids:
+        missing_tools.append(tool_id)
+    row_ids = list(dict.fromkeys([*selected_tool_ids, *missing_tools]))
+    rows: list[dict[str, Any]] = []
+    for tool_id in row_ids:
+        source = registry_by_tool.get(tool_id, {})
+        if not source:
             continue
-        binding = binding_by_tool.get(tool_id, {})
-        readiness = readiness_by_tool.get(tool_id, {})
-        readiness_status = str(readiness.get("status", row.get("readiness", ""))).strip()
-        missing_requirements = [
-            str(item).strip()
-            for item in readiness.get("missing_requirements", row.get("missing_requirements", []))
-            if str(item).strip()
-        ]
-        entry = {
-            "tool_id": tool_id,
-            "source_id": row.get("source_id", row.get("source_tool_id")),
-            "binding_state": str(binding.get("binding_state", "")).strip(),
-            "binding_target": str(binding.get("binding_target", "")).strip(),
-            "readiness": readiness_status,
-            "validation_status": str(readiness.get("validation_status", row.get("validation_status", ""))).strip(),
-            "missing_requirements": missing_requirements,
-        }
-        rows.append(entry)
-        if readiness_status == "ready":
-            ready_tools.append(tool_id)
-        elif readiness_status == "degraded":
-            degraded_tools.append(tool_id)
-        else:
-            missing_tools.append(tool_id)
+        rows.append(
+            {
+                "tool_id": tool_id,
+                "source_id": source.get("source_id", source.get("source_tool_id")),
+                "kind": str(source.get("kind", "")).strip(),
+                "summary": str(source.get("summary", "")).strip(),
+                "capabilities": _string_list(source.get("capabilities")),
+                "strategy": str(source.get("strategy", "")).strip(),
+                "source_type": str(source.get("source_type", "")).strip(),
+                "binding_state": str(source.get("binding_state", "")).strip(),
+                "binding_target": str(source.get("binding_target", "")).strip(),
+                "readiness": str(source.get("readiness", "")).strip(),
+                "validation_status": str(source.get("validation_status", "")).strip(),
+                "missing_requirements": _string_list(source.get("missing_requirements")),
+            }
+        )
     return {
         "selected_tools": [row["tool_id"] for row in rows],
-        "ready_tools": ready_tools,
-        "degraded_tools": degraded_tools,
+        "ready_tools": [
+            str(item).strip()
+            for item in resolution.get("ready_tool_ids", [])
+            if str(item).strip()
+        ],
+        "degraded_tools": [
+            str(item).strip()
+            for item in resolution.get("degraded_tool_ids", [])
+            if str(item).strip()
+        ],
         "missing_tools": missing_tools,
         "tool_rows": rows,
         "tool_gate_id": str(skill.get("tool_gate_id", "")).strip(),

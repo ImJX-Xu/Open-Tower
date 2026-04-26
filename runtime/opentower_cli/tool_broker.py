@@ -595,9 +595,15 @@ def broker_tooling_turn(
     resolution["quota_decision"] = quota_decision
     if quota_reason:
         resolution["quota_reason"] = quota_reason
-    live_tool_results = _live_tool_results(resolution)
+    live_tool_results: list[dict[str, Any]] = []
+    if str(resolution.get("status", "")).strip() != "blocked":
+        live_tool_results = _live_tool_results(resolution)
     resolution["live_tool_results"] = live_tool_results
-    resolution["live_execution_status"] = _live_execution_status(live_tool_results)
+    resolution["live_execution_status"] = (
+        "not_applicable"
+        if str(resolution.get("status", "")).strip() == "blocked"
+        else _live_execution_status(live_tool_results)
+    )
     resolution["executed_tool_ids"] = [
         str(row.get("tool_id", "")).strip()
         for row in live_tool_results

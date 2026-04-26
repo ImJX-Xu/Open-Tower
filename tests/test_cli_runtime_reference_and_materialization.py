@@ -338,6 +338,56 @@ def test_dispatch_surfaces_generated_tool_gate_context(tmp_path) -> None:
     assert set(payload["tool_context"]["selected_tools"]) == set(skill_cfg["tool_policy"]["allowed_tool_ids"])
 
 
+def test_dispatch_tool_context_applies_full_tool_policy(tmp_path) -> None:
+    root = repo_root()
+    instance_root, instance_company, instance_skills = create_generated_instance(
+        root=root,
+        tmp_path=tmp_path,
+        company_name="Tool Policy Dispatch Forge",
+    )
+    filesystem_tool_id = next(
+        row["id"]
+        for row in instance_company["tooling"]["tool_catalog"]["tools"]
+        if row["kind"] == "workspace_io"
+    )
+    vcs_tool_id = next(
+        row["id"]
+        for row in instance_company["tooling"]["tool_catalog"]["tools"]
+        if row["kind"] == "vcs"
+    )
+    base_skill = instance_skills["skills"][0]
+    skill_cfg = {
+        **base_skill,
+        "tool_policy": {
+            "execution_mode": "best_effort",
+            "allow_degraded_tools": False,
+            "allowed_tool_ids": [filesystem_tool_id, vcs_tool_id],
+            "required_tool_ids": [],
+            "prohibited_tool_ids": [],
+            "required_tool_capabilities": ["read_files"],
+            "prohibited_tool_capabilities": ["history"],
+        },
+    }
+    layout = instance_runtime_layout(instance_root)
+    result = dispatch(
+        company_cfg=instance_company,
+        skills_cfg={"skills": [skill_cfg]},
+        department=skill_cfg["department"],
+        skill_id=skill_cfg["id"],
+        objective="Surface dispatch tool context after full policy resolution",
+        root=root,
+        runtime_layout=layout,
+    )
+    payload = json.loads(result.log_file.read_text(encoding="utf-8"))
+
+    assert payload["tool_context"]["tool_gate_id"] == skill_cfg["tool_gate_id"]
+    assert payload["tool_context"]["tool_policy"] == skill_cfg["tool_policy"]
+    assert payload["tool_context"]["selected_tools"] == [filesystem_tool_id]
+    assert payload["tool_context"]["ready_tools"] == [filesystem_tool_id]
+    assert payload["tool_context"]["degraded_tools"] == []
+    assert payload["tool_context"]["missing_tools"] == []
+
+
 def _skill_with_degraded_allowed_tool(instance_company: dict, instance_skills: dict) -> dict:
     readiness_rows = instance_company.get("tooling", {}).get("tool_readiness", [])
     readiness_by_tool: dict[str, str] = {}

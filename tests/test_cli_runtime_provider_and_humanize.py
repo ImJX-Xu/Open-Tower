@@ -578,6 +578,12 @@ def test_execute_workflow_blocks_when_external_tool_quota_blocks_required_toolin
     incidents = list_incidents(ctx, run_id=dispatch_result.run_id)
     assert any(incident["data"]["category"] == "tooling" for incident in incidents)
 
+    output_records = json.loads(ctx.view_path("tool_output_record").read_text(encoding="utf-8"))["records"]
+    assert output_records
+    assert all(record["data"]["live_execution_status"] == "not_applicable" for record in output_records.values())
+    assert all(record["data"]["live_tool_results"] == [] for record in output_records.values())
+    assert all(record["data"]["executed_tool_ids"] == [] for record in output_records.values())
+
     log_payload = json.loads((instance_root / "logs" / "session-logs" / f"{dispatch_result.run_id}.json").read_text(encoding="utf-8"))
     assert log_payload["execution"]["blocked_by_tooling"] is True
 
