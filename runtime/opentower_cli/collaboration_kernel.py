@@ -5214,17 +5214,19 @@ def rollback_reorg(
         restore_blueprint,
         skill_catalog=restore_skill_catalog,
     )
+    restore_snapshot_has_versioned_tooling = (
+        (company_root / "org-versions" / restore_org_version_id / "tool-bindings.json").exists()
+        and (company_root / "org-versions" / restore_org_version_id / "tool-readiness.json").exists()
+    )
+    restore_base_tooling = (
+        _tool_runtime_payload(company_root, restore_org_version_id)
+        if restore_snapshot_has_versioned_tooling
+        else _tool_runtime_payload(company_root)
+    )
     restore_tooling_snapshot = _resolved_reorg_tooling_snapshot(
         company_root=company_root,
         blueprint=restore_blueprint,
-        base_tooling=(
-            _tool_runtime_payload(company_root, restore_org_version_id)
-            if (
-                (company_root / "org-versions" / restore_org_version_id / "tool-bindings.json").exists()
-                and (company_root / "org-versions" / restore_org_version_id / "tool-readiness.json").exists()
-            )
-            else None
-        ),
+        base_tooling=restore_base_tooling,
     )
     _persist_org_version_snapshot(
         company_root,

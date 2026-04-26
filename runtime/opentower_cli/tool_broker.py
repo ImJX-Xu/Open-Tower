@@ -392,6 +392,47 @@ def _remediation_actions(resolution: dict[str, Any]) -> list[str]:
     return _stable_unique_strings(actions)
 
 
+def _refresh_requirement_blockers(resolution: dict[str, Any]) -> bool:
+    required_tool_ids = _string_list(resolution.get("required_tool_ids"))
+    required_capabilities = _string_list(resolution.get("required_capabilities"))
+    allowed_tool_ids = _string_list(resolution.get("allowed_tool_ids"))
+    available_capabilities = _string_list(resolution.get("available_capabilities"))
+    missing_required_tool_ids = sorted(
+        tool_id
+        for tool_id in required_tool_ids
+        if tool_id not in allowed_tool_ids
+    )
+    missing_required_capabilities = sorted(
+        capability
+        for capability in required_capabilities
+        if capability not in available_capabilities
+    )
+    resolution["missing_required_tool_ids"] = missing_required_tool_ids
+    resolution["missing_required_capabilities"] = missing_required_capabilities
+    blocking_reasons = [
+        reason
+        for reason in _string_list(resolution.get("blocking_reasons"))
+        if (
+            not reason.startswith("missing_required_tool_ids:")
+            and not reason.startswith("missing_required_capabilities:")
+            and reason != "no_allowed_tools_remaining"
+        )
+    ]
+    if missing_required_tool_ids:
+        blocking_reasons.append(f"missing_required_tool_ids:{', '.join(missing_required_tool_ids)}")
+    if missing_required_capabilities:
+        blocking_reasons.append(f"missing_required_capabilities:{', '.join(missing_required_capabilities)}")
+    requires_tooling = bool(resolution.get("requires_tooling"))
+    if requires_tooling and not allowed_tool_ids:
+        blocking_reasons.append("no_allowed_tools_remaining")
+    resolution["blocking_reasons"] = _stable_unique_strings(blocking_reasons)
+    return bool(
+        missing_required_tool_ids
+        or missing_required_capabilities
+        or (requires_tooling and not allowed_tool_ids)
+    )
+
+
 def _session_file(layout: RuntimeLayout, *, run_id: str, turn_index: int, agent_id: str) -> Path:
     return layout.output_dir / f"{run_id}-tooling-{turn_index:02d}-{_slug(agent_id)}.json"
 
@@ -720,10 +761,12 @@ def broker_tooling_turn(
                 for capability in _string_list(row.get("capabilities"))
             ]
         )
+        requirements_blocked = _refresh_requirement_blockers(resolution)
+        blocked_by_live_probe = requires_successful_live_probe or requirements_blocked
         degraded_tools = list(resolution.get("degraded_tools", [])) if isinstance(resolution.get("degraded_tools", []), list) else []
         blocked_tools = list(resolution.get("blocked_tools", [])) if isinstance(resolution.get("blocked_tools", []), list) else []
         for tool_id in live_probe_failed_tool_ids:
-            target_rows = blocked_tools if requires_successful_live_probe else degraded_tools
+            target_rows = blocked_tools if blocked_by_live_probe else degraded_tools
             if any(isinstance(row, dict) and str(row.get("tool_id", "")).strip() == tool_id for row in target_rows):
                 continue
             ready_row = ready_tools.get(tool_id, {})
@@ -738,19 +781,23 @@ def broker_tooling_turn(
                     ),
                 }
             )
-        if requires_successful_live_probe:
+        if blocked_by_live_probe:
             resolution["blocked_tool_ids"] = _stable_unique_strings(
                 _string_list(resolution.get("blocked_tool_ids")) + live_probe_failed_tool_ids
             )
             resolution["blocked_tools"] = blocked_tools
             resolution["status"] = "blocked"
-            resolution["summary"] = "Required tooling live probes failed for one or more ready tools."
+            resolution["summary"] = (
+                "Required tooling live probes failed for one or more ready tools."
+                if requires_successful_live_probe
+                else "Required tooling became unavailable after live probes failed."
+            )
         else:
             resolution["degraded_tool_ids"] = _stable_unique_strings(
                 _string_list(resolution.get("degraded_tool_ids")) + live_probe_failed_tool_ids
             )
             resolution["degraded_tools"] = degraded_tools
-        if not requires_successful_live_probe and str(resolution.get("status", "")).strip() != "blocked":
+        if not blocked_by_live_probe and str(resolution.get("status", "")).strip() != "blocked":
             resolution["status"] = "degraded"
             resolution["summary"] = "Tooling resolved, but live tool probes failed for one or more ready tools."
     resolution["remediation_actions"] = _remediation_actions(resolution)

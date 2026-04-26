@@ -1507,6 +1507,113 @@ def test_reorg_lifecycle_creates_org_versions_and_rollback_history(tmp_path) -> 
     assert history_after_rollback[-1]["status"] == "active"
 
 
+def test_rollback_reorg_restores_legacy_runtime_tooling_when_restore_version_lacks_snapshot(tmp_path) -> None:
+    import shutil
+
+    from opentower_cli.collaboration_kernel import _write_active_runtime_tooling_snapshot
+    from opentower_cli.migration_adapter import _tool_runtime_payload
+
+    root = repo_root()
+    instance_root, instance_company, _instance_skills, _skill_cfg, run_id, _evidence_ids = complete_reviewed_run(
+        root=root,
+        tmp_path=tmp_path,
+        company_name="Legacy Tooling Rollback Forge",
+        objective="Create legacy runtime tooling rollback coverage",
+    )
+    layout = instance_runtime_layout(instance_root)
+    ctx = load_or_init_kernel(layout, instance_company)
+    current_org = json.loads(ctx.view_path("org_shape_record").read_text(encoding="utf-8"))["records"]["org-shape-current"]
+    baseline_departments = list(current_org["data"]["org_graph"]["departments"])
+
+    active_tooling = _tool_runtime_payload(instance_root)
+    custom_bindings = [dict(row) for row in active_tooling["tool_bindings"]]
+    custom_readiness = [dict(row) for row in active_tooling["tool_readiness"]]
+    target_tool_id = str(custom_bindings[0]["tool_id"]).strip()
+    custom_binding = next(row for row in custom_bindings if str(row.get("tool_id", "")).strip() == target_tool_id)
+    custom_readiness_row = next(row for row in custom_readiness if str(row.get("tool_id", "")).strip() == target_tool_id)
+    custom_binding["binding_target"] = "legacy://runtime-tooling-preserved"
+    custom_binding["binding_state"] = "degraded"
+    custom_binding["missing_requirements"] = ["legacy_runtime_preserved"]
+    custom_readiness_row["status"] = "degraded"
+    custom_readiness_row["validation_status"] = "warning"
+    custom_readiness_row["missing_requirements"] = ["legacy_runtime_preserved"]
+    _write_active_runtime_tooling_snapshot(
+        instance_root,
+        tooling_snapshot={
+            **active_tooling,
+            "tool_bindings": custom_bindings,
+            "tool_readiness": custom_readiness,
+        },
+    )
+
+    legacy_v1_root = instance_root / "org-versions" / "v1"
+    (legacy_v1_root / "tool-bindings.json").unlink()
+    (legacy_v1_root / "tool-readiness.json").unlink()
+    shutil.rmtree(legacy_v1_root / "generated" / "tools")
+
+    proposal = propose_reorg(
+        ctx,
+        actor="reorg-analyst",
+        change_type="boundary_change",
+        rationale="Split out a live-ops pod after sustained workflow pressure.",
+        expected_kpi_impact={"throughput_delta": 0.2, "quality_pass_rate_delta": 0.1},
+        rollback_plan={"steps": ["restore previous org snapshot", "reactivate previous ownership map"]},
+        changes={
+            "org_graph": {
+                **current_org["data"]["org_graph"],
+                "departments": [
+                    *baseline_departments,
+                    {
+                        "department_id": "live-ops-pod",
+                        "name": "Live Ops Pod",
+                        "owner": ctx.owner_role,
+                        "agents": [ctx.owner_role],
+                    },
+                ],
+            },
+            "role_charters": current_org["data"]["role_charters"],
+            "decision_rights": current_org["data"]["decision_rights"],
+        },
+        evidence_scope_type="company",
+    )
+    review_reorg_with_evidence(
+        ctx,
+        proposal=proposal,
+        reviewer="reorg-reviewer",
+        rationale="Approve the governed org change.",
+        approve=True,
+    )
+    apply_reorg(
+        ctx,
+        proposal_id=proposal["proposal_id"],
+        actor="reorg-operator",
+    )
+
+    reloaded_ctx = load_or_init_kernel(layout, instance_company)
+    rollback_reorg(
+        reloaded_ctx,
+        proposal_id=proposal["proposal_id"],
+        actor="reorg-operator",
+        rationale="Restore the previous org layout.",
+    )
+
+    rollback_bindings = json.loads((instance_root / "runtime" / "tool-bindings.json").read_text(encoding="utf-8"))["tool_bindings"]
+    rollback_readiness = json.loads((instance_root / "runtime" / "tool-readiness.json").read_text(encoding="utf-8"))["tool_readiness"]
+    restored_binding = next(row for row in rollback_bindings if str(row.get("tool_id", "")).strip() == target_tool_id)
+    restored_readiness = next(row for row in rollback_readiness if str(row.get("tool_id", "")).strip() == target_tool_id)
+    assert restored_binding["binding_target"] == "legacy://runtime-tooling-preserved"
+    assert restored_binding["binding_state"] == "degraded"
+    assert restored_binding["missing_requirements"] == ["legacy_runtime_preserved"]
+    assert restored_readiness["status"] == "degraded"
+    assert restored_readiness["validation_status"] == "warning"
+    assert restored_readiness["missing_requirements"] == ["legacy_runtime_preserved"]
+
+    rollback_version_bindings = json.loads((instance_root / "org-versions" / "v3" / "tool-bindings.json").read_text(encoding="utf-8"))["tool_bindings"]
+    rollback_version_readiness = json.loads((instance_root / "org-versions" / "v3" / "tool-readiness.json").read_text(encoding="utf-8"))["tool_readiness"]
+    assert rollback_version_bindings == rollback_bindings
+    assert rollback_version_readiness == rollback_readiness
+
+
 def test_apply_reorg_regenerates_generated_skill_definitions(tmp_path) -> None:
     class FakeClient:
         def __init__(self) -> None:

@@ -797,6 +797,118 @@ def test_execute_workflow_blocks_when_required_live_tool_probe_fails(tmp_path, m
     )
 
 
+def test_execute_workflow_blocks_when_live_probe_failure_removes_required_capability(tmp_path, monkeypatch) -> None:
+    from opentower_cli import tool_broker as tool_broker_mod
+
+    class FakeClient:
+        def __init__(self) -> None:
+            self.calls = 0
+
+        def create_message(self, *, system: str, user_text: str, model: str | None = None, max_tokens: int = 1400, temperature: float = 0.2):
+            self.calls += 1
+            return AnthropicMessageResponse(
+                id=f"msg-tooling-live-probe-required-capability-{self.calls}",
+                model=model or "claude-sonnet-4-20250514",
+                text=f"Summary\n\nrequired capability live probe turn {self.calls}",
+                stop_reason="end_turn",
+                usage={"input_tokens": 60, "output_tokens": 25},
+                raw={},
+            )
+
+    real_execute_live_tool_result = tool_broker_mod._execute_live_tool_result
+
+    def failing_execute_live_tool_result(row: dict[str, Any]) -> dict[str, Any]:
+        if str(row.get("kind", "")).strip() == "vcs":
+            raise RuntimeError("git executable missing")
+        return real_execute_live_tool_result(row)
+
+    monkeypatch.setattr(tool_broker_mod, "_execute_live_tool_result", failing_execute_live_tool_result)
+
+    root = repo_root()
+    instance_root, instance_company, instance_skills = create_generated_instance(
+        root=root,
+        tmp_path=tmp_path,
+        company_name="Required Capability Live Probe Failure Forge",
+    )
+    base_skill = instance_skills["skills"][0]
+    required_tool_id = next(
+        row["id"]
+        for row in instance_company["tooling"]["tool_catalog"]["tools"]
+        if row["kind"] == "vcs"
+    )
+    required_tool_capability = next(
+        capability
+        for row in instance_company["tooling"]["tool_catalog"]["tools"]
+        if row["id"] == required_tool_id
+        for capability in [str(item).strip() for item in row.get("capabilities", []) if str(item).strip()]
+    )
+    skill_cfg = {
+        **base_skill,
+        "tool_policy": {
+            "execution_mode": "preferred",
+            "allowed_tool_ids": [required_tool_id],
+            "preferred_tool_ids": [required_tool_id],
+            "required_tool_ids": [],
+            "prohibited_tool_ids": [],
+            "required_tool_capabilities": [required_tool_capability],
+            "prohibited_tool_capabilities": [],
+            "allow_degraded_tools": False,
+        },
+    }
+    layout = instance_runtime_layout(instance_root)
+    dispatch_result = dispatch(
+        company_cfg=instance_company,
+        skills_cfg={"skills": [skill_cfg]},
+        department=skill_cfg["department"],
+        skill_id=skill_cfg["id"],
+        objective="Require a tool capability that disappears after a live probe failure",
+        root=root,
+        runtime_layout=layout,
+    )
+
+    with pytest.raises(ToolBrokerBlockedError, match="Tooling blocked run"):
+        execute_workflow(
+            repo_root=root,
+            company_cfg=instance_company,
+            skill_cfg=skill_cfg,
+            department=skill_cfg["department"],
+            objective="Require a tool capability that disappears after a live probe failure",
+            run_id=dispatch_result.run_id,
+            client=FakeClient(),
+            runtime_layout=layout,
+        )
+
+    ctx = load_or_init_kernel(layout, instance_company)
+    run_record = json.loads(ctx.view_path("run_outcome").read_text(encoding="utf-8"))["records"][f"run-{dispatch_result.run_id}"]
+    assert run_record["data"]["completion_state"] == "blocked"
+    assert run_record["data"]["review_status"] == "blocked"
+    assert run_record["data"]["tooling_status"] == "blocked"
+    assert run_record["data"]["policy_check_results"]["tooling_blocked"] is True
+    assert any("live_probe_failed:" in reason for reason in run_record["data"]["tooling_blocking_reasons"])
+    assert any(
+        f"missing_required_capabilities:{required_tool_capability}" == reason
+        for reason in run_record["data"]["tooling_blocking_reasons"]
+    )
+    assert any(
+        required_tool_capability in session["missing_required_capabilities"]
+        for session in run_record["data"]["tooling_sessions"]
+    )
+    assert all(required_tool_id not in session["allowed_tool_ids"] for session in run_record["data"]["tooling_sessions"])
+    assert all(required_tool_id not in session["ready_tool_ids"] for session in run_record["data"]["tooling_sessions"])
+    assert all(
+        required_tool_capability not in session["available_capabilities"]
+        for session in run_record["data"]["tooling_sessions"]
+    )
+
+    output_records = json.loads(ctx.view_path("tool_output_record").read_text(encoding="utf-8"))["records"]
+    assert output_records
+    assert all(record["data"]["status"] == "blocked" for record in output_records.values())
+    assert any(
+        any(result["status"] == "error" for result in record["data"]["live_tool_results"])
+        for record in output_records.values()
+    )
+
+
 def test_execute_workflow_does_not_block_required_vcs_when_git_binary_is_missing(tmp_path, monkeypatch) -> None:
     from opentower_cli import tool_broker as tool_broker_mod
 
