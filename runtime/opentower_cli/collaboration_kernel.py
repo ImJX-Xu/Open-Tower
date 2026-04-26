@@ -4288,15 +4288,25 @@ def _skill_policy_snapshots(
     skill_ids: list[str],
     org_version_id: str,
 ) -> list[dict[str, Any]]:
+    from .migration_adapter import _backfill_tooling_governance, _tool_runtime_payload
+
     company_root = _company_root_from_ctx(ctx)
     blueprint, skill_catalog = _load_org_version_snapshot(company_root, org_version_id)
+    tooling = _tool_runtime_payload(company_root, org_version_id)
+    blueprint, skill_catalog, tooling = _backfill_tooling_governance(
+        blueprint=blueprint,
+        skills_cfg=skill_catalog,
+        tooling=tooling,
+    )
     catalog_rows = skill_catalog.get("skills", []) if isinstance(skill_catalog.get("skills", []), list) else []
     skill_by_id = {
         str(row.get("id", "")).strip(): row
         for row in catalog_rows
         if isinstance(row, dict) and str(row.get("id", "")).strip()
     }
-    tool_gates = blueprint.get("tool_gates", []) if isinstance(blueprint.get("tool_gates", []), list) else []
+    tool_gates = tooling.get("tool_gates", []) if isinstance(tooling.get("tool_gates", []), list) else []
+    if not tool_gates:
+        tool_gates = blueprint.get("tool_gates", []) if isinstance(blueprint.get("tool_gates", []), list) else []
     tool_gate_by_id = {
         str(row.get("tool_gate_id", "")).strip(): row
         for row in tool_gates

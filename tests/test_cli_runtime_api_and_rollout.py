@@ -1156,6 +1156,87 @@ def test_generated_blueprint_binds_skills_to_family_operating_loops() -> None:
         assert row["tool_policy"]["allowed_tool_ids"] == tool_gate_rows[row["id"]]["allowed_tool_ids"]
 
 
+def test_generated_tool_gates_limit_allowed_tools_to_phase_appropriate_kinds(tmp_path) -> None:
+    from opentower_cli.company_builder import TOOL_GATE_PREFERRED_KINDS_BY_PHASE
+
+    root = repo_root()
+    company = load_company_config(root)
+    skills = load_skills_catalog(root)
+    delivery_reference = build_external_reference_package(
+        root=root,
+        base_department_id="game",
+        reference_id="phase-appropriate-delivery-reference",
+        source_department_id="phase-appropriate-delivery-core",
+        proposed_family="project_delivery_firm",
+        applicability_boundaries=["Only for project delivery firms."],
+    )
+    operations_reference = build_external_reference_package(
+        root=root,
+        base_department_id="finance",
+        reference_id="phase-appropriate-operations-reference",
+        source_department_id="phase-appropriate-operations-core",
+        proposed_family="operations_heavy_operator",
+        applicability_boundaries=["Only for operations-heavy operators."],
+    )
+    cases = [
+        (
+            "project_delivery_firm",
+            {
+                "company_name": "Phase Appropriate Delivery",
+                "business_type": "delivery",
+                "delivery_model": "project",
+                "regulation_level": "medium",
+                "primary_artifacts": ["proposal", "plan"],
+                "reference_payload": delivery_reference,
+            },
+        ),
+        (
+            "operations_heavy_operator",
+            {
+                "company_name": "Phase Appropriate Ops",
+                "business_type": "operations",
+                "delivery_model": "operations",
+                "regulation_level": "medium",
+                "primary_artifacts": ["runbook", "dashboard"],
+                "reference_payload": operations_reference,
+            },
+        ),
+    ]
+
+    for family_id, case in cases:
+        reference_file = write_json(
+            tmp_path / f"{family_id}-phase-appropriate-references.json",
+            {"references": [case["reference_payload"]]},
+        )
+        blueprint = build_company_blueprint(
+            root=root,
+            brief={
+                "company_name": case["company_name"],
+                "business_type": case["business_type"],
+                "delivery_model": case["delivery_model"],
+                "regulation_level": case["regulation_level"],
+                "primary_artifacts": case["primary_artifacts"],
+                "constraints": {"reference_library_file": str(reference_file)},
+            },
+            company_cfg=company,
+            skills_cfg=skills,
+        )
+
+        tool_by_id = {row["id"]: row for row in blueprint["tool_catalog"]["tools"]}
+        family_tool_count = len(tool_by_id)
+        assert family_tool_count >= 4
+        assert any(len(gate["allowed_tool_ids"]) < family_tool_count for gate in blueprint["tool_gates"])
+
+        for gate in blueprint["tool_gates"]:
+            expected_kinds = TOOL_GATE_PREFERRED_KINDS_BY_PHASE.get(str(gate["phase"]).strip(), set())
+            allowed_kinds = {
+                str(tool_by_id[tool_id]["kind"]).strip()
+                for tool_id in gate["allowed_tool_ids"]
+            }
+            assert allowed_kinds
+            assert allowed_kinds <= expected_kinds
+
+
 def test_family_loop_binding_covers_supported_generated_families(tmp_path) -> None:
     from opentower_cli.company_builder import instantiate_company_from_blueprint
 

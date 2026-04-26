@@ -465,6 +465,54 @@ def test_load_materialized_runtime_backfills_missing_tool_gates_for_legacy_snaps
     assert all(isinstance(row.get("tool_policy"), dict) and row.get("tool_policy") for row in instance_skills["skills"])
 
 
+def test_tooling_remediation_backfills_legacy_skill_policy_snapshots(tmp_path) -> None:
+    root = repo_root()
+    instance_root, _instance_company, _instance_skills, skill_cfg = _seed_tooling_remediation_instance(
+        root,
+        tmp_path,
+        company_name="Legacy Tooling Remediation Forge",
+    )
+    blueprint_path = instance_root / "org-versions" / "v1" / "blueprint.json"
+    skill_catalog_path = instance_root / "org-versions" / "v1" / "skill-catalog.json"
+    compatibility_tool_gates_path = instance_root / "compatibility" / "tool-gates.json"
+    versioned_tool_gates_path = instance_root / "org-versions" / "v1" / "tool-gates.json"
+
+    blueprint_payload = json.loads(blueprint_path.read_text(encoding="utf-8"))
+    blueprint_payload.pop("tool_gates", None)
+    blueprint_path.write_text(json.dumps(blueprint_payload, ensure_ascii=False, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+
+    skill_catalog_payload = json.loads(skill_catalog_path.read_text(encoding="utf-8"))
+    for row in skill_catalog_payload["skills"]:
+        row.pop("tool_gate_id", None)
+        row.pop("tool_policy", None)
+    skill_catalog_path.write_text(json.dumps(skill_catalog_payload, ensure_ascii=False, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+
+    versioned_tool_gates_path.unlink()
+    compatibility_tool_gates_path.unlink()
+
+    instance_company, instance_skills = load_materialized_company_runtime(instance_root, repo_root=root)
+    reloaded_skill = next(row for row in instance_skills["skills"] if row["id"] == skill_cfg["id"])
+    ctx = load_or_init_kernel(instance_runtime_layout(instance_root), instance_company)
+    remediation_records = build_tooling_remediation_candidates(
+        ctx,
+        actor="legacy-tooling-remediation-analyst",
+        scope_type="skill",
+        scope_id=skill_cfg["id"],
+    )
+
+    assert remediation_records
+    assert all(
+        any(
+            snapshot["skill_id"] == skill_cfg["id"]
+            and snapshot["tool_policy"] == reloaded_skill["tool_policy"]
+            and snapshot["tool_gate_id"] == reloaded_skill["tool_gate_id"]
+            and snapshot["tool_gate"]
+            for snapshot in row["data"]["skill_policy_snapshots"]
+        )
+        for row in remediation_records
+    )
+
+
 def test_propose_reorg_preserves_existing_tool_policy_overrides(tmp_path) -> None:
     root = repo_root()
     instance_root, instance_company, instance_skills = create_generated_instance(

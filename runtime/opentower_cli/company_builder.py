@@ -476,7 +476,7 @@ def build_company_tool_gates(
         selected_family = str(row.get("selected_family", "")).strip()
         phase = str(row.get("phase", "")).strip()
         family_tool_rows = tool_rows_by_family.get(selected_family, [])
-        allowed_tool_ids = [
+        family_tool_ids = [
             str(tool_row.get("id", "")).strip()
             for tool_row in family_tool_rows
             if str(tool_row.get("id", "")).strip()
@@ -492,7 +492,8 @@ def build_company_tool_gates(
             )
         ]
         if not preferred_tool_ids:
-            preferred_tool_ids = list(allowed_tool_ids)
+            preferred_tool_ids = list(family_tool_ids)
+        allowed_tool_ids = list(preferred_tool_ids)
         required_tool_ids = [
             str(tool_row.get("id", "")).strip()
             for tool_row in family_tool_rows
@@ -512,8 +513,8 @@ def build_company_tool_gates(
             rationale = [
                 "This stage allows degraded progress, so tool enforcement stays best-effort unless the operator overrides policy.",
             ]
-        if preferred_tool_ids and preferred_tool_ids != allowed_tool_ids:
-            rationale.append("Preferred tools are narrowed to kinds that fit the current workflow phase.")
+        if preferred_tool_ids and preferred_tool_ids != family_tool_ids:
+            rationale.append("Allowed tools are narrowed to kinds that fit the current workflow phase.")
         gate_rows.append(
             {
                 "tool_gate_id": f"{skill_id}-tool-gate",

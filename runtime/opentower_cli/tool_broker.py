@@ -539,9 +539,23 @@ def broker_tooling_turn(
     owner_role = str(run_record.get("owner_role", ctx.owner_role)).strip() or ctx.owner_role
     selected_family = str(skill_cfg.get("selected_family", "")).strip()
     registry_rows = build_tool_registry(company_cfg, selected_family=selected_family)
+    policy_inputs = skill_cfg
+    policy_payload = policy_inputs.get("tool_policy", policy_inputs) if isinstance(policy_inputs, dict) else {}
+    allowed_tool_ids = (
+        _string_list(policy_payload.get("allowed_tool_ids"))
+        if isinstance(policy_payload, dict)
+        else []
+    )
+    if allowed_tool_ids:
+        allowed_tool_id_set = set(allowed_tool_ids)
+        registry_rows = [
+            row
+            for row in registry_rows
+            if isinstance(row, dict) and str(row.get("tool_id", "")).strip() in allowed_tool_id_set
+        ]
     resolution = resolve_tooling(
         selected_family=selected_family,
-        policy_inputs=skill_cfg,
+        policy_inputs=policy_inputs,
         registry_rows=registry_rows,
     )
 
