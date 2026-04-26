@@ -530,6 +530,45 @@ def broker_tooling_turn(
         for row in live_tool_results
         if isinstance(row, dict) and str(row.get("status", "")).strip() == "executed" and str(row.get("tool_id", "")).strip()
     ]
+    live_probe_error_tool_ids = [
+        str(row.get("tool_id", "")).strip()
+        for row in live_tool_results
+        if isinstance(row, dict) and str(row.get("status", "")).strip() == "error" and str(row.get("tool_id", "")).strip()
+    ]
+    if live_probe_error_tool_ids:
+        resolution["live_probe_error_tool_ids"] = live_probe_error_tool_ids
+        resolution["degraded_tool_ids"] = _stable_unique_strings(
+            _string_list(resolution.get("degraded_tool_ids")) + live_probe_error_tool_ids
+        )
+        resolution["blocking_reasons"] = _stable_unique_strings(
+            _string_list(resolution.get("blocking_reasons"))
+            + [f"live_probe_failed:{tool_id}" for tool_id in live_probe_error_tool_ids]
+        )
+        degraded_tools = list(resolution.get("degraded_tools", [])) if isinstance(resolution.get("degraded_tools", []), list) else []
+        ready_tools = {
+            str(row.get("tool_id", "")).strip(): row
+            for row in resolution.get("allowed_tools", [])
+            if isinstance(row, dict) and str(row.get("tool_id", "")).strip()
+        }
+        for tool_id in live_probe_error_tool_ids:
+            if any(isinstance(row, dict) and str(row.get("tool_id", "")).strip() == tool_id for row in degraded_tools):
+                continue
+            ready_row = ready_tools.get(tool_id, {})
+            degraded_tools.append(
+                {
+                    **ready_row,
+                    "tool_id": tool_id,
+                    "disposition": "degraded",
+                    "reasons": ["live_probe_failed"],
+                    "missing_requirements": _stable_unique_strings(
+                        _string_list(ready_row.get("missing_requirements")) + ["live_probe_failed"]
+                    ),
+                }
+            )
+        resolution["degraded_tools"] = degraded_tools
+        if str(resolution.get("status", "")).strip() != "blocked":
+            resolution["status"] = "degraded"
+            resolution["summary"] = "Tooling resolved, but live tool probes failed for one or more ready tools."
     resolution["remediation_actions"] = _remediation_actions(resolution)
     prompt_context = _prompt_context(
         resolution=resolution,

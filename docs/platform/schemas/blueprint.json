@@ -25,7 +25,6 @@
     "review_gates",
     "skill_catalog",
     "tool_catalog",
-    "tool_gates",
     "tool_bindings",
     "tool_readiness"
   ],

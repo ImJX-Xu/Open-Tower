@@ -1661,7 +1661,7 @@ def test_schema_validator_rejects_invalid_payloads_and_blueprint_contract_breaks
         skills_cfg=skills,
     )
     missing_tool_gates_blueprint.pop("tool_gates")
-    with pytest.raises(ValueError, match="Schema validation failed for blueprint"):
+    with pytest.raises(ValueError, match="Blueprint tool_gates must align with skill_catalog skill ids"):
         validate_blueprint(root, missing_tool_gates_blueprint)
 
     ready_tool_blueprint = build_company_blueprint(

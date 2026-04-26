@@ -3775,6 +3775,72 @@ def _sync_generated_runtime_definitions(
     }
 
 
+def _preserved_reorg_skill_policy(
+    *,
+    blueprint: dict[str, Any],
+    skill_row: dict[str, Any],
+    generated_gate_row: dict[str, Any],
+) -> tuple[dict[str, Any], dict[str, Any]]:
+    existing_skill_rows = blueprint.get("skill_catalog", {}).get("skills", []) if isinstance(blueprint.get("skill_catalog", {}), dict) else []
+    if not isinstance(existing_skill_rows, list):
+        existing_skill_rows = []
+    existing_tool_gates = blueprint.get("tool_gates", []) if isinstance(blueprint.get("tool_gates", []), list) else []
+    existing_skill_by_id = {
+        str(row.get("id", "")).strip(): row
+        for row in existing_skill_rows
+        if isinstance(row, dict) and str(row.get("id", "")).strip()
+    }
+    existing_skill_by_source = {
+        str(row.get("source_skill_id", "")).strip(): row
+        for row in existing_skill_rows
+        if isinstance(row, dict) and str(row.get("source_skill_id", "")).strip()
+    }
+    existing_gate_by_skill = {
+        str(row.get("skill_id", "")).strip(): row
+        for row in existing_tool_gates
+        if isinstance(row, dict) and str(row.get("skill_id", "")).strip()
+    }
+    current_skill_id = str(skill_row.get("id", "")).strip()
+    source_skill_id = str(skill_row.get("source_skill_id", "")).strip()
+    existing_skill_row = (
+        existing_skill_by_id.get(current_skill_id)
+        or existing_skill_by_id.get(source_skill_id)
+        or existing_skill_by_source.get(source_skill_id)
+        or {}
+    )
+    existing_gate_row = existing_gate_by_skill.get(str(existing_skill_row.get("id", "")).strip()) or existing_gate_by_skill.get(source_skill_id) or {}
+    generated_policy = _tool_policy_snapshot_from_gate(generated_gate_row)
+    preserved_policy = (
+        dict(skill_row.get("tool_policy", {}))
+        if isinstance(skill_row.get("tool_policy", {}), dict) and skill_row.get("tool_policy")
+        else (
+            dict(existing_skill_row.get("tool_policy", {}))
+            if isinstance(existing_skill_row.get("tool_policy", {}), dict) and existing_skill_row.get("tool_policy")
+            else _tool_policy_snapshot_from_gate(existing_gate_row) if isinstance(existing_gate_row, dict) and existing_gate_row else {}
+        )
+    )
+    merged_policy = {**generated_policy, **preserved_policy}
+    preferred_tool_ids = (
+        _ordered_string_list(existing_gate_row.get("preferred_tool_ids"))
+        if isinstance(existing_gate_row, dict) and existing_gate_row
+        else _ordered_string_list(generated_gate_row.get("preferred_tool_ids"))
+    )
+    merged_gate_row = {
+        **generated_gate_row,
+        "preferred_tool_ids": preferred_tool_ids or _ordered_string_list(generated_gate_row.get("preferred_tool_ids")),
+        "allowed_tool_ids": _ordered_string_list(merged_policy.get("allowed_tool_ids")),
+        "required_tool_ids": _ordered_string_list(merged_policy.get("required_tool_ids")),
+        "prohibited_tool_ids": _ordered_string_list(merged_policy.get("prohibited_tool_ids")),
+        "required_capabilities": _ordered_string_list(merged_policy.get("required_tool_capabilities")),
+        "prohibited_capabilities": _ordered_string_list(merged_policy.get("prohibited_tool_capabilities")),
+        "allow_degraded_tools": bool(merged_policy.get("allow_degraded_tools", generated_gate_row.get("allow_degraded_tools", False))),
+        "execution_mode": str(merged_policy.get("execution_mode", generated_gate_row.get("execution_mode", ""))).strip()
+        or str(generated_gate_row.get("execution_mode", "")).strip()
+        or "best_effort",
+    }
+    return merged_policy, merged_gate_row
+
+
 def _rebuild_reorg_blueprint(
     blueprint: dict[str, Any],
     *,
@@ -3797,7 +3863,7 @@ def _rebuild_reorg_blueprint(
     tool_rows = tool_catalog.get("tools", []) if isinstance(tool_catalog, dict) else []
     if not isinstance(tool_rows, list):
         tool_rows = []
-    from .company_builder import build_company_tool_gates, tool_policy_from_gate
+    from .company_builder import build_company_tool_gates
 
     rebuilt_tool_gates = build_company_tool_gates(normalized_skill_rows, tool_rows)
     tool_gate_by_skill = {
@@ -3805,10 +3871,17 @@ def _rebuild_reorg_blueprint(
         for row in rebuilt_tool_gates
         if isinstance(row, dict) and str(row.get("skill_id", "")).strip()
     }
+    rebuilt_tool_gates = []
     for row in normalized_skill_rows:
-        gate_row = tool_gate_by_skill.get(str(row.get("id", "")).strip(), {})
-        row["tool_gate_id"] = str(gate_row.get("tool_gate_id", "")).strip()
-        row["tool_policy"] = tool_policy_from_gate(gate_row)
+        generated_gate_row = tool_gate_by_skill.get(str(row.get("id", "")).strip(), {})
+        merged_policy, merged_gate_row = _preserved_reorg_skill_policy(
+            blueprint=blueprint,
+            skill_row=row,
+            generated_gate_row=generated_gate_row,
+        )
+        row["tool_gate_id"] = str(merged_gate_row.get("tool_gate_id", "")).strip()
+        row["tool_policy"] = merged_policy
+        rebuilt_tool_gates.append(merged_gate_row)
     skill_graph_rows: list[dict[str, Any]] = []
     handoff_edges: list[dict[str, str]] = []
     review_gates: list[dict[str, Any]] = []

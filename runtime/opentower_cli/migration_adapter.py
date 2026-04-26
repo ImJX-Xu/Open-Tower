@@ -564,6 +564,46 @@ def _tool_runtime_payload(company_root: Path, org_version_id: str | None = None)
     }
 
 
+def _backfill_tooling_governance(
+    *,
+    blueprint: dict[str, Any],
+    skills_cfg: dict[str, Any],
+    tooling: dict[str, Any],
+) -> tuple[dict[str, Any], dict[str, Any], dict[str, Any]]:
+    from .company_builder import build_company_tool_gates, tool_policy_from_gate
+
+    skill_rows = skills_cfg.get("skills", []) if isinstance(skills_cfg, dict) else []
+    if not isinstance(skill_rows, list):
+        skill_rows = []
+    tool_catalog = tooling.get("tool_catalog", {}) if isinstance(tooling, dict) else {}
+    tool_rows = tool_catalog.get("tools", []) if isinstance(tool_catalog, dict) else []
+    if not isinstance(tool_rows, list):
+        tool_rows = []
+    blueprint_gate_rows = blueprint.get("tool_gates", []) if isinstance(blueprint.get("tool_gates", []), list) else []
+    tooling_gate_rows = tooling.get("tool_gates", []) if isinstance(tooling.get("tool_gates", []), list) else []
+    gate_rows = tooling_gate_rows or blueprint_gate_rows
+    if not gate_rows and skill_rows and tool_rows:
+        gate_rows = build_company_tool_gates(skill_rows, tool_rows)
+    gate_by_skill = {
+        str(row.get("skill_id", "")).strip(): row
+        for row in gate_rows
+        if isinstance(row, dict) and str(row.get("skill_id", "")).strip()
+    }
+    for row in skill_rows:
+        if not isinstance(row, dict):
+            continue
+        gate_row = gate_by_skill.get(str(row.get("id", "")).strip(), {})
+        if not str(row.get("tool_gate_id", "")).strip():
+            row["tool_gate_id"] = str(gate_row.get("tool_gate_id", "")).strip()
+        if not isinstance(row.get("tool_policy"), dict) or not row.get("tool_policy"):
+            row["tool_policy"] = tool_policy_from_gate(gate_row)
+    if gate_rows and (not isinstance(blueprint.get("tool_gates"), list) or not blueprint.get("tool_gates")):
+        blueprint["tool_gates"] = gate_rows
+    if gate_rows and (not isinstance(tooling.get("tool_gates"), list) or not tooling.get("tool_gates")):
+        tooling["tool_gates"] = gate_rows
+    return blueprint, skills_cfg, tooling
+
+
 def _blueprint_path(company_root: Path, org_version_id: str | None = None) -> Path:
     active_version_id = _resolved_org_version_id(company_root, org_version_id)
     native_blueprint = company_root / "org-versions" / active_version_id / "blueprint.json"
@@ -730,10 +770,15 @@ def load_materialized_company_runtime_snapshot(
     if repo_root is not None and is_native_generated_runtime:
         validate_payload(repo_root, "instance", instance)
     blueprint = _read_json(_blueprint_path(resolved_root, org_version_id))
-    if repo_root is not None and is_native_generated_runtime:
-        validate_payload(repo_root, "blueprint", blueprint)
     skills_cfg = _read_json(catalog_path)
     tooling = _tool_runtime_payload(resolved_root, org_version_id)
+    blueprint, skills_cfg, tooling = _backfill_tooling_governance(
+        blueprint=blueprint,
+        skills_cfg=skills_cfg,
+        tooling=tooling,
+    )
+    if repo_root is not None and is_native_generated_runtime:
+        validate_payload(repo_root, "blueprint", blueprint)
     departments, agents, escalation_path = _runtime_departments(blueprint, skills_cfg)
 
     company_cfg = {

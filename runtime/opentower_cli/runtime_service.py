@@ -95,7 +95,7 @@ def _filter_tool_rows(rows: Any, *, allowed_ids: set[str], selected_family: str,
         row_family = str(row.get("selected_family", catalog.get("selected_family", ""))).strip()
         if selected_family and row_family and row_family != selected_family:
             continue
-        if allowed_ids and row_tool_id and row_tool_id not in allowed_ids:
+        if allowed_ids and row_tool_id and row_tool_id not in allowed_ids and row_tool_id != selected_tool_id:
             continue
         if selected_tool_id and row_tool_id != selected_tool_id:
             continue
