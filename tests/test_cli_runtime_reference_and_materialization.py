@@ -593,6 +593,34 @@ def test_instantiate_company_from_legacy_blueprint_backfills_missing_tool_gates(
     assert all(isinstance(row.get("tool_policy"), dict) and row.get("tool_policy") for row in persisted_skill_catalog["skills"])
 
 
+def test_instantiate_company_from_blueprint_accepts_sparse_tool_policy_payload(tmp_path) -> None:
+    root = repo_root()
+    instance_root, _instance_company, _instance_skills = create_generated_instance(
+        root=root,
+        tmp_path=tmp_path,
+        company_name="Sparse Tool Policy Forge",
+    )
+    blueprint_payload = json.loads((instance_root / "org-versions" / "v1" / "blueprint.json").read_text(encoding="utf-8"))
+    target_skill = blueprint_payload["skill_catalog"]["skills"][0]
+    original_policy = dict(target_skill["tool_policy"])
+    sparse_policy = {key: value for key, value in original_policy.items() if value != []}
+
+    assert sparse_policy != original_policy
+
+    target_skill["tool_policy"] = sparse_policy
+
+    recreated_root = instantiate_company_from_blueprint(
+        root=root,
+        blueprint=blueprint_payload,
+        output_root=tmp_path / "sparse-tool-policy-instances",
+    )
+    recreated_blueprint = json.loads((recreated_root / "org-versions" / "v1" / "blueprint.json").read_text(encoding="utf-8"))
+    recreated_skill = next(row for row in recreated_blueprint["skill_catalog"]["skills"] if row["id"] == target_skill["id"])
+
+    assert recreated_root.exists()
+    assert recreated_skill["tool_policy"] == sparse_policy
+
+
 def test_load_materialized_runtime_prefers_runtime_override_files_for_active_version(tmp_path) -> None:
     root = repo_root()
     instance_root, instance_company, _instance_skills = create_generated_instance(
