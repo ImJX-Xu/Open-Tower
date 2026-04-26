@@ -3690,14 +3690,11 @@ def _persist_org_version_snapshot(
     _write_json(_org_version_blueprint_path(company_root, org_version_id), blueprint)
     _write_json(org_version_root / "skill-catalog.json", skill_catalog)
     _write_json(org_version_root / "tool-gates.json", {"tool_gates": tool_gates})
-    if tool_rows:
-        _write_json(org_version_root / "tool-catalog.json", {"tools": tool_rows})
-    if tool_bindings:
-        _write_json(org_version_root / "tool-bindings.json", {"tool_bindings": tool_bindings})
-        _write_json(company_root / "runtime" / "tool-bindings.json", {"tool_bindings": tool_bindings})
-    if tool_readiness:
-        _write_json(org_version_root / "tool-readiness.json", {"tool_readiness": tool_readiness})
-        _write_json(company_root / "runtime" / "tool-readiness.json", {"tool_readiness": tool_readiness})
+    _write_json(org_version_root / "tool-catalog.json", {"tools": tool_rows})
+    _write_json(org_version_root / "tool-bindings.json", {"tool_bindings": tool_bindings})
+    _write_json(org_version_root / "tool-readiness.json", {"tool_readiness": tool_readiness})
+    _write_json(company_root / "runtime" / "tool-bindings.json", {"tool_bindings": tool_bindings})
+    _write_json(company_root / "runtime" / "tool-readiness.json", {"tool_readiness": tool_readiness})
     if tool_rows and tool_bindings and tool_readiness:
         _write_generated_tool_definition_files(
             company_root,
@@ -3828,6 +3825,38 @@ def _resolved_reorg_tooling_snapshot(
             company_root=company_root,
             validated_at_utc=_utc_now_iso(),
         )
+        if base_tool_by_id:
+            base_binding_by_tool = _rows_by_tool_id(base_tooling.get("tool_bindings", []), key="tool_id")
+            base_readiness_by_tool = _rows_by_tool_id(base_tooling.get("tool_readiness", []), key="tool_id")
+            tool_row_by_id = _rows_by_tool_id(tool_rows, key="id")
+            binding_by_tool = _rows_by_tool_id(tool_bindings, key="tool_id")
+            readiness_by_tool = _rows_by_tool_id(tool_readiness, key="tool_id")
+            for tool_id in tool_order:
+                if (
+                    tool_id not in base_tool_by_id
+                    or _tool_catalog_identity(base_tool_by_id[tool_id]) != _tool_catalog_identity(blueprint_tool_by_id[tool_id])
+                ):
+                    continue
+                tool_row_by_id[tool_id] = dict(base_tool_by_id[tool_id])
+                if tool_id in base_binding_by_tool:
+                    binding_by_tool[tool_id] = dict(base_binding_by_tool[tool_id])
+                if tool_id in base_readiness_by_tool:
+                    readiness_by_tool[tool_id] = dict(base_readiness_by_tool[tool_id])
+            tool_rows = [
+                dict(tool_row_by_id[tool_id])
+                for tool_id in tool_order
+                if tool_id in tool_row_by_id
+            ]
+            tool_bindings = [
+                dict(binding_by_tool[tool_id])
+                for tool_id in tool_order
+                if tool_id in binding_by_tool
+            ]
+            tool_readiness = [
+                dict(readiness_by_tool[tool_id])
+                for tool_id in tool_order
+                if tool_id in readiness_by_tool
+            ]
 
     blueprint_binding_rows = blueprint.get("tool_bindings", []) if isinstance(blueprint.get("tool_bindings", []), list) else []
     blueprint_readiness_rows = blueprint.get("tool_readiness", []) if isinstance(blueprint.get("tool_readiness", []), list) else []
