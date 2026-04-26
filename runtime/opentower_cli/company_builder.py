@@ -1279,6 +1279,12 @@ def validate_blueprint(root: Path, blueprint: dict[str, Any]) -> None:
     tool_gate_rows = blueprint.get("tool_gates", [])
     if not isinstance(tool_gate_rows, list):
         raise ValueError("Blueprint tool_gates must be a list")
+    if not tool_gate_rows:
+        tool_rows = blueprint.get("tool_catalog", {}).get("tools", [])
+        tool_gate_rows = build_company_tool_gates(
+            skill_rows if isinstance(skill_rows, list) else [],
+            tool_rows if isinstance(tool_rows, list) else [],
+        )
     tool_gate_by_skill = {
         str(row.get("skill_id", "")).strip(): row
         for row in tool_gate_rows
@@ -1348,12 +1354,15 @@ def validate_blueprint(root: Path, blueprint: dict[str, Any]) -> None:
                 raise ValueError(f"Blueprint {label} entry for skill '{row.get('id')}' stage_required_artifacts do not match operating loop template")
             if [str(item).strip() for item in aligned_row.get("stage_required_reviews", []) if str(item).strip()] != template["required_reviews"]:
                 raise ValueError(f"Blueprint {label} entry for skill '{row.get('id')}' stage_required_reviews do not match operating loop template")
-        if str(tool_gate_row.get("tool_gate_id", "")).strip() != str(row.get("tool_gate_id", "")).strip():
+        actual_tool_gate_id = str(row.get("tool_gate_id", "")).strip() or str(tool_gate_row.get("tool_gate_id", "")).strip()
+        if str(tool_gate_row.get("tool_gate_id", "")).strip() != actual_tool_gate_id:
             raise ValueError(f"Blueprint tool_gates entry for skill '{row.get('id')}' does not match skill_catalog tool_gate_id")
         expected_tool_policy = tool_policy_from_gate(tool_gate_row)
         actual_tool_policy = row.get("tool_policy", {})
         if not isinstance(actual_tool_policy, dict):
             actual_tool_policy = {}
+        if not actual_tool_policy:
+            actual_tool_policy = expected_tool_policy
         if expected_tool_policy != actual_tool_policy:
             raise ValueError(f"Blueprint skill '{row.get('id')}' tool_policy does not match tool_gates policy")
         aligned_selected_family = str(tool_gate_row.get("selected_family", "")).strip()

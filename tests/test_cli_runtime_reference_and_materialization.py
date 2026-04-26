@@ -515,6 +515,93 @@ def test_load_materialized_runtime_backfills_missing_tool_gates_for_legacy_snaps
     assert all(isinstance(row.get("tool_policy"), dict) and row.get("tool_policy") for row in instance_skills["skills"])
 
 
+def test_instantiate_company_from_legacy_blueprint_backfills_missing_tool_gates(tmp_path) -> None:
+    root = repo_root()
+    instance_root, _instance_company, _instance_skills = create_generated_instance(
+        root=root,
+        tmp_path=tmp_path,
+        company_name="Legacy Blueprint Instantiate Forge",
+    )
+    blueprint_payload = json.loads((instance_root / "org-versions" / "v1" / "blueprint.json").read_text(encoding="utf-8"))
+    blueprint_payload.pop("tool_gates", None)
+    for row in blueprint_payload["skill_catalog"]["skills"]:
+        row.pop("tool_gate_id", None)
+        row.pop("tool_policy", None)
+
+    recreated_root = instantiate_company_from_blueprint(
+        root=root,
+        blueprint=blueprint_payload,
+        output_root=tmp_path / "legacy-blueprint-instances",
+    )
+    reloaded_company, reloaded_skills = load_materialized_company_runtime(recreated_root, repo_root=root)
+
+    assert reloaded_company["tooling"]["tool_gates"]
+    assert all(str(row.get("tool_gate_id", "")).strip() for row in reloaded_skills["skills"])
+    assert all(isinstance(row.get("tool_policy"), dict) and row.get("tool_policy") for row in reloaded_skills["skills"])
+
+
+def test_load_materialized_runtime_prefers_runtime_override_files_for_active_version(tmp_path) -> None:
+    root = repo_root()
+    instance_root, instance_company, _instance_skills = create_generated_instance(
+        root=root,
+        tmp_path=tmp_path,
+        company_name="Active Runtime Override Forge",
+    )
+    target_tool_id = instance_company["tooling"]["tool_catalog"]["tools"][0]["id"]
+    versioned_binding_payload = json.loads((instance_root / "org-versions" / "v1" / "tool-bindings.json").read_text(encoding="utf-8"))
+    versioned_readiness_payload = json.loads((instance_root / "org-versions" / "v1" / "tool-readiness.json").read_text(encoding="utf-8"))
+    runtime_binding_payload = json.loads((instance_root / "runtime" / "tool-bindings.json").read_text(encoding="utf-8"))
+    runtime_readiness_payload = json.loads((instance_root / "runtime" / "tool-readiness.json").read_text(encoding="utf-8"))
+
+    custom_binding = {
+        **next(row for row in runtime_binding_payload["tool_bindings"] if row["tool_id"] == target_tool_id),
+        "binding_target": "runtime-override-target",
+        "resolution_source": "manual-override",
+    }
+    custom_readiness = {
+        **next(row for row in runtime_readiness_payload["tool_readiness"] if row["tool_id"] == target_tool_id),
+        "notes": ["Active runtime override should win on reload."],
+    }
+    runtime_binding_payload["tool_bindings"] = [
+        custom_binding if row["tool_id"] == target_tool_id else row
+        for row in runtime_binding_payload["tool_bindings"]
+    ]
+    runtime_readiness_payload["tool_readiness"] = [
+        custom_readiness if row["tool_id"] == target_tool_id else row
+        for row in runtime_readiness_payload["tool_readiness"]
+    ]
+    write_json(instance_root / "runtime" / "tool-bindings.json", runtime_binding_payload)
+    write_json(instance_root / "runtime" / "tool-readiness.json", runtime_readiness_payload)
+
+    generated_tool_definition = json.loads(
+        (instance_root / "generated" / "tools" / f"{target_tool_id}.json").read_text(encoding="utf-8")
+    )
+    generated_tool_definition["binding"] = custom_binding
+    generated_tool_definition["readiness"] = custom_readiness
+    write_json(instance_root / "generated" / "tools" / f"{target_tool_id}.json", generated_tool_definition)
+
+    reloaded_company, _reloaded_skills = load_materialized_company_runtime(instance_root, repo_root=root)
+    reloaded_binding_row = next(
+        row for row in reloaded_company["tooling"]["tool_bindings"]
+        if row["tool_id"] == target_tool_id
+    )
+    reloaded_readiness_row = next(
+        row for row in reloaded_company["tooling"]["tool_readiness"]
+        if row["tool_id"] == target_tool_id
+    )
+    reloaded_definition = next(
+        row for row in reloaded_company["tooling"]["tool_definitions"]
+        if row["tool_id"] == target_tool_id
+    )
+
+    assert reloaded_binding_row == custom_binding
+    assert reloaded_readiness_row == custom_readiness
+    assert reloaded_definition["binding"] == custom_binding
+    assert reloaded_definition["readiness"] == custom_readiness
+    assert next(row for row in versioned_binding_payload["tool_bindings"] if row["tool_id"] == target_tool_id) != custom_binding
+    assert next(row for row in versioned_readiness_payload["tool_readiness"] if row["tool_id"] == target_tool_id) != custom_readiness
+
+
 def test_tooling_remediation_backfills_legacy_skill_policy_snapshots(tmp_path) -> None:
     root = repo_root()
     instance_root, _instance_company, _instance_skills, skill_cfg = _seed_tooling_remediation_instance(
