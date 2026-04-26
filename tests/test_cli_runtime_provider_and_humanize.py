@@ -686,6 +686,37 @@ def test_execute_live_tool_result_errors_for_missing_local_targets(tmp_path) -> 
     assert vcs_result["reason"] == "binding_target_missing"
 
 
+def test_execute_live_tool_result_normalizes_windows_binding_targets() -> None:
+    from opentower_cli import tool_broker as tool_broker_mod
+
+    root = repo_root().resolve()
+    root_posix = root.as_posix()
+    if len(root_posix) >= 4 and root_posix.startswith("/mnt/") and root_posix[5].isalpha() and root_posix[6] == "/":
+        windows_target = f"{root_posix[5].upper()}:/{root_posix[7:]}"
+    else:
+        windows_target = root_posix
+
+    workspace_result = tool_broker_mod._execute_live_tool_result(
+        {
+            "tool_id": "tool-live-workspace",
+            "kind": "workspace_io",
+            "binding_target": windows_target,
+        }
+    )
+    vcs_result = tool_broker_mod._execute_live_tool_result(
+        {
+            "tool_id": "tool-live-vcs",
+            "kind": "vcs",
+            "binding_target": windows_target,
+        }
+    )
+
+    assert workspace_result["status"] == "executed"
+    assert workspace_result["binding_target"] == root_posix
+    assert vcs_result["status"] == "executed"
+    assert vcs_result["binding_target"] == root_posix
+
+
 def test_execute_workflow_skips_live_probe_for_allowed_degraded_tool(tmp_path) -> None:
     class FakeClient:
         def __init__(self) -> None:

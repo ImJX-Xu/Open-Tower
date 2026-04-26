@@ -16,6 +16,7 @@ from .collaboration_kernel import (
     update_budget_usage,
     upsert_authoritative_record,
 )
+from .path_compat import path_from_user_input
 from .runtime_layout import RuntimeLayout
 from .tool_registry import build_tool_registry
 from .tool_resolver import resolve_tooling
@@ -178,7 +179,7 @@ def _execute_live_tool_result(row: dict[str, Any]) -> dict[str, Any]:
             "reason": "binding_target_missing",
             "summary": "Skipped live probe because the binding target is missing.",
         }
-    target_path = Path(binding_target).expanduser().resolve()
+    target_path = path_from_user_input(binding_target).expanduser().resolve()
     if kind == "workspace_io":
         if not target_path.exists():
             return {
