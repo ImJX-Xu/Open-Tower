@@ -629,6 +629,11 @@ def test_execute_workflow_degrades_when_live_tool_probe_fails(tmp_path, monkeypa
         for row in instance_company["tooling"]["tool_catalog"]["tools"]
         if row["kind"] == "vcs"
     )
+    allowed_tool_capabilities = next(
+        [str(item).strip() for item in row.get("capabilities", []) if str(item).strip()]
+        for row in instance_company["tooling"]["tool_catalog"]["tools"]
+        if row["id"] == allowed_tool_id
+    )
     skill_cfg = {
         **base_skill,
         "tool_policy": {
@@ -668,6 +673,13 @@ def test_execute_workflow_degrades_when_live_tool_probe_fails(tmp_path, monkeypa
     assert run_record["data"]["tooling_status"] == "degraded"
     assert any(session["live_execution_status"] == "degraded" for session in run_record["data"]["tooling_sessions"])
     assert any("live_probe_failed:" in reason for reason in run_record["data"]["tooling_blocking_reasons"])
+    assert all(allowed_tool_id not in session["allowed_tool_ids"] for session in run_record["data"]["tooling_sessions"])
+    assert all(allowed_tool_id not in session["ready_tool_ids"] for session in run_record["data"]["tooling_sessions"])
+    assert all(
+        capability not in session["available_capabilities"]
+        for session in run_record["data"]["tooling_sessions"]
+        for capability in allowed_tool_capabilities
+    )
 
     backlog_records = json.loads(ctx.view_path("backlog_item").read_text(encoding="utf-8"))["records"]
     assert backlog_records
@@ -720,6 +732,11 @@ def test_execute_workflow_blocks_when_required_live_tool_probe_fails(tmp_path, m
         for row in instance_company["tooling"]["tool_catalog"]["tools"]
         if row["kind"] == "vcs"
     )
+    required_tool_capabilities = next(
+        [str(item).strip() for item in row.get("capabilities", []) if str(item).strip()]
+        for row in instance_company["tooling"]["tool_catalog"]["tools"]
+        if row["id"] == required_tool_id
+    )
     skill_cfg = {
         **base_skill,
         "tool_policy": {
@@ -763,6 +780,13 @@ def test_execute_workflow_blocks_when_required_live_tool_probe_fails(tmp_path, m
     assert run_record["data"]["tooling_status"] == "blocked"
     assert run_record["data"]["policy_check_results"]["tooling_blocked"] is True
     assert any("live_probe_failed:" in reason for reason in run_record["data"]["tooling_blocking_reasons"])
+    assert all(required_tool_id not in session["allowed_tool_ids"] for session in run_record["data"]["tooling_sessions"])
+    assert all(required_tool_id not in session["ready_tool_ids"] for session in run_record["data"]["tooling_sessions"])
+    assert all(
+        capability not in session["available_capabilities"]
+        for session in run_record["data"]["tooling_sessions"]
+        for capability in required_tool_capabilities
+    )
 
     output_records = json.loads(ctx.view_path("tool_output_record").read_text(encoding="utf-8"))["records"]
     assert output_records

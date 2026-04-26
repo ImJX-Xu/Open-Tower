@@ -670,11 +670,46 @@ def broker_tooling_turn(
                 or any(tool_id in required_tool_ids for tool_id in live_probe_error_tool_ids)
             )
         )
+        failed_tool_id_set = set(live_probe_failed_tool_ids)
+        allowed_tool_rows = [
+            row
+            for row in resolution.get("allowed_tools", [])
+            if isinstance(row, dict)
+        ]
         ready_tools = {
             str(row.get("tool_id", "")).strip(): row
-            for row in resolution.get("allowed_tools", [])
-            if isinstance(row, dict) and str(row.get("tool_id", "")).strip()
+            for row in allowed_tool_rows
+            if str(row.get("tool_id", "")).strip()
         }
+        allowed_tools = [
+            row
+            for row in allowed_tool_rows
+            if str(row.get("tool_id", "")).strip() not in failed_tool_id_set
+        ]
+        resolution["allowed_tools"] = allowed_tools
+        resolution["allowed_tool_ids"] = [
+            tool_id
+            for tool_id in _string_list(resolution.get("allowed_tool_ids"))
+            if tool_id not in failed_tool_id_set
+        ]
+        resolution["ready_tool_ids"] = [
+            tool_id
+            for tool_id in _string_list(resolution.get("ready_tool_ids"))
+            if tool_id not in failed_tool_id_set
+        ]
+        resolution["allowed_external_tool_ids"] = [
+            tool_id
+            for tool_id in _string_list(resolution.get("allowed_external_tool_ids"))
+            if tool_id not in failed_tool_id_set
+        ]
+        resolution["available_capabilities"] = _stable_unique_strings(
+            [
+                capability
+                for row in allowed_tools
+                if isinstance(row, dict)
+                for capability in _string_list(row.get("capabilities"))
+            ]
+        )
         degraded_tools = list(resolution.get("degraded_tools", [])) if isinstance(resolution.get("degraded_tools", []), list) else []
         blocked_tools = list(resolution.get("blocked_tools", [])) if isinstance(resolution.get("blocked_tools", []), list) else []
         for tool_id in live_probe_failed_tool_ids:

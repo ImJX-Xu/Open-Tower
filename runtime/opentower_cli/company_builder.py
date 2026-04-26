@@ -494,8 +494,7 @@ def build_company_tool_gates(
         ]
         if not preferred_tool_ids:
             preferred_tool_ids = list(family_tool_ids)
-        allowed_tool_ids = list(preferred_tool_ids)
-        required_tool_ids = [
+        strict_default_tool_ids = [
             str(tool_row.get("id", "")).strip()
             for tool_row in family_tool_rows
             if str(tool_row.get("id", "")).strip() in preferred_tool_ids
@@ -504,11 +503,14 @@ def build_company_tool_gates(
             and "network_access"
             not in [str(item).strip() for item in tool_row.get("required_runtime", []) if str(item).strip()]
         ]
-        if phase in TOOL_GATE_STRICT_PHASES and required_tool_ids:
+        allowed_tool_ids = list(preferred_tool_ids)
+        required_tool_ids = list(strict_default_tool_ids)
+        if phase in TOOL_GATE_STRICT_PHASES and strict_default_tool_ids:
+            allowed_tool_ids = list(strict_default_tool_ids)
             execution_mode = "required"
             rationale = [
                 "This stage is execution-adjacent, so require local tools that can be validated deterministically.",
-                "Network-bound or credential-bound tools remain allowed but are not made mandatory by default.",
+                "Default allowlists stay local and deterministic; external or credential-bound tools require explicit policy overrides.",
             ]
         else:
             execution_mode = "best_effort"
