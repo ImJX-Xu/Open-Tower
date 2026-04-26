@@ -509,9 +509,10 @@ def build_company_tool_gates(
             and str(tool_row.get("kind", "")).strip() in TOOL_GATE_MANDATORY_LIVE_KINDS
         ]
         allowed_tool_ids = list(preferred_tool_ids)
-        required_tool_ids = list(strict_default_tool_ids)
+        required_tool_ids: list[str] = []
         if phase in TOOL_GATE_STRICT_PHASES and strict_allowed_tool_ids:
             allowed_tool_ids = list(strict_allowed_tool_ids)
+            required_tool_ids = list(strict_default_tool_ids)
             execution_mode = "required"
             rationale = [
                 "This stage is execution-adjacent, so require local tools that can be validated deterministically.",

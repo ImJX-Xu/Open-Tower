@@ -655,7 +655,69 @@ def test_load_materialized_runtime_prefers_runtime_override_files_for_active_ver
     assert next(row for row in versioned_readiness_payload["tool_readiness"] if row["tool_id"] == target_tool_id) != custom_readiness
 
 
+def test_explicit_active_org_version_prefers_runtime_override_files_for_legacy_tooling(tmp_path) -> None:
+    from opentower_cli.migration_adapter import load_materialized_company_runtime_snapshot
+
+    root = repo_root()
+    instance_root, instance_company, _instance_skills = create_generated_instance(
+        root=root,
+        tmp_path=tmp_path,
+        company_name="Explicit Active Runtime Override Forge",
+    )
+    target_tool_id = instance_company["tooling"]["tool_catalog"]["tools"][0]["id"]
+    runtime_binding_payload = json.loads((instance_root / "runtime" / "tool-bindings.json").read_text(encoding="utf-8"))
+    runtime_readiness_payload = json.loads((instance_root / "runtime" / "tool-readiness.json").read_text(encoding="utf-8"))
+
+    custom_binding = {
+        **next(row for row in runtime_binding_payload["tool_bindings"] if row["tool_id"] == target_tool_id),
+        "binding_target": "explicit-active-runtime-override-target",
+        "resolution_source": "explicit-active-runtime-override",
+    }
+    custom_readiness = {
+        **next(row for row in runtime_readiness_payload["tool_readiness"] if row["tool_id"] == target_tool_id),
+        "notes": ["Explicit active org-version loads should keep legacy runtime tooling overrides."],
+    }
+    runtime_binding_payload["tool_bindings"] = [
+        custom_binding if row["tool_id"] == target_tool_id else row
+        for row in runtime_binding_payload["tool_bindings"]
+    ]
+    runtime_readiness_payload["tool_readiness"] = [
+        custom_readiness if row["tool_id"] == target_tool_id else row
+        for row in runtime_readiness_payload["tool_readiness"]
+    ]
+    write_json(instance_root / "runtime" / "tool-bindings.json", runtime_binding_payload)
+    write_json(instance_root / "runtime" / "tool-readiness.json", runtime_readiness_payload)
+    (instance_root / "org-versions" / "v1" / "tool-bindings.json").unlink()
+    (instance_root / "org-versions" / "v1" / "tool-readiness.json").unlink()
+    for path in (instance_root / "org-versions" / "v1" / "generated" / "tools").glob("*.json"):
+        path.unlink()
+
+    reloaded_company, _reloaded_skills = load_materialized_company_runtime_snapshot(
+        instance_root,
+        repo_root=root,
+        org_version_id="v1",
+    )
+    reloaded_binding_row = next(
+        row for row in reloaded_company["tooling"]["tool_bindings"]
+        if row["tool_id"] == target_tool_id
+    )
+    reloaded_readiness_row = next(
+        row for row in reloaded_company["tooling"]["tool_readiness"]
+        if row["tool_id"] == target_tool_id
+    )
+    reloaded_definition = next(
+        row for row in reloaded_company["tooling"]["tool_definitions"]
+        if row["tool_id"] == target_tool_id
+    )
+
+    assert reloaded_binding_row == custom_binding
+    assert reloaded_readiness_row == custom_readiness
+    assert reloaded_definition["binding"] == custom_binding
+    assert reloaded_definition["readiness"] == custom_readiness
+
+
 def test_historical_snapshot_does_not_fall_back_to_active_runtime_tool_state(tmp_path) -> None:
+    from opentower_cli.collaboration_kernel import _persist_org_version_snapshot
     from opentower_cli.migration_adapter import load_materialized_company_runtime_snapshot
 
     root = repo_root()
@@ -715,6 +777,23 @@ def test_historical_snapshot_does_not_fall_back_to_active_runtime_tool_state(tmp
     ]
     write_json(instance_root / "runtime" / "tool-bindings.json", runtime_binding_payload)
     write_json(instance_root / "runtime" / "tool-readiness.json", runtime_readiness_payload)
+    blueprint_payload = json.loads((instance_root / "org-versions" / "v1" / "blueprint.json").read_text(encoding="utf-8"))
+    skill_catalog_payload = json.loads((instance_root / "org-versions" / "v1" / "skill-catalog.json").read_text(encoding="utf-8"))
+    _persist_org_version_snapshot(
+        instance_root,
+        org_version_id="v2",
+        blueprint=blueprint_payload,
+        skill_catalog=skill_catalog_payload,
+        tooling_snapshot={
+            "tool_catalog": dict(instance_company["tooling"]["tool_catalog"]),
+            "tool_bindings": list(runtime_binding_payload["tool_bindings"]),
+            "tool_readiness": list(runtime_readiness_payload["tool_readiness"]),
+        },
+    )
+    active_org_version = json.loads((instance_root / "active-org-version.json").read_text(encoding="utf-8"))
+    active_org_version["org_version_id"] = "v2"
+    active_org_version["blueprint_snapshot"] = "org-versions/v2/blueprint.json"
+    write_json(instance_root / "active-org-version.json", active_org_version)
 
     (instance_root / "org-versions" / "v1" / "tool-bindings.json").unlink()
     (instance_root / "org-versions" / "v1" / "tool-readiness.json").unlink()

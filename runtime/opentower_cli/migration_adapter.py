@@ -583,23 +583,29 @@ def _tool_gates_path(company_root: Path, org_version_id: str | None = None) -> P
 
 def _tool_bindings_path(company_root: Path, org_version_id: str | None = None) -> Path:
     active_version_id = _resolved_org_version_id(company_root, org_version_id)
+    current_active_version_id = _resolved_org_version_id(company_root, None)
     runtime_bindings = company_root / "runtime" / "tool-bindings.json"
     native_bindings = company_root / "org-versions" / active_version_id / "tool-bindings.json"
     if org_version_id is None and runtime_bindings.exists():
         return runtime_bindings
     if native_bindings.exists():
         return native_bindings
+    if org_version_id is not None and active_version_id == current_active_version_id and runtime_bindings.exists():
+        return runtime_bindings
     return native_bindings if org_version_id is not None else runtime_bindings
 
 
 def _tool_readiness_path(company_root: Path, org_version_id: str | None = None) -> Path:
     active_version_id = _resolved_org_version_id(company_root, org_version_id)
+    current_active_version_id = _resolved_org_version_id(company_root, None)
     runtime_readiness = company_root / "runtime" / "tool-readiness.json"
     native_readiness = company_root / "org-versions" / active_version_id / "tool-readiness.json"
     if org_version_id is None and runtime_readiness.exists():
         return runtime_readiness
     if native_readiness.exists():
         return native_readiness
+    if org_version_id is not None and active_version_id == current_active_version_id and runtime_readiness.exists():
+        return runtime_readiness
     return native_readiness if org_version_id is not None else runtime_readiness
 
 

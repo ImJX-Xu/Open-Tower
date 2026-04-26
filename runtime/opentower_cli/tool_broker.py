@@ -696,9 +696,14 @@ def broker_tooling_turn(
     )
     required_tool_ids = set(_string_list(resolution.get("required_tool_ids")))
     required_skipped_tool_ids = [
-        tool_id
-        for tool_id in live_probe_skipped_tool_ids
-        if tool_id in required_tool_ids
+        str(row.get("tool_id", "")).strip()
+        for row in live_tool_results
+        if (
+            isinstance(row, dict)
+            and str(row.get("status", "")).strip() == "skipped"
+            and str(row.get("reason", "")).strip() != "degraded_tool_not_executed"
+            and str(row.get("tool_id", "")).strip() in required_tool_ids
+        )
     ]
     live_probe_failed_tool_ids = _stable_unique_strings(
         live_probe_error_tool_ids

@@ -1246,6 +1246,8 @@ def test_generated_tool_gates_limit_allowed_tools_to_phase_appropriate_kinds(tmp
                     not in [str(item).strip() for item in tool_by_id[tool_id].get("required_runtime", []) if str(item).strip()]
                     for tool_id in gate["allowed_tool_ids"]
                 )
+            if str(gate["phase"]).strip() not in TOOL_GATE_STRICT_PHASES:
+                assert gate["required_tool_ids"] == []
 
 
 def test_family_loop_binding_covers_supported_generated_families(tmp_path) -> None:

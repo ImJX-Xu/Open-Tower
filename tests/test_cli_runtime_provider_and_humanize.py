@@ -909,7 +909,7 @@ def test_execute_workflow_blocks_when_live_probe_failure_removes_required_capabi
     )
 
 
-def test_execute_workflow_does_not_block_required_vcs_when_git_binary_is_missing(tmp_path, monkeypatch) -> None:
+def test_execute_workflow_blocks_required_vcs_when_git_binary_is_missing(tmp_path, monkeypatch) -> None:
     from opentower_cli import tool_broker as tool_broker_mod
 
     class FakeClient:
@@ -971,27 +971,28 @@ def test_execute_workflow_does_not_block_required_vcs_when_git_binary_is_missing
         root=root,
         runtime_layout=layout,
     )
-    execute_workflow(
-        repo_root=root,
-        company_cfg=instance_company,
-        skill_cfg=skill_cfg,
-        department=skill_cfg["department"],
-        objective="Require a vcs tool when git is unavailable",
-        run_id=dispatch_result.run_id,
-        client=FakeClient(),
-        runtime_layout=layout,
-    )
+    with pytest.raises(ToolBrokerBlockedError, match="Tooling blocked run"):
+        execute_workflow(
+            repo_root=root,
+            company_cfg=instance_company,
+            skill_cfg=skill_cfg,
+            department=skill_cfg["department"],
+            objective="Require a vcs tool when git is unavailable",
+            run_id=dispatch_result.run_id,
+            client=FakeClient(),
+            runtime_layout=layout,
+        )
 
     ctx = load_or_init_kernel(layout, instance_company)
     run_record = json.loads(ctx.view_path("run_outcome").read_text(encoding="utf-8"))["records"][f"run-{dispatch_result.run_id}"]
-    assert run_record["data"]["completion_state"] != "blocked"
-    assert run_record["data"]["tooling_status"] == "ready"
-    assert not any("live_probe_failed:" in reason for reason in run_record["data"]["tooling_blocking_reasons"])
+    assert run_record["data"]["completion_state"] == "blocked"
+    assert run_record["data"]["tooling_status"] == "blocked"
+    assert any("live_probe_failed:" in reason for reason in run_record["data"]["tooling_blocking_reasons"])
     assert any(session["live_execution_status"] == "skipped" for session in run_record["data"]["tooling_sessions"])
 
     output_records = json.loads(ctx.view_path("tool_output_record").read_text(encoding="utf-8"))["records"]
     assert output_records
-    assert all(record["data"]["status"] == "ready" for record in output_records.values())
+    assert all(record["data"]["status"] == "blocked" for record in output_records.values())
     assert all(
         any(
             result["tool_id"] == required_tool_id
