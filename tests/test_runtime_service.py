@@ -12,6 +12,8 @@ from opentower_cli.runtime_service import (
     RuntimeBundle,
     checkpoint_dispatch_context,
     dispatch_and_maybe_execute,
+    inspect_tooling_remediation,
+    inspect_tooling,
     load_dispatch_runtime,
     load_repo_configs,
     skill_config,
@@ -229,6 +231,236 @@ def test_dispatch_and_maybe_execute_executes_with_instance_runtime(monkeypatch, 
     assert observed["execute_kwargs"]["max_tokens"] == 321
     assert observed["execute_kwargs"]["temperature"] == 0.7
     assert observed["execute_kwargs"]["progress_callback"] == "progress-hook"
+
+
+def test_inspect_tooling_returns_skill_scoped_gate_and_resolution() -> None:
+    runtime = RuntimeBundle(
+        company_cfg={
+            "company": {
+                "name": "Tool Inspect Runtime",
+                "company_id": "tool-inspect-runtime",
+                "family": "interactive_product_studio",
+            },
+            "tooling": {
+                "tool_catalog": {
+                    "tools": [
+                        {
+                            "id": "tool-inspect-runtime-filesystem",
+                            "selected_family": "interactive_product_studio",
+                            "source_tool_id": "filesystem",
+                            "source_id": "filesystem",
+                            "kind": "workspace_io",
+                            "summary": "Workspace access",
+                            "capabilities": ["read_files", "write_files"],
+                            "required_runtime": ["local_workspace"],
+                            "required_credentials": [],
+                            "strategy": "local_search",
+                            "source_type": "platform_seed",
+                            "readiness": "ready",
+                            "validation_status": "validated",
+                            "missing_requirements": [],
+                        },
+                        {
+                            "id": "tool-inspect-runtime-browser-docs",
+                            "selected_family": "interactive_product_studio",
+                            "source_tool_id": "browser-docs",
+                            "source_id": "browser-docs",
+                            "kind": "browser",
+                            "summary": "Browser docs",
+                            "capabilities": ["open_pages"],
+                            "required_runtime": ["network_access"],
+                            "required_credentials": [],
+                            "strategy": "online_search",
+                            "source_type": "provider_capability_registry",
+                            "readiness": "degraded",
+                            "validation_status": "warning",
+                            "missing_requirements": ["network_access_disabled"],
+                        },
+                    ]
+                },
+                "tool_gates": [
+                    {
+                        "tool_gate_id": "game-core-loop-spec-tool-gate",
+                        "skill_id": "game-core-loop-spec",
+                        "phase": "design",
+                        "selected_family": "interactive_product_studio",
+                        "loop_id": "loop-1",
+                        "stage_id": "backlog",
+                        "stage_order": 0,
+                        "stage_required_artifacts": ["loop_spec"],
+                        "stage_required_reviews": ["design_review"],
+                        "allowed_tool_ids": ["tool-inspect-runtime-filesystem"],
+                        "preferred_tool_ids": ["tool-inspect-runtime-filesystem"],
+                        "required_tool_ids": ["tool-inspect-runtime-filesystem"],
+                        "prohibited_tool_ids": [],
+                        "required_capabilities": [],
+                        "prohibited_capabilities": [],
+                        "allow_degraded_tools": False,
+                        "execution_mode": "required",
+                        "rationale": ["Require deterministic local tooling."],
+                    }
+                ],
+                "tool_bindings": [
+                    {
+                        "tool_id": "tool-inspect-runtime-filesystem",
+                        "selected_family": "interactive_product_studio",
+                        "binding_state": "bound",
+                        "binding_target": "/tmp/workspace",
+                        "resolution_source": "instance_runtime_probe",
+                        "missing_requirements": [],
+                    },
+                    {
+                        "tool_id": "tool-inspect-runtime-browser-docs",
+                        "selected_family": "interactive_product_studio",
+                        "binding_state": "degraded",
+                        "binding_target": "external://browser-docs",
+                        "resolution_source": "online_registry_probe",
+                        "missing_requirements": ["network_access_disabled"],
+                    },
+                ],
+                "tool_readiness": [
+                    {
+                        "tool_id": "tool-inspect-runtime-filesystem",
+                        "selected_family": "interactive_product_studio",
+                        "status": "ready",
+                        "validation_status": "validated",
+                        "missing_requirements": [],
+                    },
+                    {
+                        "tool_id": "tool-inspect-runtime-browser-docs",
+                        "selected_family": "interactive_product_studio",
+                        "status": "degraded",
+                        "validation_status": "warning",
+                        "missing_requirements": ["network_access_disabled"],
+                    },
+                ],
+                "tool_definitions": [],
+            },
+        },
+        skills_cfg={
+            "skills": [
+                {
+                    "id": "game-core-loop-spec",
+                    "department": "game",
+                    "phase": "design",
+                    "selected_family": "interactive_product_studio",
+                    "tool_gate_id": "game-core-loop-spec-tool-gate",
+                    "tool_policy": {
+                        "execution_mode": "required",
+                        "allow_degraded_tools": False,
+                        "allowed_tool_ids": ["tool-inspect-runtime-filesystem"],
+                        "required_tool_ids": ["tool-inspect-runtime-filesystem"],
+                        "required_tool_capabilities": [],
+                        "prohibited_tool_capabilities": [],
+                    },
+                }
+            ]
+        },
+    )
+
+    payload = inspect_tooling(
+        root=Path("."),
+        runtime=runtime,
+        skill_id="game-core-loop-spec",
+    )
+
+    assert payload["skill"]["id"] == "game-core-loop-spec"
+    assert payload["tool_gate"]["tool_gate_id"] == "game-core-loop-spec-tool-gate"
+    assert [row["id"] for row in payload["tool_catalog"]["tools"]] == ["tool-inspect-runtime-filesystem"]
+    assert payload["resolution_preview"]["allowed_tool_ids"] == ["tool-inspect-runtime-filesystem"]
+    assert payload["resolution_preview"]["status"] == "ready"
+
+
+def test_inspect_tooling_remediation_filters_candidates_and_related_reorgs(monkeypatch, tmp_path) -> None:
+    runtime = RuntimeBundle(
+        company_cfg={"company": {"company_id": "tooling-remediation-demo", "name": "Tooling Remediation Demo"}},
+        skills_cfg={"skills": [_skill_entry(department="game", skill_id="game-core-loop-spec")]},
+        runtime_root=tmp_path / "instance",
+    )
+    observed: dict[str, object] = {}
+
+    monkeypatch.setattr(
+        runtime_service_mod,
+        "inspect_tooling",
+        lambda **kwargs: {
+            "skill": {"id": kwargs.get("skill_id")},
+            "tool_policy": {"allowed_tool_ids": ["tool-inspect-runtime-filesystem"]},
+            "tool_gate": {"tool_gate_id": "game-core-loop-spec-tool-gate"},
+            "resolution_preview": {"status": "degraded"},
+        },
+    )
+    monkeypatch.setattr(runtime_service_mod, "instance_runtime_layout", lambda runtime_root: SimpleNamespace(company_root=runtime_root))
+    monkeypatch.setattr(runtime_service_mod, "load_or_init_kernel", lambda layout, company_cfg: SimpleNamespace(layout=layout, company_cfg=company_cfg))
+
+    def fake_build_tooling_remediation_candidates(ctx, *, actor: str, scope_type: str, scope_id: str | None, filters):
+        observed["build"] = {
+            "actor": actor,
+            "scope_type": scope_type,
+            "scope_id": scope_id,
+            "skill_id": filters.skill_id,
+        }
+        return [
+            {
+                "record_id": "tooling-remediation-skill-game-core-loop-spec-rebind",
+                "data": {
+                    "scope_id": "game-core-loop-spec",
+                    "candidate_type": "rebind",
+                    "skill_policy_snapshots": [{"skill_id": "game-core-loop-spec"}],
+                },
+            },
+            {
+                "record_id": "tooling-remediation-skill-game-core-loop-spec-reorg",
+                "data": {
+                    "scope_id": "game-core-loop-spec",
+                    "candidate_type": "reorg",
+                    "skill_policy_snapshots": [{"skill_id": "game-core-loop-spec"}],
+                },
+            },
+        ]
+
+    monkeypatch.setattr(runtime_service_mod, "build_tooling_remediation_candidates", fake_build_tooling_remediation_candidates)
+    monkeypatch.setattr(
+        runtime_service_mod,
+        "list_reorg_proposals",
+        lambda ctx: [
+            {
+                "proposal_id": "reorg-linked",
+                "ledger_evidence": {
+                    "tooling_recommendation_ids": ["tooling-remediation-skill-game-core-loop-spec-rebind"],
+                },
+            },
+            {
+                "proposal_id": "reorg-unrelated",
+                "ledger_evidence": {
+                    "tooling_recommendation_ids": ["tooling-remediation-company-demo-rebind"],
+                },
+            },
+        ],
+    )
+
+    payload = inspect_tooling_remediation(
+        root=tmp_path,
+        actor="tooling-remediation-operator",
+        runtime=runtime,
+        scope_type="skill",
+        skill_id="game-core-loop-spec",
+        candidate_type="rebind",
+        include_proposals=True,
+    )
+
+    assert observed["build"] == {
+        "actor": "tooling-remediation-operator",
+        "scope_type": "skill",
+        "scope_id": "game-core-loop-spec",
+        "skill_id": "game-core-loop-spec",
+    }
+    assert payload["scope_type"] == "skill"
+    assert payload["scope_id"] == "game-core-loop-spec"
+    assert payload["tooling"]["skill"]["id"] == "game-core-loop-spec"
+    assert [row["record_id"] for row in payload["remediation_candidates"]] == [
+        "tooling-remediation-skill-game-core-loop-spec-rebind"
+    ]
+    assert [row["proposal_id"] for row in payload["related_reorg_proposals"]] == ["reorg-linked"]
 
 
 def test_checkpoint_dispatch_context_requires_complete_dispatch_metadata() -> None:

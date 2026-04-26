@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import subprocess
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
@@ -67,6 +68,174 @@ def _tool_line(row: dict[str, Any]) -> str:
     )
 
 
+def _tool_result_line(row: dict[str, Any]) -> str:
+    summary = str(row.get("summary", "")).strip() or str(row.get("status", "")).strip() or "no summary"
+    return f"- {row.get('tool_id')}: {summary}"
+
+
+def _workspace_probe(path: Path) -> dict[str, Any]:
+    entries: list[dict[str, Any]] = []
+    if path.exists() and path.is_dir():
+        for child in sorted(path.iterdir(), key=lambda item: (not item.is_dir(), item.name.lower()))[:12]:
+            entry = {
+                "name": child.name,
+                "kind": "dir" if child.is_dir() else "file",
+            }
+            if child.is_file():
+                try:
+                    entry["size_bytes"] = int(child.stat().st_size)
+                except OSError:
+                    entry["size_bytes"] = None
+            entries.append(entry)
+    return {
+        "path": path.as_posix(),
+        "exists": path.exists(),
+        "is_dir": path.is_dir(),
+        "entries": entries,
+        "entry_count": len(entries),
+    }
+
+
+def _git_probe(path: Path) -> dict[str, Any]:
+    if not path.exists():
+        return {
+            "path": path.as_posix(),
+            "exists": False,
+            "branch": None,
+            "head": None,
+            "status_lines": [],
+        }
+    branch_proc = subprocess.run(
+        ["git", "branch", "--show-current"],
+        cwd=path,
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+        timeout=10,
+        check=False,
+    )
+    head_proc = subprocess.run(
+        ["git", "rev-parse", "--short", "HEAD"],
+        cwd=path,
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+        timeout=10,
+        check=False,
+    )
+    status_proc = subprocess.run(
+        ["git", "status", "--short", "--branch"],
+        cwd=path,
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+        timeout=10,
+        check=False,
+    )
+    if branch_proc.returncode != 0 or head_proc.returncode != 0 or status_proc.returncode != 0:
+        raise RuntimeError(
+            "git_probe_failed:"
+            f" branch={branch_proc.returncode}"
+            f" head={head_proc.returncode}"
+            f" status={status_proc.returncode}"
+        )
+    status_lines = [
+        line.strip()
+        for line in str(status_proc.stdout or "").splitlines()
+        if line.strip()
+    ][:12]
+    return {
+        "path": path.as_posix(),
+        "exists": True,
+        "branch": str(branch_proc.stdout or "").strip() or None,
+        "head": str(head_proc.stdout or "").strip() or None,
+        "status_lines": status_lines,
+    }
+
+
+def _execute_live_tool_result(row: dict[str, Any]) -> dict[str, Any]:
+    tool_id = str(row.get("tool_id", "")).strip()
+    kind = str(row.get("kind", "")).strip()
+    binding_target = str(row.get("binding_target", "")).strip()
+    if not tool_id:
+        return {}
+    if not binding_target:
+        return {
+            "tool_id": tool_id,
+            "kind": kind,
+            "status": "skipped",
+            "reason": "binding_target_missing",
+            "summary": "Skipped live probe because the binding target is missing.",
+        }
+    target_path = Path(binding_target).expanduser().resolve()
+    if kind == "workspace_io":
+        result = _workspace_probe(target_path)
+        return {
+            "tool_id": tool_id,
+            "kind": kind,
+            "status": "executed",
+            "execution_kind": "workspace_probe",
+            "binding_target": target_path.as_posix(),
+            "summary": f"Captured {result['entry_count']} workspace entries from the bound local path.",
+            "result": result,
+        }
+    if kind == "vcs":
+        result = _git_probe(target_path)
+        return {
+            "tool_id": tool_id,
+            "kind": kind,
+            "status": "executed",
+            "execution_kind": "git_probe",
+            "binding_target": target_path.as_posix(),
+            "summary": "Captured git branch, head, and status from the bound repository.",
+            "result": result,
+        }
+    return {
+        "tool_id": tool_id,
+        "kind": kind,
+        "status": "skipped",
+        "reason": "unsupported_live_probe_kind",
+        "binding_target": target_path.as_posix(),
+        "summary": "No live probe adapter is registered for this ready tool kind.",
+    }
+
+
+def _live_tool_results(resolution: dict[str, Any]) -> list[dict[str, Any]]:
+    rows = resolution.get("allowed_tools", [])
+    if not isinstance(rows, list):
+        return []
+    results: list[dict[str, Any]] = []
+    for row in rows:
+        if not isinstance(row, dict):
+            continue
+        try:
+            live_result = _execute_live_tool_result(row)
+        except Exception as exc:
+            live_result = {
+                "tool_id": str(row.get("tool_id", "")).strip(),
+                "kind": str(row.get("kind", "")).strip(),
+                "status": "error",
+                "summary": f"Live probe failed: {exc}",
+            }
+        if live_result:
+            results.append(live_result)
+    return results
+
+
+def _live_execution_status(results: list[dict[str, Any]]) -> str:
+    statuses = {str(row.get("status", "")).strip() for row in results if isinstance(row, dict)}
+    if "error" in statuses:
+        return "degraded"
+    if "executed" in statuses:
+        return "executed"
+    if "skipped" in statuses:
+        return "skipped"
+    return "not_applicable"
+
+
 def _prompt_context(
     *,
     resolution: dict[str, Any],
@@ -105,11 +274,21 @@ def _prompt_context(
         lines.extend(_tool_line(row) for row in blocked_tools if isinstance(row, dict))
     else:
         lines.append("- none")
+    lines.append("Live tool results:")
+    live_tool_results = resolution.get("live_tool_results", [])
+    if isinstance(live_tool_results, list) and live_tool_results:
+        lines.extend(_tool_result_line(row) for row in live_tool_results if isinstance(row, dict))
+    else:
+        lines.append("- none")
     lines.extend(
         [
             "Broker constraints:",
-            "- This broker step resolved availability only and did not execute live tool calls.",
-            "- Do not fabricate tool outputs. If concrete tool results are still needed, state the dependency and evidence requirement explicitly.",
+            (
+                "- This broker step executed live read-only probes for supported ready local tools and registered the outputs below."
+                if _string_list(resolution.get("executed_tool_ids"))
+                else "- This broker step resolved availability and found no supported live probe targets to execute."
+            ),
+            "- Do not fabricate additional tool outputs. If more concrete tool results are still needed, state the dependency and evidence requirement explicitly.",
         ]
     )
     return "\n".join(lines)
@@ -343,6 +522,14 @@ def broker_tooling_turn(
     resolution["quota_decision"] = quota_decision
     if quota_reason:
         resolution["quota_reason"] = quota_reason
+    live_tool_results = _live_tool_results(resolution)
+    resolution["live_tool_results"] = live_tool_results
+    resolution["live_execution_status"] = _live_execution_status(live_tool_results)
+    resolution["executed_tool_ids"] = [
+        str(row.get("tool_id", "")).strip()
+        for row in live_tool_results
+        if isinstance(row, dict) and str(row.get("status", "")).strip() == "executed" and str(row.get("tool_id", "")).strip()
+    ]
     resolution["remediation_actions"] = _remediation_actions(resolution)
     prompt_context = _prompt_context(
         resolution=resolution,
@@ -364,6 +551,7 @@ def broker_tooling_turn(
         "turn_count": total_turns,
         "resolution": resolution,
         "prompt_context": prompt_context,
+        "live_tool_results": live_tool_results,
     }
     artifact_file = _write_json(
         _session_file(layout, run_id=run_id, turn_index=turn_index, agent_id=agent_id),
@@ -418,6 +606,8 @@ def broker_tooling_turn(
             "external_tool_ids": list(resolution.get("external_tool_ids", [])),
             "allowed_external_tool_ids": list(resolution.get("allowed_external_tool_ids", [])),
             "quota_decision": resolution.get("quota_decision"),
+            "live_execution_status": resolution.get("live_execution_status"),
+            "executed_tool_ids": list(resolution.get("executed_tool_ids", [])),
             "artifact_id": artifact["artifact_id"],
         },
     )
@@ -448,6 +638,9 @@ def broker_tooling_turn(
             "summary": resolution.get("summary"),
             "remediation_actions": list(resolution.get("remediation_actions", [])),
             "quota_decision": resolution.get("quota_decision"),
+            "live_execution_status": resolution.get("live_execution_status"),
+            "executed_tool_ids": list(resolution.get("executed_tool_ids", [])),
+            "live_tool_results": live_tool_results,
             "artifact_id": artifact["artifact_id"],
             "prompt_context": prompt_context,
         },
@@ -507,6 +700,9 @@ def broker_tooling_turn(
         "available_capabilities": list(resolution.get("available_capabilities", [])),
         "quota_decision": str(resolution.get("quota_decision", "not_applicable")).strip() or "not_applicable",
         "external_tool_usage": external_tool_usage,
+        "live_execution_status": str(resolution.get("live_execution_status", "not_applicable")).strip() or "not_applicable",
+        "executed_tool_ids": list(resolution.get("executed_tool_ids", [])),
+        "live_tool_results": live_tool_results,
         "artifact_id": artifact["artifact_id"],
         "artifact_file": artifact_file.as_posix(),
         "tool_resolution_record_id": resolution_record_id,

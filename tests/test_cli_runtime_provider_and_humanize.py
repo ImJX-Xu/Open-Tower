@@ -420,11 +420,28 @@ def test_execute_workflow_records_tooling_sessions_and_tool_records(tmp_path) ->
     assert len(run_record["data"]["tooling_sessions"]) == len(skill_cfg["handoff_chain"])
     assert len(run_record["data"]["tooling_artifact_ids"]) == len(skill_cfg["handoff_chain"])
     assert all(Path(session["artifact_file"]).exists() for session in run_record["data"]["tooling_sessions"])
+    assert all(session["live_execution_status"] == "executed" for session in run_record["data"]["tooling_sessions"])
+    assert all(session["executed_tool_ids"] for session in run_record["data"]["tooling_sessions"])
+    assert all(
+        any(tool_id.endswith("-filesystem") for tool_id in session["executed_tool_ids"])
+        for session in run_record["data"]["tooling_sessions"]
+    )
+    assert all(
+        any(tool_id.endswith("-git") for tool_id in session["executed_tool_ids"])
+        for session in run_record["data"]["tooling_sessions"]
+    )
+    artifact_payload = json.loads(Path(run_record["data"]["tooling_sessions"][0]["artifact_file"]).read_text(encoding="utf-8"))
+    assert artifact_payload["live_tool_results"]
+    assert "Live tool results:" in artifact_payload["prompt_context"]
+    assert "executed live read-only probes" in artifact_payload["prompt_context"]
 
     resolution_records = json.loads(ctx.view_path("tool_resolution_record").read_text(encoding="utf-8"))["records"]
     output_records = json.loads(ctx.view_path("tool_output_record").read_text(encoding="utf-8"))["records"]
     assert len(resolution_records) == len(skill_cfg["handoff_chain"])
     assert len(output_records) == len(skill_cfg["handoff_chain"])
+    assert all(record["data"]["live_execution_status"] == "executed" for record in resolution_records.values())
+    assert all(record["data"]["executed_tool_ids"] for record in output_records.values())
+    assert all(record["data"]["live_tool_results"] for record in output_records.values())
 
     log_payload = json.loads((instance_root / "logs" / "session-logs" / f"{dispatch_result.run_id}.json").read_text(encoding="utf-8"))
     assert len(log_payload["execution"]["tooling_sessions"]) == len(skill_cfg["handoff_chain"])

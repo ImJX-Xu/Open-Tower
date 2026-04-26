@@ -99,8 +99,14 @@ def _dispatch_stage_metadata(*, company_cfg: dict[str, Any], department: str, sk
     }
 
 
-def _dispatch_tool_context(*, company_cfg: dict[str, Any], selected_family: str) -> dict[str, Any]:
+def _dispatch_tool_context(*, company_cfg: dict[str, Any], selected_family: str, skill: dict[str, Any]) -> dict[str, Any]:
     tooling = company_cfg.get("tooling", {})
+    tool_policy = skill.get("tool_policy", {}) if isinstance(skill.get("tool_policy", {}), dict) else {}
+    allowed_tool_ids = set(_string_list(tool_policy.get("allowed_tool_ids") or tool_policy.get("allowed_tools")))
+    required_tool_ids = _string_list(tool_policy.get("required_tool_ids") or tool_policy.get("required_tools"))
+    required_capabilities = _string_list(
+        tool_policy.get("required_tool_capabilities") or tool_policy.get("required_capabilities")
+    )
     if not isinstance(tooling, dict):
         return {
             "selected_tools": [],
@@ -108,6 +114,10 @@ def _dispatch_tool_context(*, company_cfg: dict[str, Any], selected_family: str)
             "degraded_tools": [],
             "missing_tools": [],
             "tool_rows": [],
+            "tool_gate_id": str(skill.get("tool_gate_id", "")).strip(),
+            "tool_policy": tool_policy,
+            "required_tool_ids": required_tool_ids,
+            "required_capabilities": required_capabilities,
         }
     tool_definitions = tooling.get("tool_definitions", [])
     if isinstance(tool_definitions, list) and tool_definitions:
@@ -128,6 +138,8 @@ def _dispatch_tool_context(*, company_cfg: dict[str, Any], selected_family: str)
             if not tool_id:
                 continue
             if selected_family and row_family and row_family != selected_family:
+                continue
+            if allowed_tool_ids and tool_id not in allowed_tool_ids:
                 continue
             readiness_status = str(readiness.get("status", catalog.get("readiness", ""))).strip()
             missing_requirements = [
@@ -166,6 +178,10 @@ def _dispatch_tool_context(*, company_cfg: dict[str, Any], selected_family: str)
             "degraded_tools": degraded_tools,
             "missing_tools": missing_tools,
             "tool_rows": rows,
+            "tool_gate_id": str(skill.get("tool_gate_id", "")).strip(),
+            "tool_policy": tool_policy,
+            "required_tool_ids": required_tool_ids,
+            "required_capabilities": required_capabilities,
         }
     catalog_rows = tooling.get("tool_catalog", {}).get("tools", [])
     if not isinstance(catalog_rows, list):
@@ -190,6 +206,8 @@ def _dispatch_tool_context(*, company_cfg: dict[str, Any], selected_family: str)
         tool_id = str(row.get("id", "")).strip()
         row_family = str(row.get("selected_family", "")).strip()
         if selected_family and row_family and row_family != selected_family:
+            continue
+        if allowed_tool_ids and tool_id not in allowed_tool_ids:
             continue
         binding = binding_by_tool.get(tool_id, {})
         readiness = readiness_by_tool.get(tool_id, {})
@@ -221,6 +239,10 @@ def _dispatch_tool_context(*, company_cfg: dict[str, Any], selected_family: str)
         "degraded_tools": degraded_tools,
         "missing_tools": missing_tools,
         "tool_rows": rows,
+        "tool_gate_id": str(skill.get("tool_gate_id", "")).strip(),
+        "tool_policy": tool_policy,
+        "required_tool_ids": required_tool_ids,
+        "required_capabilities": required_capabilities,
     }
 
 
@@ -304,6 +326,7 @@ def dispatch(
     tool_context = _dispatch_tool_context(
         company_cfg=company_cfg,
         selected_family=dispatch_stage["selected_family"],
+        skill=skill,
     )
 
     payload = {
@@ -352,6 +375,9 @@ def dispatch(
                 f"- ready_tools: {', '.join(tool_context['ready_tools'])}",
                 f"- degraded_tools: {', '.join(tool_context['degraded_tools'])}",
                 f"- missing_tools: {', '.join(tool_context['missing_tools'])}",
+                f"- tool_gate_id: {tool_context['tool_gate_id'] or '-'}",
+                f"- required_tool_ids: {', '.join(tool_context['required_tool_ids'])}",
+                f"- required_capabilities: {', '.join(tool_context['required_capabilities'])}",
                 f"- handoff_chain: {', '.join(skill.get('handoff_chain', []))}",
                 f"- escalation_path: {', '.join(skill.get('escalation_path', []))}",
                 f"- acceptance_checks: {', '.join(skill.get('acceptance_checks', []))}",

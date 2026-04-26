@@ -57,6 +57,8 @@ from .rollout_control import activate_family, show_rollout_gates
 from .runtime_layout import instance_runtime_layout, repo_runtime_layout
 from .runtime_service import (
     dispatch_and_maybe_execute,
+    inspect_tooling,
+    inspect_tooling_remediation,
     load_dispatch_runtime,
     load_repo_configs,
     skill_config,
@@ -1218,6 +1220,29 @@ def _handler_factory(repo_root: Path) -> type[BaseHTTPRequestHandler]:
                         severity=str(query.get("severity", "")).strip() or None,
                     )
                 }
+
+            if method == "GET" and path == "/tooling":
+                return inspect_tooling(
+                    root=repo_root,
+                    company_id=str(query.get("company_id", "")).strip() or None,
+                    company_root=str(query.get("company_root", "")).strip() or None,
+                    skill_id=str(query.get("skill_id", "")).strip() or None,
+                    tool_id=str(query.get("tool_id", "")).strip() or None,
+                    include_definitions=_bool_value(query.get("include_definitions"), False),
+                )
+
+            if method == "POST" and path == "/tooling/remediation":
+                return inspect_tooling_remediation(
+                    root=repo_root,
+                    actor=str(body["actor"]).strip(),
+                    company_id=str(body.get("company_id", "")).strip() or None,
+                    company_root=str(body.get("company_root", "")).strip() or None,
+                    scope_type=str(body.get("scope_type", "")).strip() or "company",
+                    scope_id=str(body.get("scope_id", "")).strip() or None,
+                    skill_id=str(body.get("skill_id", "")).strip() or None,
+                    candidate_type=str(body.get("candidate_type", "")).strip() or None,
+                    include_proposals=_bool_value(body.get("include_proposals"), False),
+                )
 
             if method == "GET" and path == "/governance":
                 ctx, _company_cfg, _skills_cfg, _runtime_root = _load_kernel_context(repo_root, query, initialize=False)

@@ -192,7 +192,13 @@ def _legacy_seed_blueprint(
     skill_rows: list[dict[str, Any]],
     seed_reference_id: str,
 ) -> tuple[dict[str, Any], dict[str, Any]]:
-    from .company_builder import FAMILY_PROFILES, _operating_loop_templates, _resolve_stage_template
+    from .company_builder import (
+        FAMILY_PROFILES,
+        _operating_loop_templates,
+        _resolve_stage_template,
+        build_company_tool_gates,
+        tool_policy_from_gate,
+    )
 
     selected_family = FAMILY_BY_DEPARTMENT.get(department_id, "custom_family")
     raw_phases = _stable_unique_strings([str(row.get("phase", "")).strip() for row in skill_rows if isinstance(row, dict)])
@@ -380,6 +386,23 @@ def _legacy_seed_blueprint(
         for agent_id in agents
     ]
 
+    tool_rows = build_family_tool_catalog(
+        company_id=company_id,
+        family_id=selected_family,
+        brief={"company_id": company_id, "constraints": {}},
+        generated_at_utc=generated_at_utc,
+    )
+    tool_gates = build_company_tool_gates(normalized_skill_rows, tool_rows)
+    tool_gate_by_skill = {
+        str(row.get("skill_id", "")).strip(): row
+        for row in tool_gates
+        if isinstance(row, dict) and str(row.get("skill_id", "")).strip()
+    }
+    for row in normalized_skill_rows:
+        gate_row = tool_gate_by_skill.get(str(row.get("id", "")).strip(), {})
+        row["tool_gate_id"] = str(gate_row.get("tool_gate_id", "")).strip()
+        row["tool_policy"] = tool_policy_from_gate(gate_row)
+
     blueprint = {
         "schema_version": "1.0",
         "blueprint_id": f"blueprint-{company_id}-v1",
@@ -476,15 +499,9 @@ def _legacy_seed_blueprint(
             }
             for row in normalized_skill_rows
         ],
+        "tool_gates": tool_gates,
         "skill_catalog": {"skills": normalized_skill_rows},
-        "tool_catalog": {
-            "tools": build_family_tool_catalog(
-                company_id=company_id,
-                family_id=selected_family,
-                brief={"company_id": company_id, "constraints": {}},
-                generated_at_utc=generated_at_utc,
-            )
-        },
+        "tool_catalog": {"tools": tool_rows},
     }
     blueprint["tool_bindings"] = default_tool_bindings(blueprint["tool_catalog"]["tools"])
     blueprint["tool_readiness"] = default_tool_readiness(blueprint["tool_catalog"]["tools"])
@@ -514,9 +531,19 @@ def _tool_catalog_path(company_root: Path, org_version_id: str | None = None) ->
     return company_root / "compatibility" / "tool-catalog.json"
 
 
+def _tool_gates_path(company_root: Path, org_version_id: str | None = None) -> Path:
+    active_version_id = _resolved_org_version_id(company_root, org_version_id)
+    native_gates = company_root / "org-versions" / active_version_id / "tool-gates.json"
+    if native_gates.exists():
+        return native_gates
+    return company_root / "compatibility" / "tool-gates.json"
+
+
 def _tool_runtime_payload(company_root: Path, org_version_id: str | None = None) -> dict[str, Any]:
     tool_catalog_path = _tool_catalog_path(company_root, org_version_id)
+    tool_gates_path = _tool_gates_path(company_root, org_version_id)
     tool_catalog = _read_json(tool_catalog_path) if tool_catalog_path.exists() else {"tools": []}
+    tool_gates_payload = _read_json(tool_gates_path) if tool_gates_path.exists() else {"tool_gates": []}
     bindings_path = company_root / "runtime" / "tool-bindings.json"
     readiness_path = company_root / "runtime" / "tool-readiness.json"
     binding_payload = _read_json(bindings_path) if bindings_path.exists() else {"tool_bindings": []}
@@ -525,6 +552,7 @@ def _tool_runtime_payload(company_root: Path, org_version_id: str | None = None)
     tool_readiness = readiness_payload.get("tool_readiness", [])
     return {
         "tool_catalog": tool_catalog,
+        "tool_gates": tool_gates_payload.get("tool_gates", []),
         "tool_bindings": tool_bindings,
         "tool_readiness": tool_readiness,
         "tool_definitions": _load_generated_tool_definitions(
@@ -873,8 +901,10 @@ def materialize_legacy_department_instance(
     _write_json(company_root / "compatibility" / "reference-seed.json", seed_package)
     _write_json(company_root / "compatibility" / "skill-catalog.json", normalized_skill_catalog)
     _write_json(company_root / "compatibility" / "tool-catalog.json", {"tools": resolved_tool_catalog})
+    _write_json(company_root / "compatibility" / "tool-gates.json", {"tool_gates": blueprint.get("tool_gates", [])})
     _write_json(company_root / "org-versions" / "v1" / "blueprint.json", blueprint)
     _write_json(company_root / "org-versions" / "v1" / "tool-catalog.json", {"tools": resolved_tool_catalog})
+    _write_json(company_root / "org-versions" / "v1" / "tool-gates.json", {"tool_gates": blueprint.get("tool_gates", [])})
     _write_json(company_root / "runtime" / "tool-bindings.json", {"tool_bindings": resolved_tool_bindings})
     _write_json(company_root / "runtime" / "tool-readiness.json", {"tool_readiness": resolved_tool_readiness})
     _write_generated_tool_definition_files(

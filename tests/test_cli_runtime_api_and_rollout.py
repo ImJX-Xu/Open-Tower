@@ -1132,6 +1132,7 @@ def test_generated_blueprint_binds_skills_to_family_operating_loops() -> None:
     catalog_rows = blueprint["skill_catalog"]["skills"]
     graph_rows = {row["skill_id"]: row for row in blueprint["skill_graph"]["skills"]}
     gate_rows = {row["skill_id"]: row for row in blueprint["review_gates"]}
+    tool_gate_rows = {row["skill_id"]: row for row in blueprint["tool_gates"]}
     operating_loops = set(blueprint["operating_loops"])
 
     assert operating_loops == {"backlog", "build", "qa", "telemetry", "polish"}
@@ -1147,6 +1148,12 @@ def test_generated_blueprint_binds_skills_to_family_operating_loops() -> None:
         assert gate_rows[row["id"]]["loop_id"] == row["loop_id"]
         assert gate_rows[row["id"]]["stage_required_artifacts"] == row["stage_required_artifacts"]
         assert gate_rows[row["id"]]["stage_required_reviews"] == row["stage_required_reviews"]
+        assert tool_gate_rows[row["id"]]["loop_id"] == row["loop_id"]
+        assert tool_gate_rows[row["id"]]["stage_id"] == row["stage_id"]
+        assert tool_gate_rows[row["id"]]["stage_required_artifacts"] == row["stage_required_artifacts"]
+        assert tool_gate_rows[row["id"]]["stage_required_reviews"] == row["stage_required_reviews"]
+        assert row["tool_gate_id"] == tool_gate_rows[row["id"]]["tool_gate_id"]
+        assert row["tool_policy"]["allowed_tool_ids"] == tool_gate_rows[row["id"]]["allowed_tool_ids"]
 
 
 def test_family_loop_binding_covers_supported_generated_families(tmp_path) -> None:
@@ -1641,6 +1648,22 @@ def test_schema_validator_rejects_invalid_payloads_and_blueprint_contract_breaks
     with pytest.raises(ValueError, match="Schema validation failed for blueprint"):
         validate_blueprint(root, missing_tool_catalog_blueprint)
 
+    missing_tool_gates_blueprint = build_company_blueprint(
+        root=root,
+        brief={
+            "company_name": "Missing Tool Gates",
+            "business_type": "product",
+            "delivery_model": "product",
+            "regulation_level": "medium",
+            "primary_artifacts": ["spec", "prototype"],
+        },
+        company_cfg=company,
+        skills_cfg=skills,
+    )
+    missing_tool_gates_blueprint.pop("tool_gates")
+    with pytest.raises(ValueError, match="Schema validation failed for blueprint"):
+        validate_blueprint(root, missing_tool_gates_blueprint)
+
     ready_tool_blueprint = build_company_blueprint(
         root=root,
         brief={
@@ -1696,6 +1719,23 @@ def test_schema_validator_rejects_invalid_payloads_and_blueprint_contract_breaks
     readiness_family_break_blueprint["tool_readiness"][0]["selected_family"] = "regulated_analysis_risk"
     with pytest.raises(ValueError, match="tool_readiness entry for tool"):
         validate_blueprint(root, readiness_family_break_blueprint)
+
+    tool_gate_unknown_tool_blueprint = build_company_blueprint(
+        root=root,
+        brief={
+            "company_name": "Unknown Tool Gate Tool",
+            "business_type": "product",
+            "delivery_model": "product",
+            "regulation_level": "medium",
+            "primary_artifacts": ["spec", "prototype"],
+        },
+        company_cfg=company,
+        skills_cfg=skills,
+    )
+    tool_gate_unknown_tool_blueprint["tool_gates"][0]["required_tool_ids"] = ["missing-tool-id"]
+    tool_gate_unknown_tool_blueprint["skill_catalog"]["skills"][0]["tool_policy"]["required_tool_ids"] = ["missing-tool-id"]
+    with pytest.raises(ValueError, match="references unknown tool_id"):
+        validate_blueprint(root, tool_gate_unknown_tool_blueprint)
 
 
 def test_execute_workflow_persists_kernel_state_for_generated_instance(tmp_path) -> None:

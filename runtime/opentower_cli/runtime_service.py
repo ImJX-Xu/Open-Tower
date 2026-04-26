@@ -7,10 +7,13 @@ from typing import Any
 from .collaboration_kernel import (
     annotate_run_incidents_with_resolution,
     attach_run_lineage,
+    build_tooling_remediation_candidates,
     create_replay_lineage,
     create_resume_lineage,
     hydrate_run_from_checkpoint,
+    list_reorg_proposals,
     load_or_init_kernel,
+    PerformanceFilters,
 )
 from .config_loader import load_company_config, load_skills_catalog, validate_repository_integrity
 from .engine import DispatchResult, dispatch
@@ -21,6 +24,8 @@ from .migration_adapter import (
 )
 from .runtime_layout import instance_runtime_layout
 from .skill_catalog import require_skill_config
+from .tool_registry import build_tool_registry
+from .tool_resolver import resolve_tooling
 from .workflow_executor import WorkflowExecutionResult, execute_workflow
 
 
@@ -37,6 +42,291 @@ class DispatchExecutionBundle:
     runtime: RuntimeBundle
     dispatch_result: DispatchResult
     execution_result: WorkflowExecutionResult | None = None
+
+
+def _stable_unique_strings(values: list[Any]) -> list[str]:
+    seen: set[str] = set()
+    ordered: list[str] = []
+    for value in values:
+        text = str(value).strip()
+        if not text or text in seen:
+            continue
+        seen.add(text)
+        ordered.append(text)
+    return ordered
+
+
+def _string_list(value: Any) -> list[str]:
+    if not isinstance(value, list):
+        return []
+    return _stable_unique_strings(value)
+
+
+def _skill_by_id(skills_cfg: dict[str, Any], *, skill_id: str) -> dict[str, Any]:
+    matches = [
+        row
+        for row in skills_cfg.get("skills", [])
+        if isinstance(row, dict) and str(row.get("id", "")).strip() == skill_id
+    ]
+    if not matches:
+        raise ValueError(f"Unknown skill '{skill_id}'")
+    if len(matches) > 1:
+        raise ValueError(f"Skill id '{skill_id}' is ambiguous across departments")
+    return matches[0]
+
+
+def _tooling_payload(runtime: RuntimeBundle) -> dict[str, Any]:
+    if isinstance(runtime.tooling, dict):
+        return runtime.tooling
+    company_tooling = runtime.company_cfg.get("tooling", {}) if isinstance(runtime.company_cfg, dict) else {}
+    return company_tooling if isinstance(company_tooling, dict) else {}
+
+
+def _filter_tool_rows(rows: Any, *, allowed_ids: set[str], selected_family: str, tool_id: str | None) -> list[dict[str, Any]]:
+    if not isinstance(rows, list):
+        return []
+    selected_tool_id = str(tool_id or "").strip()
+    filtered: list[dict[str, Any]] = []
+    for row in rows:
+        if not isinstance(row, dict):
+            continue
+        catalog = row.get("catalog", {}) if isinstance(row.get("catalog", {}), dict) else {}
+        row_tool_id = str(row.get("id", row.get("tool_id", catalog.get("id", "")))).strip()
+        row_family = str(row.get("selected_family", catalog.get("selected_family", ""))).strip()
+        if selected_family and row_family and row_family != selected_family:
+            continue
+        if allowed_ids and row_tool_id and row_tool_id not in allowed_ids:
+            continue
+        if selected_tool_id and row_tool_id != selected_tool_id:
+            continue
+        filtered.append(row)
+    return filtered
+
+
+def inspect_tooling(
+    *,
+    root: Path,
+    runtime: RuntimeBundle | None = None,
+    company_id: str | None = None,
+    company_root: str | None = None,
+    skill_id: str | None = None,
+    tool_id: str | None = None,
+    include_definitions: bool = False,
+) -> dict[str, Any]:
+    loaded_runtime = runtime or load_runtime_bundle(
+        root=root,
+        company_id=company_id,
+        company_root=company_root,
+    )
+    company_cfg = loaded_runtime.company_cfg
+    skills_cfg = loaded_runtime.skills_cfg
+    tooling = _tooling_payload(loaded_runtime)
+    company = company_cfg.get("company", {}) if isinstance(company_cfg.get("company", {}), dict) else {}
+    selected_skill_id = str(skill_id or "").strip()
+    selected_skill = _skill_by_id(skills_cfg, skill_id=selected_skill_id) if selected_skill_id else None
+    selected_family = (
+        str((selected_skill or {}).get("selected_family", "")).strip()
+        or str(company.get("family", "")).strip()
+    )
+    tool_policy = (
+        dict(selected_skill.get("tool_policy", {}))
+        if isinstance(selected_skill, dict) and isinstance(selected_skill.get("tool_policy", {}), dict)
+        else {}
+    )
+    selected_gate_id = str((selected_skill or {}).get("tool_gate_id", "")).strip()
+    tool_gates = tooling.get("tool_gates", [])
+    selected_tool_gate = next(
+        (
+            row
+            for row in (tool_gates if isinstance(tool_gates, list) else [])
+            if isinstance(row, dict)
+            and (
+                (selected_gate_id and str(row.get("tool_gate_id", "")).strip() == selected_gate_id)
+                or (
+                    selected_skill_id
+                    and str(row.get("skill_id", "")).strip() == selected_skill_id
+                )
+            )
+        ),
+        None,
+    )
+    if not tool_policy and isinstance(selected_tool_gate, dict):
+        tool_policy = {
+            "execution_mode": str(selected_tool_gate.get("execution_mode", "")).strip() or "best_effort",
+            "allow_degraded_tools": bool(selected_tool_gate.get("allow_degraded_tools", False)),
+            "allowed_tool_ids": _string_list(selected_tool_gate.get("allowed_tool_ids")),
+            "required_tool_ids": _string_list(selected_tool_gate.get("required_tool_ids")),
+            "prohibited_tool_ids": _string_list(selected_tool_gate.get("prohibited_tool_ids")),
+            "required_tool_capabilities": _string_list(selected_tool_gate.get("required_capabilities")),
+            "prohibited_tool_capabilities": _string_list(selected_tool_gate.get("prohibited_capabilities")),
+        }
+
+    allowed_ids = set(_string_list(tool_policy.get("allowed_tool_ids") or tool_policy.get("allowed_tools")))
+    raw_registry_rows = build_tool_registry(company_cfg, selected_family=selected_family)
+    selected_tool_id = str(tool_id or "").strip()
+    registry_rows = _filter_tool_rows(
+        raw_registry_rows,
+        allowed_ids=allowed_ids,
+        selected_family=selected_family,
+        tool_id=selected_tool_id or None,
+    )
+    resolution_preview = resolve_tooling(
+        selected_family=selected_family,
+        policy_inputs={"tool_policy": tool_policy} if tool_policy else {},
+        registry_rows=registry_rows,
+    )
+    filtered_catalog = _filter_tool_rows(
+        tooling.get("tool_catalog", {}).get("tools", []),
+        allowed_ids=allowed_ids,
+        selected_family=selected_family,
+        tool_id=selected_tool_id or None,
+    )
+    filtered_bindings = _filter_tool_rows(
+        tooling.get("tool_bindings", []),
+        allowed_ids=allowed_ids,
+        selected_family=selected_family,
+        tool_id=selected_tool_id or None,
+    )
+    filtered_readiness = _filter_tool_rows(
+        tooling.get("tool_readiness", []),
+        allowed_ids=allowed_ids,
+        selected_family=selected_family,
+        tool_id=selected_tool_id or None,
+    )
+    filtered_gates = _filter_tool_rows(
+        tool_gates,
+        allowed_ids=set(),
+        selected_family=selected_family,
+        tool_id=None,
+    )
+    if selected_skill_id:
+        filtered_gates = [
+            row for row in filtered_gates
+            if str(row.get("skill_id", "")).strip() == selected_skill_id
+        ]
+    filtered_definitions = _filter_tool_rows(
+        tooling.get("tool_definitions", []),
+        allowed_ids=allowed_ids,
+        selected_family=selected_family,
+        tool_id=selected_tool_id or None,
+    )
+    return {
+        "company_id": str(company.get("company_id", company.get("id", ""))).strip() or str(company_id or "").strip(),
+        "company_name": str(company.get("name", "")).strip(),
+        "runtime_root": loaded_runtime.runtime_root.resolve().as_posix() if loaded_runtime.runtime_root is not None else None,
+        "selected_family": selected_family,
+        "skill": selected_skill,
+        "tool_policy": tool_policy,
+        "tool_gate": selected_tool_gate,
+        "tool_catalog": {"tools": filtered_catalog},
+        "tool_gates": filtered_gates,
+        "tool_bindings": filtered_bindings,
+        "tool_readiness": filtered_readiness,
+        "tool_definitions": filtered_definitions if include_definitions else [],
+        "registry_rows": registry_rows,
+        "resolution_preview": resolution_preview,
+    }
+
+
+def inspect_tooling_remediation(
+    *,
+    root: Path,
+    actor: str,
+    runtime: RuntimeBundle | None = None,
+    company_id: str | None = None,
+    company_root: str | None = None,
+    scope_type: str = "company",
+    scope_id: str | None = None,
+    skill_id: str | None = None,
+    candidate_type: str | None = None,
+    include_proposals: bool = True,
+) -> dict[str, Any]:
+    loaded_runtime = runtime or load_runtime_bundle(
+        root=root,
+        company_id=company_id,
+        company_root=company_root,
+    )
+    if loaded_runtime.runtime_root is None:
+        raise ValueError("Tooling remediation inspection requires a materialized company runtime.")
+    selected_skill_id = str(skill_id or "").strip()
+    selected_scope_type = str(scope_type or "").strip() or "company"
+    resolved_scope_id = str(scope_id or "").strip()
+    if selected_scope_type == "skill":
+        if not resolved_scope_id and not selected_skill_id:
+            raise ValueError("Skill-scoped tooling remediation inspection requires skill_id or scope_id.")
+        if not resolved_scope_id:
+            resolved_scope_id = selected_skill_id
+        if not selected_skill_id:
+            selected_skill_id = resolved_scope_id
+    filters = PerformanceFilters(skill_id=selected_skill_id or None)
+    company_cfg = loaded_runtime.company_cfg
+    company = company_cfg.get("company", {}) if isinstance(company_cfg.get("company", {}), dict) else {}
+    tooling_payload = inspect_tooling(
+        root=root,
+        runtime=loaded_runtime,
+        skill_id=selected_skill_id or None,
+    )
+    ctx = load_or_init_kernel(instance_runtime_layout(loaded_runtime.runtime_root), company_cfg)
+    remediation_candidates = build_tooling_remediation_candidates(
+        ctx,
+        actor=actor,
+        scope_type=selected_scope_type,
+        scope_id=resolved_scope_id or None,
+        filters=filters,
+    )
+    selected_candidate_type = str(candidate_type or "").strip()
+    if selected_candidate_type:
+        remediation_candidates = [
+            row
+            for row in remediation_candidates
+            if isinstance(row, dict)
+            and str(row.get("data", {}).get("candidate_type", "")).strip() == selected_candidate_type
+        ]
+    effective_scope_id = resolved_scope_id or next(
+        (
+            str(row.get("data", {}).get("scope_id", "")).strip()
+            for row in remediation_candidates
+            if isinstance(row, dict)
+            and isinstance(row.get("data", {}), dict)
+            and str(row.get("data", {}).get("scope_id", "")).strip()
+        ),
+        "",
+    )
+    candidate_record_ids = {
+        str(row.get("record_id", "")).strip()
+        for row in remediation_candidates
+        if isinstance(row, dict) and str(row.get("record_id", "")).strip()
+    }
+    related_reorg_proposals = []
+    if include_proposals and candidate_record_ids:
+        related_reorg_proposals = [
+            row
+            for row in list_reorg_proposals(ctx)
+            if isinstance(row, dict)
+            and candidate_record_ids.intersection(
+                set(
+                    _string_list(
+                        row.get("ledger_evidence", {}).get("tooling_recommendation_ids")
+                        if isinstance(row.get("ledger_evidence", {}), dict)
+                        else []
+                    )
+                )
+            )
+        ]
+    return {
+        "company_id": str(company.get("company_id", company.get("id", ""))).strip() or str(company_id or "").strip(),
+        "company_name": str(company.get("name", "")).strip(),
+        "runtime_root": loaded_runtime.runtime_root.resolve().as_posix(),
+        "actor": actor,
+        "scope_type": selected_scope_type,
+        "scope_id": effective_scope_id or None,
+        "filters": {
+            "skill_id": selected_skill_id or None,
+        },
+        "tooling": tooling_payload,
+        "remediation_candidates": remediation_candidates,
+        "related_reorg_proposals": related_reorg_proposals,
+    }
 
 
 def skill_config(skills_cfg: dict[str, Any], *, department: str, skill_id: str) -> dict[str, Any]:
@@ -288,6 +578,8 @@ __all__ = [
     "RuntimeBundle",
     "checkpoint_dispatch_context",
     "dispatch_and_maybe_execute",
+    "inspect_tooling_remediation",
+    "inspect_tooling",
     "load_dispatch_runtime",
     "load_repo_configs",
     "load_runtime_bundle",

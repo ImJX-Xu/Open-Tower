@@ -75,6 +75,8 @@ from .runtime_service import (
     RuntimeBundle,
     checkpoint_dispatch_context as shared_checkpoint_dispatch_context,
     dispatch_and_maybe_execute,
+    inspect_tooling as shared_inspect_tooling,
+    inspect_tooling_remediation as shared_inspect_tooling_remediation,
     load_dispatch_runtime as shared_load_dispatch_runtime,
     load_repo_configs as shared_load_repo_configs,
     skill_config as shared_skill_config,
@@ -814,6 +816,21 @@ def build_parser() -> argparse.ArgumentParser:
     p_inspect_run.add_argument("--run-id", required=True)
     _add_company_locator_args(p_inspect_run)
 
+    p_tooling = sub.add_parser("tooling", help="Inspect materialized tool runtime, gates, and resolver preview")
+    p_tooling.add_argument("--skill-id")
+    p_tooling.add_argument("--tool-id")
+    p_tooling.add_argument("--include-definitions", action="store_true")
+    _add_company_locator_args(p_tooling)
+
+    p_tooling_remediation = sub.add_parser("tooling-remediation", help="Refresh and inspect governed tooling remediation candidates")
+    p_tooling_remediation.add_argument("--actor", required=True)
+    p_tooling_remediation.add_argument("--scope-type", choices=["company", "workflow", "skill", "role", "agent"], default="company")
+    p_tooling_remediation.add_argument("--scope-id")
+    p_tooling_remediation.add_argument("--skill-id")
+    p_tooling_remediation.add_argument("--candidate-type")
+    p_tooling_remediation.add_argument("--include-proposals", action="store_true")
+    _add_company_locator_args(p_tooling_remediation)
+
     p_review_evidence = sub.add_parser("review-evidence", help="Approve or reject required run evidence")
     p_review_evidence.add_argument("--run-id", required=True)
     p_review_evidence.add_argument("--review-kind", required=True)
@@ -1143,6 +1160,8 @@ def main(argv: Sequence[str] | None = None, *, apply_startup_defaults: bool = Tr
             "checkpoints",
             "incidents",
             "inspect-run",
+            "tooling",
+            "tooling-remediation",
             "review-evidence",
             "governance",
             "propose-reorg",
@@ -1342,6 +1361,54 @@ def main(argv: Sequence[str] | None = None, *, apply_startup_defaults: bool = Tr
             layout = instance_runtime_layout(company_runtime_root) if company_runtime_root else repo_runtime_layout(root)
             ctx = load_or_init_kernel(layout, company)
             print(json.dumps(inspect_run(ctx, run_id=args.run_id), ensure_ascii=False, indent=2, sort_keys=True))
+            return 0
+
+        if args.command == "tooling":
+            runtime_bundle = RuntimeBundle(
+                company_cfg=company,
+                skills_cfg=skills_cfg,
+                runtime_root=company_runtime_root,
+                tooling=company.get("tooling") if isinstance(company.get("tooling"), dict) else None,
+            )
+            print(
+                json.dumps(
+                    shared_inspect_tooling(
+                        root=root,
+                        runtime=runtime_bundle,
+                        skill_id=str(args.skill_id or "").strip() or None,
+                        tool_id=str(args.tool_id or "").strip() or None,
+                        include_definitions=bool(args.include_definitions),
+                    ),
+                    ensure_ascii=False,
+                    indent=2,
+                    sort_keys=True,
+                )
+            )
+            return 0
+
+        if args.command == "tooling-remediation":
+            runtime_bundle = RuntimeBundle(
+                company_cfg=company,
+                skills_cfg=skills_cfg,
+                runtime_root=company_runtime_root,
+            )
+            print(
+                json.dumps(
+                    shared_inspect_tooling_remediation(
+                        root=root,
+                        actor=str(args.actor).strip(),
+                        runtime=runtime_bundle,
+                        scope_type=str(args.scope_type or "").strip() or "company",
+                        scope_id=str(args.scope_id or "").strip() or None,
+                        skill_id=str(args.skill_id or "").strip() or None,
+                        candidate_type=str(args.candidate_type or "").strip() or None,
+                        include_proposals=bool(args.include_proposals),
+                    ),
+                    ensure_ascii=False,
+                    indent=2,
+                    sort_keys=True,
+                )
+            )
             return 0
 
         if args.command == "review-evidence":

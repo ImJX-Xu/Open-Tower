@@ -3793,6 +3793,22 @@ def _rebuild_reorg_blueprint(
         for row in skill_rows
         if isinstance(row, dict) and str(row.get("id", "")).strip()
     ]
+    tool_catalog = blueprint.get("tool_catalog", {})
+    tool_rows = tool_catalog.get("tools", []) if isinstance(tool_catalog, dict) else []
+    if not isinstance(tool_rows, list):
+        tool_rows = []
+    from .company_builder import build_company_tool_gates, tool_policy_from_gate
+
+    rebuilt_tool_gates = build_company_tool_gates(normalized_skill_rows, tool_rows)
+    tool_gate_by_skill = {
+        str(row.get("skill_id", "")).strip(): row
+        for row in rebuilt_tool_gates
+        if isinstance(row, dict) and str(row.get("skill_id", "")).strip()
+    }
+    for row in normalized_skill_rows:
+        gate_row = tool_gate_by_skill.get(str(row.get("id", "")).strip(), {})
+        row["tool_gate_id"] = str(gate_row.get("tool_gate_id", "")).strip()
+        row["tool_policy"] = tool_policy_from_gate(gate_row)
     skill_graph_rows: list[dict[str, Any]] = []
     handoff_edges: list[dict[str, str]] = []
     review_gates: list[dict[str, Any]] = []
@@ -3850,6 +3866,7 @@ def _rebuild_reorg_blueprint(
             "handoff_edges": handoff_edges,
         },
         "review_gates": review_gates,
+        "tool_gates": rebuilt_tool_gates,
     }
     company_id = str(normalized_blueprint.get("company_id", "")).strip()
     selected_family = str(
@@ -4175,6 +4192,71 @@ def _tooling_scope_state(
     }
 
 
+def _tool_policy_snapshot_from_gate(gate_row: dict[str, Any]) -> dict[str, Any]:
+    return {
+        "execution_mode": str(gate_row.get("execution_mode", "")).strip() or "best_effort",
+        "allow_degraded_tools": bool(gate_row.get("allow_degraded_tools", False)),
+        "allowed_tool_ids": _stable_unique_ids([str(item).strip() for item in gate_row.get("allowed_tool_ids", [])]),
+        "required_tool_ids": _stable_unique_ids([str(item).strip() for item in gate_row.get("required_tool_ids", [])]),
+        "prohibited_tool_ids": _stable_unique_ids([str(item).strip() for item in gate_row.get("prohibited_tool_ids", [])]),
+        "required_tool_capabilities": _stable_unique_ids([str(item).strip() for item in gate_row.get("required_capabilities", [])]),
+        "prohibited_tool_capabilities": _stable_unique_ids([str(item).strip() for item in gate_row.get("prohibited_capabilities", [])]),
+    }
+
+
+def _skill_policy_snapshots(
+    ctx: KernelContext,
+    *,
+    skill_ids: list[str],
+    org_version_id: str,
+) -> list[dict[str, Any]]:
+    company_root = _company_root_from_ctx(ctx)
+    blueprint, skill_catalog = _load_org_version_snapshot(company_root, org_version_id)
+    catalog_rows = skill_catalog.get("skills", []) if isinstance(skill_catalog.get("skills", []), list) else []
+    skill_by_id = {
+        str(row.get("id", "")).strip(): row
+        for row in catalog_rows
+        if isinstance(row, dict) and str(row.get("id", "")).strip()
+    }
+    tool_gates = blueprint.get("tool_gates", []) if isinstance(blueprint.get("tool_gates", []), list) else []
+    tool_gate_by_id = {
+        str(row.get("tool_gate_id", "")).strip(): row
+        for row in tool_gates
+        if isinstance(row, dict) and str(row.get("tool_gate_id", "")).strip()
+    }
+    tool_gate_by_skill = {
+        str(row.get("skill_id", "")).strip(): row
+        for row in tool_gates
+        if isinstance(row, dict) and str(row.get("skill_id", "")).strip()
+    }
+    snapshots: list[dict[str, Any]] = []
+    for skill_id in _stable_unique_ids(skill_ids):
+        skill_row = skill_by_id.get(skill_id)
+        if not isinstance(skill_row, dict):
+            continue
+        tool_gate_id = str(skill_row.get("tool_gate_id", "")).strip()
+        tool_gate = tool_gate_by_id.get(tool_gate_id) or tool_gate_by_skill.get(skill_id) or {}
+        tool_policy = (
+            dict(skill_row.get("tool_policy", {}))
+            if isinstance(skill_row.get("tool_policy", {}), dict)
+            else {}
+        )
+        if not tool_policy and isinstance(tool_gate, dict):
+            tool_policy = _tool_policy_snapshot_from_gate(tool_gate)
+        snapshots.append(
+            {
+                "skill_id": skill_id,
+                "department": str(skill_row.get("department", "")).strip(),
+                "phase": str(skill_row.get("phase", "")).strip(),
+                "selected_family": str(skill_row.get("selected_family", "")).strip(),
+                "tool_gate_id": tool_gate_id or str(tool_gate.get("tool_gate_id", "")).strip(),
+                "tool_policy": tool_policy,
+                "tool_gate": dict(tool_gate) if isinstance(tool_gate, dict) else {},
+            }
+        )
+    return snapshots
+
+
 def build_tooling_remediation_candidates(
     ctx: KernelContext,
     *,
@@ -4193,6 +4275,13 @@ def build_tooling_remediation_candidates(
     scope_key = str(scope_id).strip() if scope_id is not None else _default_reorg_scope_id(ctx, scope_type)
     if not scope_state["tooling_runs"]:
         return []
+    company_root = _company_root_from_ctx(ctx)
+    policy_org_version_id = str(filters.org_version_id or _active_org_version_id(company_root)).strip() or "v1"
+    skill_policy_snapshots = _skill_policy_snapshots(
+        ctx,
+        skill_ids=list(scope_state["impacted_skill_ids"]),
+        org_version_id=policy_org_version_id,
+    )
 
     blocking_reasons = list(scope_state["blocking_reasons"])
     remediation_actions = list(scope_state["remediation_actions"])
@@ -4267,6 +4356,7 @@ def build_tooling_remediation_candidates(
                 "source_run_ids": list(scope_state["source_run_ids"]),
                 "source_incident_ids": list(scope_state["source_incident_ids"]),
                 "filters": _performance_filters_payload(filters),
+                "policy_org_version_id": policy_org_version_id,
             },
             data={
                 "candidate_id": record_id,
@@ -4288,6 +4378,8 @@ def build_tooling_remediation_candidates(
                 "confidence": _safe_float(scope_state["ledger_evidence"].get("confidence")),
                 "impacted_skill_ids": list(scope_state["impacted_skill_ids"]),
                 "quota_decisions": list(scope_state["quota_decisions"]),
+                "policy_org_version_id": policy_org_version_id,
+                "skill_policy_snapshots": skill_policy_snapshots,
             },
         )
         candidates.append(candidate)

@@ -143,15 +143,19 @@ def test_blueprint_tool_catalog_and_instance_runtime_files(tmp_path) -> None:
 
     tool_rows = blueprint["tool_catalog"]["tools"]
     skill_rows = blueprint["skill_catalog"]["skills"]
+    tool_gate_rows = blueprint["tool_gates"]
     assert tool_rows
     assert skill_rows
+    assert tool_gate_rows
     assert {row["source_tool_id"] for row in tool_rows} >= {"filesystem", "git"}
     assert {row["id"] for row in tool_rows} == {row["tool_id"] for row in blueprint["tool_bindings"]}
     assert {row["id"] for row in tool_rows} == {row["tool_id"] for row in blueprint["tool_readiness"]}
+    assert {row["id"] for row in skill_rows} == {row["skill_id"] for row in tool_gate_rows}
     assert all(row["strategy"] and row["source_type"] and row["source_id"] for row in skill_rows)
     assert all(isinstance(row["provenance"], dict) for row in skill_rows)
     assert all(row["readiness"] == "ready" for row in skill_rows)
     assert all(row["validation_status"] == "validated" for row in skill_rows)
+    assert all(row["tool_gate_id"] and isinstance(row["tool_policy"], dict) for row in skill_rows)
     assert all(row["strategy"] and row["source_type"] and row["source_id"] for row in tool_rows)
     assert all(isinstance(row["provenance"], dict) for row in tool_rows)
 
@@ -161,10 +165,12 @@ def test_blueprint_tool_catalog_and_instance_runtime_files(tmp_path) -> None:
         output_root=tmp_path / "companies",
     )
     persisted_tool_catalog = json.loads((instance_root / "org-versions" / "v1" / "tool-catalog.json").read_text(encoding="utf-8"))
+    persisted_tool_gates = json.loads((instance_root / "org-versions" / "v1" / "tool-gates.json").read_text(encoding="utf-8"))
     persisted_tool_bindings = json.loads((instance_root / "runtime" / "tool-bindings.json").read_text(encoding="utf-8"))
     persisted_tool_readiness = json.loads((instance_root / "runtime" / "tool-readiness.json").read_text(encoding="utf-8"))
 
     assert persisted_tool_catalog["tools"] != blueprint["tool_catalog"]["tools"]
+    assert persisted_tool_gates["tool_gates"] == blueprint["tool_gates"]
     assert all(row["readiness"] == "ready" for row in persisted_tool_catalog["tools"])
     assert all(row["validation_status"] == "validated" for row in persisted_tool_catalog["tools"])
     assert all(row["missing_requirements"] == [] for row in persisted_tool_catalog["tools"])
@@ -177,6 +183,7 @@ def test_blueprint_tool_catalog_and_instance_runtime_files(tmp_path) -> None:
 
     instance_company, _instance_skills = load_materialized_company_runtime(instance_root, repo_root=root)
     assert instance_company["tooling"]["tool_catalog"]["tools"] == persisted_tool_catalog["tools"]
+    assert instance_company["tooling"]["tool_gates"] == persisted_tool_gates["tool_gates"]
     assert instance_company["tooling"]["tool_bindings"] == persisted_tool_bindings["tool_bindings"]
     assert instance_company["tooling"]["tool_readiness"] == persisted_tool_readiness["tool_readiness"]
     assert {row["tool_id"] for row in instance_company["tooling"]["tool_definitions"]} == {
@@ -303,6 +310,202 @@ def test_instantiate_company_persists_online_tool_discovery_probe(tmp_path, monk
         str(row.get("remote_probe_status", "")).strip() == "reachable"
         for row in persisted_tool_readiness["tool_readiness"]
         if isinstance(row, dict) and str(row.get("provider_id", "")).strip()
+    )
+
+
+def test_dispatch_surfaces_generated_tool_gate_context(tmp_path) -> None:
+    root = repo_root()
+    instance_root, instance_company, instance_skills = create_generated_instance(
+        root=root,
+        tmp_path=tmp_path,
+        company_name="Tool Gate Dispatch Forge",
+    )
+    skill_cfg = instance_skills["skills"][0]
+    layout = instance_runtime_layout(instance_root)
+    result = dispatch(
+        company_cfg=instance_company,
+        skills_cfg=instance_skills,
+        department=skill_cfg["department"],
+        skill_id=skill_cfg["id"],
+        objective="Surface generated tool gate context",
+        root=root,
+        runtime_layout=layout,
+    )
+    payload = json.loads(result.log_file.read_text(encoding="utf-8"))
+
+    assert payload["tool_context"]["tool_gate_id"] == skill_cfg["tool_gate_id"]
+    assert payload["tool_context"]["tool_policy"] == skill_cfg["tool_policy"]
+    assert set(payload["tool_context"]["selected_tools"]) == set(skill_cfg["tool_policy"]["allowed_tool_ids"])
+
+
+def _skill_with_degraded_allowed_tool(instance_company: dict, instance_skills: dict) -> dict:
+    readiness_rows = instance_company.get("tooling", {}).get("tool_readiness", [])
+    readiness_by_tool: dict[str, str] = {}
+    for row in readiness_rows:
+        if not isinstance(row, dict):
+            continue
+        tool_id = str(row.get("tool_id", "")).strip()
+        status = str(row.get("status", "")).strip() or str(row.get("readiness", "")).strip()
+        if tool_id and status:
+            readiness_by_tool[tool_id] = status
+    for row in instance_skills.get("skills", []):
+        if not isinstance(row, dict):
+            continue
+        tool_policy = row.get("tool_policy", {}) if isinstance(row.get("tool_policy", {}), dict) else {}
+        if bool(tool_policy.get("allow_degraded_tools")):
+            continue
+        allowed_tool_ids = [str(item).strip() for item in tool_policy.get("allowed_tool_ids", []) if str(item).strip()]
+        if any(readiness_by_tool.get(tool_id) == "degraded" for tool_id in allowed_tool_ids):
+            return row
+    raise AssertionError("Expected a materialized skill whose allowed tools include a degraded runtime binding")
+
+
+def _seed_tooling_remediation_instance(root: Path, tmp_path: Path, *, company_name: str) -> tuple[Path, dict, dict, dict]:
+    instance_root, instance_company, instance_skills = create_generated_instance(
+        root=root,
+        tmp_path=tmp_path,
+        company_name=company_name,
+        business_type="finance",
+        delivery_model="analysis",
+        regulation_level="high",
+        primary_artifacts=["memo", "risk_report"],
+    )
+    skill_cfg = _skill_with_degraded_allowed_tool(instance_company, instance_skills)
+    complete_reviewed_run_in_instance(
+        root=root,
+        tmp_path=tmp_path,
+        instance_root=instance_root,
+        instance_company=instance_company,
+        instance_skills=instance_skills,
+        objective="Seed governed tooling remediation evidence",
+        skill_id=skill_cfg["id"],
+    )
+    return instance_root, instance_company, instance_skills, skill_cfg
+
+
+def test_tooling_cli_inspects_skill_scoped_runtime_policy(tmp_path, monkeypatch, capsys) -> None:
+    monkeypatch.setattr(cli_mod, "_repo_root", lambda: repo_root())
+    root = repo_root()
+    instance_root, _instance_company, instance_skills = create_generated_instance(
+        root=root,
+        tmp_path=tmp_path,
+        company_name="Tooling CLI Forge",
+    )
+    skill_cfg = instance_skills["skills"][0]
+
+    rc = cli_mod.main(
+        [
+            "tooling",
+            "--company-root",
+            str(instance_root),
+            "--skill-id",
+            skill_cfg["id"],
+        ]
+    )
+    payload = json.loads(capsys.readouterr().out)
+
+    assert rc == 0
+    assert payload["skill"]["id"] == skill_cfg["id"]
+    assert payload["tool_gate"]["tool_gate_id"] == skill_cfg["tool_gate_id"]
+    assert payload["tool_policy"] == skill_cfg["tool_policy"]
+    assert set(payload["resolution_preview"]["allowed_tool_ids"]) == set(skill_cfg["tool_policy"]["allowed_tool_ids"])
+
+
+def test_tooling_api_returns_skill_scoped_runtime_policy(tmp_path) -> None:
+    root = repo_root()
+    instance_root, _instance_company, instance_skills = create_generated_instance(
+        root=root,
+        tmp_path=tmp_path,
+        company_name="Tooling API Forge",
+    )
+    skill_cfg = instance_skills["skills"][0]
+
+    status, payload = api_json(
+        root,
+        "GET",
+        f"/tooling?company_root={instance_root.as_posix()}&skill_id={skill_cfg['id']}",
+    )
+
+    assert status == 200
+    assert payload["skill"]["id"] == skill_cfg["id"]
+    assert payload["tool_gate"]["tool_gate_id"] == skill_cfg["tool_gate_id"]
+    assert payload["tool_policy"] == skill_cfg["tool_policy"]
+    assert set(payload["resolution_preview"]["allowed_tool_ids"]) == set(skill_cfg["tool_policy"]["allowed_tool_ids"])
+
+
+def test_tooling_remediation_cli_refreshes_candidates_with_policy_snapshots(tmp_path, monkeypatch, capsys) -> None:
+    monkeypatch.setattr(cli_mod, "_repo_root", lambda: repo_root())
+    root = repo_root()
+    instance_root, _instance_company, _instance_skills, skill_cfg = _seed_tooling_remediation_instance(
+        root,
+        tmp_path,
+        company_name="Tooling Remediation CLI Forge",
+    )
+
+    rc = cli_mod.main(
+        [
+            "tooling-remediation",
+            "--company-root",
+            str(instance_root),
+            "--actor",
+            "tooling-remediation-operator",
+            "--scope-type",
+            "skill",
+            "--skill-id",
+            skill_cfg["id"],
+        ]
+    )
+    payload = json.loads(capsys.readouterr().out)
+
+    assert rc == 0
+    assert payload["scope_type"] == "skill"
+    assert payload["scope_id"] == skill_cfg["id"]
+    assert payload["tooling"]["skill"]["id"] == skill_cfg["id"]
+    assert payload["remediation_candidates"]
+    assert any(
+        str(row.get("data", {}).get("candidate_type", "")).strip() == "rebind"
+        for row in payload["remediation_candidates"]
+    )
+    assert all(
+        any(
+            snapshot["skill_id"] == skill_cfg["id"] and snapshot["tool_policy"] == skill_cfg["tool_policy"]
+            for snapshot in row["data"]["skill_policy_snapshots"]
+        )
+        for row in payload["remediation_candidates"]
+    )
+
+
+def test_tooling_remediation_api_returns_policy_snapshots(tmp_path) -> None:
+    root = repo_root()
+    instance_root, _instance_company, _instance_skills, skill_cfg = _seed_tooling_remediation_instance(
+        root,
+        tmp_path,
+        company_name="Tooling Remediation API Forge",
+    )
+
+    status, payload = api_json(
+        root,
+        "POST",
+        "/tooling/remediation",
+        {
+            "company_root": instance_root.as_posix(),
+            "actor": "tooling-remediation-api-operator",
+            "scope_type": "skill",
+            "skill_id": skill_cfg["id"],
+        },
+    )
+
+    assert status == 200
+    assert payload["scope_type"] == "skill"
+    assert payload["scope_id"] == skill_cfg["id"]
+    assert payload["tooling"]["skill"]["id"] == skill_cfg["id"]
+    assert payload["remediation_candidates"]
+    assert all(
+        any(
+            snapshot["skill_id"] == skill_cfg["id"] and snapshot["tool_policy"] == skill_cfg["tool_policy"]
+            for snapshot in row["data"]["skill_policy_snapshots"]
+        )
+        for row in payload["remediation_candidates"]
     )
 
 

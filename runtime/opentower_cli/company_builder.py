@@ -423,6 +423,130 @@ def _catalog_missing_requirements(row: dict[str, Any]) -> list[str]:
     return [str(item).strip() for item in row.get("missing_requirements", []) if str(item).strip()]
 
 
+TOOL_GATE_PREFERRED_KINDS_BY_PHASE: dict[str, set[str]] = {
+    "discover": {"search", "browser", "analysis", "data_feed", "vcs", "workspace_io"},
+    "design": {"search", "browser", "analysis", "data_feed", "editor", "workspace_io", "vcs"},
+    "build": {"workspace_io", "editor", "shell", "vcs", "analysis", "asset_management"},
+    "validate": {"review", "shell", "analysis", "browser", "vcs", "operations", "data_feed"},
+    "operate": {"operations", "data_feed", "browser", "analysis", "workspace_io", "shell"},
+    "improve": {"analysis", "search", "browser", "vcs", "review", "workspace_io"},
+}
+TOOL_GATE_STRICT_PHASES = {"build", "validate", "operate"}
+TOOL_GATE_EXPLORATORY_PHASES = {"discover", "design", "improve"}
+
+
+def tool_policy_from_gate(gate_row: dict[str, Any]) -> dict[str, Any]:
+    return {
+        "execution_mode": str(gate_row.get("execution_mode", "")).strip() or "best_effort",
+        "allow_degraded_tools": bool(gate_row.get("allow_degraded_tools", False)),
+        "allowed_tool_ids": [str(item).strip() for item in gate_row.get("allowed_tool_ids", []) if str(item).strip()],
+        "required_tool_ids": [str(item).strip() for item in gate_row.get("required_tool_ids", []) if str(item).strip()],
+        "prohibited_tool_ids": [str(item).strip() for item in gate_row.get("prohibited_tool_ids", []) if str(item).strip()],
+        "required_tool_capabilities": [
+            str(item).strip()
+            for item in gate_row.get("required_capabilities", [])
+            if str(item).strip()
+        ],
+        "prohibited_tool_capabilities": [
+            str(item).strip()
+            for item in gate_row.get("prohibited_capabilities", [])
+            if str(item).strip()
+        ],
+    }
+
+
+def build_company_tool_gates(
+    skill_rows: list[dict[str, Any]],
+    tool_rows: list[dict[str, Any]],
+) -> list[dict[str, Any]]:
+    tool_rows_by_family: dict[str, list[dict[str, Any]]] = {}
+    for row in tool_rows:
+        if not isinstance(row, dict):
+            continue
+        selected_family = str(row.get("selected_family", "")).strip()
+        if not selected_family:
+            continue
+        tool_rows_by_family.setdefault(selected_family, []).append(row)
+
+    gate_rows: list[dict[str, Any]] = []
+    for row in skill_rows:
+        if not isinstance(row, dict):
+            continue
+        skill_id = str(row.get("id", "")).strip()
+        selected_family = str(row.get("selected_family", "")).strip()
+        phase = str(row.get("phase", "")).strip()
+        family_tool_rows = tool_rows_by_family.get(selected_family, [])
+        allowed_tool_ids = [
+            str(tool_row.get("id", "")).strip()
+            for tool_row in family_tool_rows
+            if str(tool_row.get("id", "")).strip()
+        ]
+        preferred_kinds = TOOL_GATE_PREFERRED_KINDS_BY_PHASE.get(phase, set())
+        preferred_tool_ids = [
+            str(tool_row.get("id", "")).strip()
+            for tool_row in family_tool_rows
+            if str(tool_row.get("id", "")).strip()
+            and (
+                not preferred_kinds
+                or str(tool_row.get("kind", "")).strip() in preferred_kinds
+            )
+        ]
+        if not preferred_tool_ids:
+            preferred_tool_ids = list(allowed_tool_ids)
+        required_tool_ids = [
+            str(tool_row.get("id", "")).strip()
+            for tool_row in family_tool_rows
+            if str(tool_row.get("id", "")).strip() in preferred_tool_ids
+            and not [str(item).strip() for item in tool_row.get("required_credentials", []) if str(item).strip()]
+            and "network_access"
+            not in [str(item).strip() for item in tool_row.get("required_runtime", []) if str(item).strip()]
+        ]
+        if phase in TOOL_GATE_STRICT_PHASES and required_tool_ids:
+            execution_mode = "required"
+            rationale = [
+                "This stage is execution-adjacent, so require local tools that can be validated deterministically.",
+                "Network-bound or credential-bound tools remain allowed but are not made mandatory by default.",
+            ]
+        else:
+            execution_mode = "best_effort"
+            rationale = [
+                "This stage allows degraded progress, so tool enforcement stays best-effort unless the operator overrides policy.",
+            ]
+        if preferred_tool_ids and preferred_tool_ids != allowed_tool_ids:
+            rationale.append("Preferred tools are narrowed to kinds that fit the current workflow phase.")
+        gate_rows.append(
+            {
+                "tool_gate_id": f"{skill_id}-tool-gate",
+                "skill_id": skill_id,
+                "phase": phase,
+                "selected_family": selected_family,
+                "loop_id": str(row.get("loop_id", "")).strip(),
+                "stage_id": str(row.get("stage_id", "")).strip(),
+                "stage_order": int(row.get("stage_order", 0) or 0),
+                "stage_required_artifacts": [
+                    str(item).strip()
+                    for item in row.get("stage_required_artifacts", [])
+                    if str(item).strip()
+                ],
+                "stage_required_reviews": [
+                    str(item).strip()
+                    for item in row.get("stage_required_reviews", [])
+                    if str(item).strip()
+                ],
+                "allowed_tool_ids": list(allowed_tool_ids),
+                "preferred_tool_ids": list(preferred_tool_ids),
+                "required_tool_ids": list(required_tool_ids),
+                "prohibited_tool_ids": [],
+                "required_capabilities": [],
+                "prohibited_capabilities": [],
+                "allow_degraded_tools": phase in TOOL_GATE_EXPLORATORY_PHASES,
+                "execution_mode": execution_mode,
+                "rationale": rationale,
+            }
+        )
+    return gate_rows
+
+
 def _slugify(value: str) -> str:
     normalized = re.sub(r"[^a-zA-Z0-9]+", "-", value.strip().lower()).strip("-")
     return normalized or "generated-company"
@@ -1146,10 +1270,20 @@ def validate_blueprint(root: Path, blueprint: dict[str, Any]) -> None:
         for row in gate_rows
         if isinstance(row, dict) and str(row.get("skill_id", "")).strip()
     }
+    tool_gate_rows = blueprint.get("tool_gates", [])
+    if not isinstance(tool_gate_rows, list):
+        raise ValueError("Blueprint tool_gates must be a list")
+    tool_gate_by_skill = {
+        str(row.get("skill_id", "")).strip(): row
+        for row in tool_gate_rows
+        if isinstance(row, dict) and str(row.get("skill_id", "")).strip()
+    }
     if set(graph_by_skill) != skill_catalog_ids:
         raise ValueError("Blueprint skill_graph.skills must align with skill_catalog skill ids")
     if set(gate_by_skill) != skill_catalog_ids:
         raise ValueError("Blueprint review_gates must align with skill_catalog skill ids")
+    if set(tool_gate_by_skill) != skill_catalog_ids:
+        raise ValueError("Blueprint tool_gates must align with skill_catalog skill ids")
     stage_coverage: set[str] = set()
     loop_ids: set[str] = set()
     for row in skill_rows:
@@ -1189,8 +1323,9 @@ def validate_blueprint(root: Path, blueprint: dict[str, Any]) -> None:
             raise ValueError(f"Blueprint skill '{row.get('id')}' stage_required_reviews do not match operating loop template")
         graph_row = graph_by_skill.get(str(row.get("id", "")).strip())
         gate_row = gate_by_skill.get(str(row.get("id", "")).strip())
-        if not isinstance(graph_row, dict) or not isinstance(gate_row, dict):
-            raise ValueError(f"Blueprint skill '{row.get('id')}' is missing aligned skill_graph/review_gates entries")
+        tool_gate_row = tool_gate_by_skill.get(str(row.get("id", "")).strip())
+        if not isinstance(graph_row, dict) or not isinstance(gate_row, dict) or not isinstance(tool_gate_row, dict):
+            raise ValueError(f"Blueprint skill '{row.get('id')}' is missing aligned skill_graph/review_gates/tool_gates entries")
         for label, aligned_row in (("skill_graph", graph_row), ("review_gates", gate_row)):
             aligned_selected_family = str(aligned_row.get("selected_family", "")).strip()
             if aligned_selected_family != selected_family:
@@ -1207,6 +1342,29 @@ def validate_blueprint(root: Path, blueprint: dict[str, Any]) -> None:
                 raise ValueError(f"Blueprint {label} entry for skill '{row.get('id')}' stage_required_artifacts do not match operating loop template")
             if [str(item).strip() for item in aligned_row.get("stage_required_reviews", []) if str(item).strip()] != template["required_reviews"]:
                 raise ValueError(f"Blueprint {label} entry for skill '{row.get('id')}' stage_required_reviews do not match operating loop template")
+        if str(tool_gate_row.get("tool_gate_id", "")).strip() != str(row.get("tool_gate_id", "")).strip():
+            raise ValueError(f"Blueprint tool_gates entry for skill '{row.get('id')}' does not match skill_catalog tool_gate_id")
+        expected_tool_policy = tool_policy_from_gate(tool_gate_row)
+        actual_tool_policy = row.get("tool_policy", {})
+        if not isinstance(actual_tool_policy, dict):
+            actual_tool_policy = {}
+        if expected_tool_policy != actual_tool_policy:
+            raise ValueError(f"Blueprint skill '{row.get('id')}' tool_policy does not match tool_gates policy")
+        aligned_selected_family = str(tool_gate_row.get("selected_family", "")).strip()
+        if aligned_selected_family != selected_family:
+            raise ValueError(
+                f"Blueprint tool_gates entry for skill '{row.get('id')}' selected_family does not match blueprint selected_family"
+            )
+        if str(tool_gate_row.get("loop_id", "")).strip() != template_loop_id:
+            raise ValueError(f"Blueprint tool_gates entry for skill '{row.get('id')}' loop_id does not match operating loop template")
+        if str(tool_gate_row.get("stage_id", "")).strip() != row_stage_id:
+            raise ValueError(f"Blueprint tool_gates entry for skill '{row.get('id')}' stage_id does not match skill_catalog")
+        if int(tool_gate_row.get("stage_order", -1)) != int(template["stage_order"]):
+            raise ValueError(f"Blueprint tool_gates entry for skill '{row.get('id')}' stage_order does not match operating loop template")
+        if [str(item).strip() for item in tool_gate_row.get("stage_required_artifacts", []) if str(item).strip()] != template["required_artifacts"]:
+            raise ValueError(f"Blueprint tool_gates entry for skill '{row.get('id')}' stage_required_artifacts do not match operating loop template")
+        if [str(item).strip() for item in tool_gate_row.get("stage_required_reviews", []) if str(item).strip()] != template["required_reviews"]:
+            raise ValueError(f"Blueprint tool_gates entry for skill '{row.get('id')}' stage_required_reviews do not match operating loop template")
         stage_coverage.add(row_stage_id)
     missing_loops = sorted(set(operating_loops) - stage_coverage)
     if missing_loops:
@@ -1246,6 +1404,20 @@ def validate_blueprint(root: Path, blueprint: dict[str, Any]) -> None:
         raise ValueError("Blueprint tool_bindings must align with tool_catalog tool ids")
     if tool_ids != readiness_tool_ids:
         raise ValueError("Blueprint tool_readiness must align with tool_catalog tool ids")
+    for row in tool_gate_rows:
+        if not isinstance(row, dict):
+            continue
+        skill_id = str(row.get("skill_id", "")).strip()
+        row_selected_family = str(row.get("selected_family", "")).strip()
+        if row_selected_family != selected_family:
+            raise ValueError(f"Blueprint tool_gates entry for skill '{skill_id}' selected_family does not match blueprint selected_family")
+        for key in ("allowed_tool_ids", "preferred_tool_ids", "required_tool_ids", "prohibited_tool_ids"):
+            for tool_id in [str(item).strip() for item in row.get(key, []) if str(item).strip()]:
+                tool_row = tool_by_id.get(tool_id)
+                if not isinstance(tool_row, dict):
+                    raise ValueError(f"Blueprint tool_gates entry for skill '{skill_id}' references unknown tool_id '{tool_id}'")
+                if str(tool_row.get("selected_family", "")).strip() != selected_family:
+                    raise ValueError(f"Blueprint tool_gates entry for skill '{skill_id}' references tool '{tool_id}' from another family")
     for row in tool_rows:
         if not isinstance(row, dict):
             continue
@@ -1397,6 +1569,8 @@ def _generated_skill_docs_payload(skill_rows: list[dict[str, Any]]) -> list[dict
                 "readiness": row["readiness"],
                 "validation_status": row["validation_status"],
                 "last_validated_at": row["last_validated_at"],
+                "tool_gate_id": row.get("tool_gate_id", ""),
+                "tool_policy": row.get("tool_policy", {}),
             },
             allow_unicode=True,
             sort_keys=False,
@@ -1413,6 +1587,7 @@ def _generated_skill_docs_payload(skill_rows: list[dict[str, Any]]) -> list[dict
                         "Operate this generated company workflow using the attached runtime metadata.",
                         f"Stage Required Artifacts: {', '.join(row['stage_required_artifacts'])}",
                         f"Stage Required Reviews: {', '.join(row['stage_required_reviews'])}",
+                        f"Tool Gate: {row.get('tool_gate_id', '-')}",
                         f"Acceptance Checks: {', '.join(row['acceptance_checks'])}",
                         f"Expected Outputs: {', '.join(row['output'])}",
                     ]
@@ -1491,6 +1666,16 @@ def build_company_blueprint(
     )
     generated_tool_bindings = default_tool_bindings(generated_tool_rows)
     generated_tool_readiness = default_tool_readiness(generated_tool_rows)
+    generated_tool_gates = build_company_tool_gates(generated_skill_rows, generated_tool_rows)
+    tool_gate_by_skill = {
+        str(row.get("skill_id", "")).strip(): row
+        for row in generated_tool_gates
+        if isinstance(row, dict) and str(row.get("skill_id", "")).strip()
+    }
+    for row in generated_skill_rows:
+        gate_row = tool_gate_by_skill.get(str(row.get("id", "")).strip(), {})
+        row["tool_gate_id"] = str(gate_row.get("tool_gate_id", "")).strip()
+        row["tool_policy"] = tool_policy_from_gate(gate_row)
     operating_loop_templates = _operating_loop_templates(company_id=company_id, family_id=family_id)
 
     owner = agent_id_map[source_owner]
@@ -1600,6 +1785,7 @@ def build_company_blueprint(
             }
             for row in generated_skill_rows
         ],
+        "tool_gates": generated_tool_gates,
         "instance_defaults": {
             "storage_layout": {
                 "logs": "logs/session-logs",
@@ -1609,6 +1795,7 @@ def build_company_blueprint(
                 "active_org_version": "active-org-version.json",
                 "skill_catalog": "org-versions/v1/skill-catalog.json",
                 "tool_catalog": "org-versions/v1/tool-catalog.json",
+                "tool_gates": "org-versions/v1/tool-gates.json",
                 "tool_bindings": "runtime/tool-bindings.json",
                 "tool_readiness": "runtime/tool-readiness.json",
             },
@@ -1792,8 +1979,10 @@ def instantiate_company_from_blueprint(
     _write_json(company_root / "org-versions" / "v1" / "blueprint.json", normalized_blueprint)
     _write_json(company_root / "org-versions" / "v1" / "skill-catalog.json", normalized_blueprint["skill_catalog"])
     _write_json(company_root / "org-versions" / "v1" / "tool-catalog.json", {"tools": resolved_tool_catalog})
+    _write_json(company_root / "org-versions" / "v1" / "tool-gates.json", {"tool_gates": normalized_blueprint.get("tool_gates", [])})
     _write_json(company_root / "compatibility" / "skill-catalog.json", normalized_blueprint["skill_catalog"])
     _write_json(company_root / "compatibility" / "tool-catalog.json", {"tools": resolved_tool_catalog})
+    _write_json(company_root / "compatibility" / "tool-gates.json", {"tool_gates": normalized_blueprint.get("tool_gates", [])})
     _write_json(company_root / "runtime" / "tool-bindings.json", {"tool_bindings": resolved_tool_bindings})
     _write_json(company_root / "runtime" / "tool-readiness.json", {"tool_readiness": resolved_tool_readiness})
     _write_json(

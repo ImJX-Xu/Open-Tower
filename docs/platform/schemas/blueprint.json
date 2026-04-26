@@ -25,6 +25,7 @@
     "review_gates",
     "skill_catalog",
     "tool_catalog",
+    "tool_gates",
     "tool_bindings",
     "tool_readiness"
   ],
@@ -256,6 +257,77 @@
         "additionalProperties": true
       }
     },
+    "tool_gates": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": [
+          "tool_gate_id",
+          "skill_id",
+          "phase",
+          "selected_family",
+          "loop_id",
+          "stage_id",
+          "stage_order",
+          "allowed_tool_ids",
+          "preferred_tool_ids",
+          "required_tool_ids",
+          "allow_degraded_tools",
+          "execution_mode"
+        ],
+        "properties": {
+          "tool_gate_id": { "type": "string", "minLength": 1 },
+          "skill_id": { "type": "string", "minLength": 1 },
+          "phase": { "type": "string", "minLength": 1 },
+          "selected_family": { "type": "string", "minLength": 1 },
+          "loop_id": { "type": "string", "minLength": 1 },
+          "stage_id": { "type": "string", "minLength": 1 },
+          "stage_order": { "type": "integer", "minimum": 0 },
+          "stage_required_artifacts": {
+            "type": "array",
+            "items": { "type": "string", "minLength": 1 }
+          },
+          "stage_required_reviews": {
+            "type": "array",
+            "items": { "type": "string", "minLength": 1 }
+          },
+          "allowed_tool_ids": {
+            "type": "array",
+            "minItems": 1,
+            "items": { "type": "string", "minLength": 1 }
+          },
+          "preferred_tool_ids": {
+            "type": "array",
+            "minItems": 1,
+            "items": { "type": "string", "minLength": 1 }
+          },
+          "required_tool_ids": {
+            "type": "array",
+            "items": { "type": "string", "minLength": 1 }
+          },
+          "prohibited_tool_ids": {
+            "type": "array",
+            "items": { "type": "string", "minLength": 1 }
+          },
+          "required_capabilities": {
+            "type": "array",
+            "items": { "type": "string", "minLength": 1 }
+          },
+          "prohibited_capabilities": {
+            "type": "array",
+            "items": { "type": "string", "minLength": 1 }
+          },
+          "allow_degraded_tools": { "type": "boolean" },
+          "execution_mode": { "type": "string", "minLength": 1 },
+          "rationale": {
+            "type": "array",
+            "items": { "type": "string", "minLength": 1 }
+          }
+        },
+        "additionalProperties": true
+      }
+    },
     "skill_catalog": {
       "type": "object",
       "required": ["skills"],
@@ -299,6 +371,8 @@
               "readiness": { "type": "string", "minLength": 1 },
               "validation_status": { "type": "string", "minLength": 1 },
               "last_validated_at": { "type": "string", "minLength": 1 },
+              "tool_gate_id": { "type": "string", "minLength": 1 },
+              "tool_policy": { "type": "object" },
               "summary": { "type": "string", "minLength": 1 },
               "command": { "type": "string", "minLength": 1 },
               "default_agents": {
