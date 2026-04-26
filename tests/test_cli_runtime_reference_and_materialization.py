@@ -602,6 +602,101 @@ def test_load_materialized_runtime_prefers_runtime_override_files_for_active_ver
     assert next(row for row in versioned_readiness_payload["tool_readiness"] if row["tool_id"] == target_tool_id) != custom_readiness
 
 
+def test_apply_reorg_preserves_active_runtime_tool_overrides(tmp_path) -> None:
+    root = repo_root()
+    instance_root, instance_company, instance_skills = create_generated_instance(
+        root=root,
+        tmp_path=tmp_path,
+        company_name="Active Runtime Reorg Preserve Forge",
+    )
+    complete_reviewed_run_in_instance(
+        root=root,
+        tmp_path=tmp_path,
+        instance_root=instance_root,
+        instance_company=instance_company,
+        instance_skills=instance_skills,
+        objective="Seed scorecard evidence before no-op reorg",
+        skill_id=instance_skills["skills"][0]["id"],
+    )
+    current_org = load_or_init_kernel(instance_runtime_layout(instance_root), instance_company)
+    current_org_shape = json.loads(current_org.view_path("org_shape_record").read_text(encoding="utf-8"))["records"]["org-shape-current"]
+
+    target_tool_id = instance_company["tooling"]["tool_catalog"]["tools"][0]["id"]
+    runtime_binding_payload = json.loads((instance_root / "runtime" / "tool-bindings.json").read_text(encoding="utf-8"))
+    runtime_readiness_payload = json.loads((instance_root / "runtime" / "tool-readiness.json").read_text(encoding="utf-8"))
+    custom_binding = {
+        **next(row for row in runtime_binding_payload["tool_bindings"] if row["tool_id"] == target_tool_id),
+        "binding_target": "active-runtime-reorg-target",
+        "resolution_source": "manual-override",
+    }
+    custom_readiness = {
+        **next(row for row in runtime_readiness_payload["tool_readiness"] if row["tool_id"] == target_tool_id),
+        "notes": ["Preserve this active runtime override across a no-op reorg."],
+    }
+    runtime_binding_payload["tool_bindings"] = [
+        custom_binding if row["tool_id"] == target_tool_id else row
+        for row in runtime_binding_payload["tool_bindings"]
+    ]
+    runtime_readiness_payload["tool_readiness"] = [
+        custom_readiness if row["tool_id"] == target_tool_id else row
+        for row in runtime_readiness_payload["tool_readiness"]
+    ]
+    write_json(instance_root / "runtime" / "tool-bindings.json", runtime_binding_payload)
+    write_json(instance_root / "runtime" / "tool-readiness.json", runtime_readiness_payload)
+
+    generated_tool_definition = json.loads(
+        (instance_root / "generated" / "tools" / f"{target_tool_id}.json").read_text(encoding="utf-8")
+    )
+    generated_tool_definition["binding"] = custom_binding
+    generated_tool_definition["readiness"] = custom_readiness
+    write_json(instance_root / "generated" / "tools" / f"{target_tool_id}.json", generated_tool_definition)
+
+    proposal = propose_reorg(
+        current_org,
+        actor="active-runtime-reorg-analyst",
+        change_type="noop_reorg",
+        rationale="Persist the current active runtime tooling overrides into the next org version.",
+        expected_kpi_impact={"quality_pass_rate_delta": 0.0},
+        rollback_plan={"steps": ["restore previous org snapshot"]},
+        changes={
+            "org_graph": current_org_shape["data"]["org_graph"],
+            "role_charters": current_org_shape["data"]["role_charters"],
+            "decision_rights": current_org_shape["data"]["decision_rights"],
+        },
+        evidence_scope_type="company",
+    )
+    review_reorg_with_evidence(
+        current_org,
+        proposal=proposal,
+        reviewer="active-runtime-reorg-reviewer",
+        rationale="Approve active runtime override preservation coverage.",
+        approve=True,
+    )
+    applied = apply_reorg(current_org, proposal_id=proposal["proposal_id"], actor="active-runtime-reorg-operator")
+    assert applied["status"] == "applied"
+
+    persisted_tool_bindings = json.loads((instance_root / "org-versions" / "v2" / "tool-bindings.json").read_text(encoding="utf-8"))
+    persisted_tool_readiness = json.loads((instance_root / "org-versions" / "v2" / "tool-readiness.json").read_text(encoding="utf-8"))
+    persisted_binding_row = next(row for row in persisted_tool_bindings["tool_bindings"] if row["tool_id"] == target_tool_id)
+    persisted_readiness_row = next(row for row in persisted_tool_readiness["tool_readiness"] if row["tool_id"] == target_tool_id)
+
+    assert persisted_binding_row == custom_binding
+    assert persisted_readiness_row == custom_readiness
+
+    reloaded_company, _reloaded_skills = load_materialized_company_runtime(instance_root, repo_root=root)
+    reloaded_binding_row = next(
+        row for row in reloaded_company["tooling"]["tool_bindings"]
+        if row["tool_id"] == target_tool_id
+    )
+    reloaded_readiness_row = next(
+        row for row in reloaded_company["tooling"]["tool_readiness"]
+        if row["tool_id"] == target_tool_id
+    )
+
+    assert reloaded_binding_row == custom_binding
+    assert reloaded_readiness_row == custom_readiness
+
+
 def test_tooling_remediation_backfills_legacy_skill_policy_snapshots(tmp_path) -> None:
     root = repo_root()
     instance_root, _instance_company, _instance_skills, skill_cfg = _seed_tooling_remediation_instance(

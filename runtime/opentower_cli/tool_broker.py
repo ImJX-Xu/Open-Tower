@@ -615,16 +615,61 @@ def broker_tooling_turn(
         for row in live_tool_results
         if isinstance(row, dict) and str(row.get("status", "")).strip() == "error" and str(row.get("tool_id", "")).strip()
     ]
-    if live_probe_error_tool_ids:
+    live_probe_skipped_tool_ids = [
+        str(row.get("tool_id", "")).strip()
+        for row in live_tool_results
+        if (
+            isinstance(row, dict)
+            and str(row.get("status", "")).strip() == "skipped"
+            and str(row.get("reason", "")).strip() != "degraded_tool_not_executed"
+            and str(row.get("tool_id", "")).strip()
+        )
+    ]
+    live_probe_candidate_tool_ids = _stable_unique_strings(
+        [
+            str(row.get("tool_id", "")).strip()
+            for row in live_tool_results
+            if (
+                isinstance(row, dict)
+                and str(row.get("reason", "")).strip() != "degraded_tool_not_executed"
+                and str(row.get("tool_id", "")).strip()
+            )
+        ]
+    )
+    required_tool_ids = set(_string_list(resolution.get("required_tool_ids")))
+    execution_mode = str(resolution.get("policy", {}).get("execution_mode", "")).strip().lower()
+    strict_execution_mode = execution_mode in {"required", "strict", "must_use"}
+    strict_skipped_tool_ids: list[str] = []
+    if strict_execution_mode:
+        single_live_probe_path = len(live_probe_candidate_tool_ids) == 1
+        all_live_probe_tools_required = bool(live_probe_candidate_tool_ids) and set(live_probe_candidate_tool_ids).issubset(required_tool_ids)
+        if single_live_probe_path or all_live_probe_tools_required:
+            if resolution["executed_tool_ids"]:
+                strict_skipped_tool_ids = [
+                    tool_id
+                    for tool_id in live_probe_skipped_tool_ids
+                    if tool_id in live_probe_candidate_tool_ids
+                ]
+            else:
+                strict_skipped_tool_ids = list(live_probe_skipped_tool_ids)
+    live_probe_failed_tool_ids = _stable_unique_strings(
+        live_probe_error_tool_ids
+        + strict_skipped_tool_ids
+    )
+    if live_probe_failed_tool_ids:
         resolution["live_probe_error_tool_ids"] = live_probe_error_tool_ids
+        if strict_skipped_tool_ids:
+            resolution["live_probe_skipped_tool_ids"] = strict_skipped_tool_ids
         resolution["blocking_reasons"] = _stable_unique_strings(
             _string_list(resolution.get("blocking_reasons"))
-            + [f"live_probe_failed:{tool_id}" for tool_id in live_probe_error_tool_ids]
+            + [f"live_probe_failed:{tool_id}" for tool_id in live_probe_failed_tool_ids]
         )
-        required_tool_ids = set(_string_list(resolution.get("required_tool_ids")))
-        execution_mode = str(resolution.get("policy", {}).get("execution_mode", "")).strip().lower()
-        requires_successful_live_probe = execution_mode in {"required", "strict", "must_use"} or any(
-            tool_id in required_tool_ids for tool_id in live_probe_error_tool_ids
+        requires_successful_live_probe = bool(strict_skipped_tool_ids) or (
+            bool(live_probe_error_tool_ids)
+            and (
+                strict_execution_mode
+                or any(tool_id in required_tool_ids for tool_id in live_probe_error_tool_ids)
+            )
         )
         ready_tools = {
             str(row.get("tool_id", "")).strip(): row
@@ -633,7 +678,7 @@ def broker_tooling_turn(
         }
         degraded_tools = list(resolution.get("degraded_tools", [])) if isinstance(resolution.get("degraded_tools", []), list) else []
         blocked_tools = list(resolution.get("blocked_tools", [])) if isinstance(resolution.get("blocked_tools", []), list) else []
-        for tool_id in live_probe_error_tool_ids:
+        for tool_id in live_probe_failed_tool_ids:
             target_rows = blocked_tools if requires_successful_live_probe else degraded_tools
             if any(isinstance(row, dict) and str(row.get("tool_id", "")).strip() == tool_id for row in target_rows):
                 continue
@@ -651,14 +696,14 @@ def broker_tooling_turn(
             )
         if requires_successful_live_probe:
             resolution["blocked_tool_ids"] = _stable_unique_strings(
-                _string_list(resolution.get("blocked_tool_ids")) + live_probe_error_tool_ids
+                _string_list(resolution.get("blocked_tool_ids")) + live_probe_failed_tool_ids
             )
             resolution["blocked_tools"] = blocked_tools
             resolution["status"] = "blocked"
             resolution["summary"] = "Required tooling live probes failed for one or more ready tools."
         else:
             resolution["degraded_tool_ids"] = _stable_unique_strings(
-                _string_list(resolution.get("degraded_tool_ids")) + live_probe_error_tool_ids
+                _string_list(resolution.get("degraded_tool_ids")) + live_probe_failed_tool_ids
             )
             resolution["degraded_tools"] = degraded_tools
         if not requires_successful_live_probe and str(resolution.get("status", "")).strip() != "blocked":

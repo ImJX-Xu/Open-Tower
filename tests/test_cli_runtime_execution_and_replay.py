@@ -1588,7 +1588,11 @@ def test_apply_reorg_regenerates_generated_skill_definitions(tmp_path) -> None:
     assert generated_skill_path.exists()
     generated_text = generated_skill_path.read_text(encoding="utf-8")
     generated_frontmatter = generated_text[4 : generated_text.find("\n---\n", 4)]
-    assert yaml.safe_load(generated_frontmatter)["summary"] == renamed_skill["summary"]
+    generated_frontmatter_payload = yaml.safe_load(generated_frontmatter)
+    assert generated_frontmatter_payload["summary"] == renamed_skill["summary"]
+    assert generated_frontmatter_payload["tool_gate_id"] == renamed_skill["tool_gate_id"]
+    assert generated_frontmatter_payload["tool_policy"] == renamed_skill["tool_policy"]
+    assert "Tool Gate:" in generated_text
 
     runtime_company, runtime_skills = load_materialized_company_runtime(instance_root, repo_root=root)
     runtime_skill = next(row for row in runtime_skills["skills"] if row["id"] == renamed_skill["id"])

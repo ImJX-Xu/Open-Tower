@@ -3957,6 +3957,14 @@ def _generated_skill_docs_payload(skill_rows: list[dict[str, Any]]) -> list[dict
                 "stage_order": row.get("stage_order", ""),
                 "summary": row.get("summary", ""),
                 "source_skill_id": row.get("source_skill_id", ""),
+                "strategy": row.get("strategy", ""),
+                "source_type": row.get("source_type", ""),
+                "source_id": row.get("source_id", ""),
+                "readiness": row.get("readiness", ""),
+                "validation_status": row.get("validation_status", ""),
+                "last_validated_at": row.get("last_validated_at", ""),
+                "tool_gate_id": row.get("tool_gate_id", ""),
+                "tool_policy": row.get("tool_policy", {}),
             },
             allow_unicode=True,
             sort_keys=False,
@@ -3973,6 +3981,7 @@ def _generated_skill_docs_payload(skill_rows: list[dict[str, Any]]) -> list[dict
                         "Operate this generated company workflow using the attached runtime metadata.",
                         f"Stage Required Artifacts: {', '.join(_string_list(row.get('stage_required_artifacts')))}",
                         f"Stage Required Reviews: {', '.join(_string_list(row.get('stage_required_reviews')))}",
+                        f"Tool Gate: {row.get('tool_gate_id', '-')}",
                         f"Acceptance Checks: {', '.join(_string_list(row.get('acceptance_checks')))}",
                         f"Expected Outputs: {', '.join(_string_list(row.get('output')))}",
                     ]
@@ -5013,7 +5022,7 @@ def apply_reorg(
         proposed_skill_catalog = {"skills": []}
 
     _ensure_org_history_seed(ctx)
-    current_tooling_snapshot = _tool_runtime_payload(company_root, current_org_version_id)
+    current_tooling_snapshot = _tool_runtime_payload(company_root)
     proposed_blueprint = _rebuild_reorg_blueprint(
         proposed_blueprint,
         skill_catalog=proposed_skill_catalog,
