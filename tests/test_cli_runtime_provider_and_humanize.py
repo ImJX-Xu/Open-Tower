@@ -610,10 +610,10 @@ def test_execute_workflow_degrades_when_live_tool_probe_fails(tmp_path, monkeypa
 
     real_execute_live_tool_result = tool_broker_mod._execute_live_tool_result
 
-    def failing_execute_live_tool_result(row: dict[str, Any]) -> dict[str, Any]:
+    def failing_execute_live_tool_result(row: dict[str, Any], *, root: Path | None = None) -> dict[str, Any]:
         if str(row.get("kind", "")).strip() == "vcs":
             raise RuntimeError("git executable missing")
-        return real_execute_live_tool_result(row)
+        return real_execute_live_tool_result(row, root=root)
 
     monkeypatch.setattr(tool_broker_mod, "_execute_live_tool_result", failing_execute_live_tool_result)
 
@@ -713,10 +713,10 @@ def test_execute_workflow_blocks_when_required_live_tool_probe_fails(tmp_path, m
 
     real_execute_live_tool_result = tool_broker_mod._execute_live_tool_result
 
-    def failing_execute_live_tool_result(row: dict[str, Any]) -> dict[str, Any]:
+    def failing_execute_live_tool_result(row: dict[str, Any], *, root: Path | None = None) -> dict[str, Any]:
         if str(row.get("kind", "")).strip() == "vcs":
             raise RuntimeError("git executable missing")
-        return real_execute_live_tool_result(row)
+        return real_execute_live_tool_result(row, root=root)
 
     monkeypatch.setattr(tool_broker_mod, "_execute_live_tool_result", failing_execute_live_tool_result)
 
@@ -817,10 +817,10 @@ def test_execute_workflow_blocks_when_live_probe_failure_removes_required_capabi
 
     real_execute_live_tool_result = tool_broker_mod._execute_live_tool_result
 
-    def failing_execute_live_tool_result(row: dict[str, Any]) -> dict[str, Any]:
+    def failing_execute_live_tool_result(row: dict[str, Any], *, root: Path | None = None) -> dict[str, Any]:
         if str(row.get("kind", "")).strip() == "vcs":
             raise RuntimeError("git executable missing")
-        return real_execute_live_tool_result(row)
+        return real_execute_live_tool_result(row, root=root)
 
     monkeypatch.setattr(tool_broker_mod, "_execute_live_tool_result", failing_execute_live_tool_result)
 
@@ -1256,6 +1256,186 @@ def test_execute_workflow_blocks_when_strict_policy_requires_skipped_unsupported
     assert run_record["data"]["completion_state"] == "blocked"
     assert run_record["data"]["tooling_status"] == "blocked"
     assert any("live_probe_failed:" in reason for reason in run_record["data"]["tooling_blocking_reasons"])
+
+
+def test_execute_workflow_blocks_when_best_effort_policy_requires_skipped_unsupported_tool(tmp_path) -> None:
+    class FakeClient:
+        def __init__(self) -> None:
+            self.calls = 0
+
+        def create_message(self, *, system: str, user_text: str, model: str | None = None, max_tokens: int = 1400, temperature: float = 0.2):
+            self.calls += 1
+            return AnthropicMessageResponse(
+                id=f"msg-tooling-live-probe-best-effort-required-{self.calls}",
+                model=model or "claude-sonnet-4-20250514",
+                text=f"Summary\n\nbest effort required live probe turn {self.calls}",
+                stop_reason="end_turn",
+                usage={"input_tokens": 60, "output_tokens": 25},
+                raw={},
+            )
+
+    root = repo_root()
+    instance_root, instance_company, instance_skills = create_generated_instance(
+        root=root,
+        tmp_path=tmp_path,
+        company_name="Best Effort Required Unsupported Probe Forge",
+    )
+    base_skill = instance_skills["skills"][0]
+    required_tool_id = next(
+        row["id"]
+        for row in instance_company["tooling"]["tool_catalog"]["tools"]
+        if row["kind"] in {"shell", "editor", "search", "analysis", "browser"}
+    )
+    skill_cfg = {
+        **base_skill,
+        "tool_policy": {
+            "execution_mode": "best_effort",
+            "allowed_tool_ids": [required_tool_id],
+            "preferred_tool_ids": [required_tool_id],
+            "required_tool_ids": [required_tool_id],
+            "prohibited_tool_ids": [],
+            "required_tool_capabilities": [],
+            "prohibited_tool_capabilities": [],
+            "allow_degraded_tools": False,
+        },
+    }
+    layout = instance_runtime_layout(instance_root)
+    dispatch_result = dispatch(
+        company_cfg=instance_company,
+        skills_cfg={"skills": [skill_cfg]},
+        department=skill_cfg["department"],
+        skill_id=skill_cfg["id"],
+        objective="Require an unsupported tool inside a best-effort policy",
+        root=root,
+        runtime_layout=layout,
+    )
+
+    with pytest.raises(ToolBrokerBlockedError, match="Tooling blocked run"):
+        execute_workflow(
+            repo_root=root,
+            company_cfg=instance_company,
+            skill_cfg=skill_cfg,
+            department=skill_cfg["department"],
+            objective="Require an unsupported tool inside a best-effort policy",
+            run_id=dispatch_result.run_id,
+            client=FakeClient(),
+            runtime_layout=layout,
+        )
+
+    ctx = load_or_init_kernel(layout, instance_company)
+    run_record = json.loads(ctx.view_path("run_outcome").read_text(encoding="utf-8"))["records"][f"run-{dispatch_result.run_id}"]
+    assert run_record["data"]["completion_state"] == "blocked"
+    assert run_record["data"]["tooling_status"] == "blocked"
+    assert any("live_probe_failed:" in reason for reason in run_record["data"]["tooling_blocking_reasons"])
+
+
+def test_execute_workflow_strict_runs_degrade_when_optional_live_probe_fails(tmp_path, monkeypatch) -> None:
+    from opentower_cli import tool_broker as tool_broker_mod
+
+    class FakeClient:
+        def __init__(self) -> None:
+            self.calls = 0
+
+        def create_message(self, *, system: str, user_text: str, model: str | None = None, max_tokens: int = 1400, temperature: float = 0.2):
+            self.calls += 1
+            return AnthropicMessageResponse(
+                id=f"msg-tooling-live-probe-strict-optional-{self.calls}",
+                model=model or "claude-sonnet-4-20250514",
+                text=f"Summary\n\nstrict optional live probe turn {self.calls}",
+                stop_reason="end_turn",
+                usage={"input_tokens": 60, "output_tokens": 25},
+                raw={},
+            )
+
+    real_execute_live_tool_result = tool_broker_mod._execute_live_tool_result
+
+    def failing_execute_live_tool_result(row: dict[str, Any], *, root: Path | None = None) -> dict[str, Any]:
+        if str(row.get("kind", "")).strip() == "vcs":
+            raise RuntimeError("git executable missing")
+        return real_execute_live_tool_result(row, root=root)
+
+    monkeypatch.setattr(tool_broker_mod, "_execute_live_tool_result", failing_execute_live_tool_result)
+
+    root = repo_root()
+    instance_root, instance_company, instance_skills = create_generated_instance(
+        root=root,
+        tmp_path=tmp_path,
+        company_name="Strict Optional Live Probe Failure Forge",
+    )
+    base_skill = instance_skills["skills"][0]
+    required_tool_id = next(
+        row["id"]
+        for row in instance_company["tooling"]["tool_catalog"]["tools"]
+        if row["kind"] == "workspace_io"
+    )
+    optional_tool_id = next(
+        row["id"]
+        for row in instance_company["tooling"]["tool_catalog"]["tools"]
+        if row["kind"] == "vcs"
+    )
+    skill_cfg = {
+        **base_skill,
+        "tool_policy": {
+            "execution_mode": "required",
+            "allowed_tool_ids": [required_tool_id, optional_tool_id],
+            "preferred_tool_ids": [required_tool_id, optional_tool_id],
+            "required_tool_ids": [required_tool_id],
+            "prohibited_tool_ids": [],
+            "required_tool_capabilities": [],
+            "prohibited_tool_capabilities": [],
+            "allow_degraded_tools": False,
+        },
+    }
+    layout = instance_runtime_layout(instance_root)
+    dispatch_result = dispatch(
+        company_cfg=instance_company,
+        skills_cfg={"skills": [skill_cfg]},
+        department=skill_cfg["department"],
+        skill_id=skill_cfg["id"],
+        objective="Require a workspace probe while letting an optional vcs probe fail",
+        root=root,
+        runtime_layout=layout,
+    )
+    execute_workflow(
+        repo_root=root,
+        company_cfg=instance_company,
+        skill_cfg=skill_cfg,
+        department=skill_cfg["department"],
+        objective="Require a workspace probe while letting an optional vcs probe fail",
+        run_id=dispatch_result.run_id,
+        client=FakeClient(),
+        runtime_layout=layout,
+    )
+
+    ctx = load_or_init_kernel(layout, instance_company)
+    run_record = json.loads(ctx.view_path("run_outcome").read_text(encoding="utf-8"))["records"][f"run-{dispatch_result.run_id}"]
+    assert run_record["data"]["completion_state"] != "blocked"
+    assert run_record["data"]["tooling_status"] == "degraded"
+    assert any("live_probe_failed:" in reason for reason in run_record["data"]["tooling_blocking_reasons"])
+    assert all(required_tool_id in session["allowed_tool_ids"] for session in run_record["data"]["tooling_sessions"])
+    assert all(required_tool_id in session["ready_tool_ids"] for session in run_record["data"]["tooling_sessions"])
+    assert all(optional_tool_id not in session["allowed_tool_ids"] for session in run_record["data"]["tooling_sessions"])
+    assert all(optional_tool_id not in session["ready_tool_ids"] for session in run_record["data"]["tooling_sessions"])
+
+    output_records = json.loads(ctx.view_path("tool_output_record").read_text(encoding="utf-8"))["records"]
+    assert output_records
+    assert all(record["data"]["status"] == "degraded" for record in output_records.values())
+    assert all(
+        any(
+            result["tool_id"] == required_tool_id
+            and result["status"] == "executed"
+            for result in record["data"]["live_tool_results"]
+        )
+        for record in output_records.values()
+    )
+    assert all(
+        any(
+            result["tool_id"] == optional_tool_id
+            and result["status"] == "error"
+            for result in record["data"]["live_tool_results"]
+        )
+        for record in output_records.values()
+    )
 
 
 def test_execute_live_tool_result_errors_for_missing_local_targets(tmp_path) -> None:

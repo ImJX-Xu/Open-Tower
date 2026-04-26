@@ -695,31 +695,26 @@ def broker_tooling_turn(
         ]
     )
     required_tool_ids = set(_string_list(resolution.get("required_tool_ids")))
-    execution_mode = str(resolution.get("policy", {}).get("execution_mode", "")).strip().lower()
-    strict_execution_mode = execution_mode in {"required", "strict", "must_use"}
-    strict_skipped_tool_ids = [
+    required_skipped_tool_ids = [
         tool_id
         for tool_id in live_probe_skipped_tool_ids
-        if strict_execution_mode and tool_id in required_tool_ids
+        if tool_id in required_tool_ids
     ]
     live_probe_failed_tool_ids = _stable_unique_strings(
         live_probe_error_tool_ids
-        + strict_skipped_tool_ids
+        + required_skipped_tool_ids
     )
     if live_probe_failed_tool_ids:
         resolution["live_probe_error_tool_ids"] = live_probe_error_tool_ids
-        if strict_skipped_tool_ids:
-            resolution["live_probe_skipped_tool_ids"] = strict_skipped_tool_ids
+        if required_skipped_tool_ids:
+            resolution["live_probe_skipped_tool_ids"] = required_skipped_tool_ids
         resolution["blocking_reasons"] = _stable_unique_strings(
             _string_list(resolution.get("blocking_reasons"))
             + [f"live_probe_failed:{tool_id}" for tool_id in live_probe_failed_tool_ids]
         )
-        requires_successful_live_probe = bool(strict_skipped_tool_ids) or (
+        requires_successful_live_probe = bool(required_skipped_tool_ids) or (
             bool(live_probe_error_tool_ids)
-            and (
-                strict_execution_mode
-                or any(tool_id in required_tool_ids for tool_id in live_probe_error_tool_ids)
-            )
+            and any(tool_id in required_tool_ids for tool_id in live_probe_error_tool_ids)
         )
         failed_tool_id_set = set(live_probe_failed_tool_ids)
         allowed_tool_rows = [
