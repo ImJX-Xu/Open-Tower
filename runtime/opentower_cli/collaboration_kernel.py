@@ -3674,14 +3674,200 @@ def _persist_org_version_snapshot(
     org_version_id: str,
     blueprint: dict[str, Any],
     skill_catalog: dict[str, Any],
+    tooling_snapshot: dict[str, Any] | None = None,
 ) -> None:
+    from .migration_adapter import _write_generated_tool_definition_files
+
     org_version_root = company_root / "org-versions" / org_version_id
     tool_gates = blueprint.get("tool_gates", [])
     if not isinstance(tool_gates, list):
         tool_gates = []
+    tooling_snapshot = tooling_snapshot if isinstance(tooling_snapshot, dict) else {}
+    tool_catalog = tooling_snapshot.get("tool_catalog", {}) if isinstance(tooling_snapshot.get("tool_catalog", {}), dict) else {}
+    tool_rows = tool_catalog.get("tools", []) if isinstance(tool_catalog.get("tools", []), list) else []
+    tool_bindings = tooling_snapshot.get("tool_bindings", []) if isinstance(tooling_snapshot.get("tool_bindings", []), list) else []
+    tool_readiness = tooling_snapshot.get("tool_readiness", []) if isinstance(tooling_snapshot.get("tool_readiness", []), list) else []
     _write_json(_org_version_blueprint_path(company_root, org_version_id), blueprint)
     _write_json(org_version_root / "skill-catalog.json", skill_catalog)
     _write_json(org_version_root / "tool-gates.json", {"tool_gates": tool_gates})
+    if tool_rows:
+        _write_json(org_version_root / "tool-catalog.json", {"tools": tool_rows})
+    if tool_bindings:
+        _write_json(org_version_root / "tool-bindings.json", {"tool_bindings": tool_bindings})
+        _write_json(company_root / "runtime" / "tool-bindings.json", {"tool_bindings": tool_bindings})
+    if tool_readiness:
+        _write_json(org_version_root / "tool-readiness.json", {"tool_readiness": tool_readiness})
+        _write_json(company_root / "runtime" / "tool-readiness.json", {"tool_readiness": tool_readiness})
+    if tool_rows and tool_bindings and tool_readiness:
+        _write_generated_tool_definition_files(
+            company_root,
+            tool_rows=tool_rows,
+            binding_rows=tool_bindings,
+            readiness_rows=tool_readiness,
+        )
+
+
+def _tool_catalog_identity(row: dict[str, Any]) -> dict[str, Any]:
+    return {
+        "id": str(row.get("id", "")).strip(),
+        "source_tool_id": str(row.get("source_tool_id", "")).strip(),
+        "selected_family": str(row.get("selected_family", "")).strip(),
+        "kind": str(row.get("kind", "")).strip(),
+        "summary": str(row.get("summary", "")).strip(),
+        "capabilities": _ordered_string_list(row.get("capabilities")),
+        "required_runtime": _ordered_string_list(row.get("required_runtime")),
+        "required_credentials": _ordered_string_list(row.get("required_credentials")),
+        "strategy": str(row.get("strategy", "")).strip(),
+        "source_type": str(row.get("source_type", "")).strip(),
+        "source_id": str(row.get("source_id", "")).strip(),
+    }
+
+
+def _rows_by_tool_id(rows: Any, *, key: str) -> dict[str, dict[str, Any]]:
+    if not isinstance(rows, list):
+        return {}
+    return {
+        str(row.get(key, "")).strip(): dict(row)
+        for row in rows
+        if isinstance(row, dict) and str(row.get(key, "")).strip()
+    }
+
+
+def _sync_tool_catalog_runtime_state(
+    tool_rows: list[dict[str, Any]],
+    *,
+    binding_rows: list[dict[str, Any]],
+    readiness_rows: list[dict[str, Any]],
+) -> list[dict[str, Any]]:
+    binding_by_tool = _rows_by_tool_id(binding_rows, key="tool_id")
+    readiness_by_tool = _rows_by_tool_id(readiness_rows, key="tool_id")
+    synced_rows: list[dict[str, Any]] = []
+    for raw_row in tool_rows:
+        if not isinstance(raw_row, dict):
+            continue
+        row = dict(raw_row)
+        tool_id = str(row.get("id", "")).strip()
+        if not tool_id:
+            continue
+        binding = binding_by_tool.get(tool_id, {})
+        readiness = readiness_by_tool.get(tool_id, {})
+        missing_requirements = _stable_unique_ids(
+            _string_list(binding.get("missing_requirements"))
+            + _string_list(readiness.get("missing_requirements"))
+        )
+        row["missing_requirements"] = missing_requirements
+        readiness_status = str(readiness.get("status", row.get("readiness", ""))).strip()
+        if readiness_status:
+            row["readiness"] = readiness_status
+        validation_status = str(readiness.get("validation_status", row.get("validation_status", ""))).strip()
+        if validation_status:
+            row["validation_status"] = validation_status
+        provenance = dict(row.get("provenance", {})) if isinstance(row.get("provenance", {}), dict) else {}
+        binding_target = str(binding.get("binding_target", "")).strip()
+        if binding_target:
+            provenance["binding_target"] = binding_target
+        binding_state = str(binding.get("binding_state", "")).strip()
+        if binding_state:
+            provenance["binding_state"] = binding_state
+        if provenance:
+            row["provenance"] = provenance
+        synced_rows.append(row)
+    return synced_rows
+
+
+def _resolved_reorg_tooling_snapshot(
+    *,
+    company_root: Path,
+    blueprint: dict[str, Any],
+    base_tooling: dict[str, Any] | None = None,
+) -> dict[str, Any]:
+    from .tool_catalog import default_tool_bindings, default_tool_readiness, materialize_tool_runtime
+
+    tool_catalog = blueprint.get("tool_catalog", {}) if isinstance(blueprint.get("tool_catalog", {}), dict) else {}
+    blueprint_tool_rows = tool_catalog.get("tools", []) if isinstance(tool_catalog.get("tools", []), list) else []
+    if not blueprint_tool_rows:
+        return {
+            "tool_catalog": {"tools": []},
+            "tool_bindings": [],
+            "tool_readiness": [],
+        }
+
+    base_tooling = base_tooling if isinstance(base_tooling, dict) else {}
+    base_tool_catalog = base_tooling.get("tool_catalog", {}) if isinstance(base_tooling.get("tool_catalog", {}), dict) else {}
+    base_tool_rows = base_tool_catalog.get("tools", []) if isinstance(base_tool_catalog.get("tools", []), list) else []
+    blueprint_tool_by_id = _rows_by_tool_id(blueprint_tool_rows, key="id")
+    base_tool_by_id = _rows_by_tool_id(base_tool_rows, key="id")
+    tool_order = [tool_id for tool_id in blueprint_tool_by_id]
+    catalog_matches_base = (
+        bool(base_tool_by_id)
+        and set(base_tool_by_id) == set(blueprint_tool_by_id)
+        and all(
+            _tool_catalog_identity(base_tool_by_id[tool_id]) == _tool_catalog_identity(blueprint_tool_by_id[tool_id])
+            for tool_id in tool_order
+        )
+    )
+
+    if catalog_matches_base:
+        tool_rows = [dict(base_tool_by_id[tool_id]) for tool_id in tool_order]
+        base_binding_by_tool = _rows_by_tool_id(base_tooling.get("tool_bindings", []), key="tool_id")
+        base_readiness_by_tool = _rows_by_tool_id(base_tooling.get("tool_readiness", []), key="tool_id")
+        tool_bindings = [
+            dict(base_binding_by_tool[tool_id])
+            for tool_id in tool_order
+            if tool_id in base_binding_by_tool
+        ]
+        tool_readiness = [
+            dict(base_readiness_by_tool[tool_id])
+            for tool_id in tool_order
+            if tool_id in base_readiness_by_tool
+        ]
+    else:
+        tool_rows, tool_bindings, tool_readiness = materialize_tool_runtime(
+            blueprint_tool_rows,
+            repo_root=_repo_root_for_validation(),
+            company_root=company_root,
+            validated_at_utc=_utc_now_iso(),
+        )
+
+    blueprint_binding_rows = blueprint.get("tool_bindings", []) if isinstance(blueprint.get("tool_bindings", []), list) else []
+    blueprint_readiness_rows = blueprint.get("tool_readiness", []) if isinstance(blueprint.get("tool_readiness", []), list) else []
+    default_binding_by_tool = _rows_by_tool_id(default_tool_bindings(blueprint_tool_rows), key="tool_id")
+    default_readiness_by_tool = _rows_by_tool_id(default_tool_readiness(blueprint_tool_rows), key="tool_id")
+    blueprint_binding_by_tool = _rows_by_tool_id(blueprint_binding_rows, key="tool_id")
+    blueprint_readiness_by_tool = _rows_by_tool_id(blueprint_readiness_rows, key="tool_id")
+    explicit_binding_overrides = bool(blueprint_binding_by_tool) and blueprint_binding_by_tool != default_binding_by_tool
+    explicit_readiness_overrides = bool(blueprint_readiness_by_tool) and blueprint_readiness_by_tool != default_readiness_by_tool
+
+    if explicit_binding_overrides or explicit_readiness_overrides:
+        binding_by_tool = _rows_by_tool_id(tool_bindings, key="tool_id")
+        readiness_by_tool = _rows_by_tool_id(tool_readiness, key="tool_id")
+        for tool_id, row in blueprint_binding_by_tool.items():
+            if tool_id in blueprint_tool_by_id:
+                binding_by_tool[tool_id] = {**binding_by_tool.get(tool_id, {}), **row}
+        for tool_id, row in blueprint_readiness_by_tool.items():
+            if tool_id in blueprint_tool_by_id:
+                readiness_by_tool[tool_id] = {**readiness_by_tool.get(tool_id, {}), **row}
+        tool_bindings = [
+            dict(binding_by_tool[tool_id])
+            for tool_id in tool_order
+            if tool_id in binding_by_tool
+        ]
+        tool_readiness = [
+            dict(readiness_by_tool[tool_id])
+            for tool_id in tool_order
+            if tool_id in readiness_by_tool
+        ]
+
+    tool_rows = _sync_tool_catalog_runtime_state(
+        tool_rows,
+        binding_rows=tool_bindings,
+        readiness_rows=tool_readiness,
+    )
+    return {
+        "tool_catalog": {"tools": tool_rows},
+        "tool_bindings": tool_bindings,
+        "tool_readiness": tool_readiness,
+    }
 
 
 def _generated_agent_docs_payload(role_charters: list[dict[str, Any]]) -> list[dict[str, Any]]:
@@ -3785,6 +3971,7 @@ def _preserved_reorg_skill_policy(
     blueprint: dict[str, Any],
     skill_row: dict[str, Any],
     generated_gate_row: dict[str, Any],
+    available_tool_ids: set[str],
 ) -> tuple[dict[str, Any], dict[str, Any]]:
     existing_skill_rows = blueprint.get("skill_catalog", {}).get("skills", []) if isinstance(blueprint.get("skill_catalog", {}), dict) else []
     if not isinstance(existing_skill_rows, list):
@@ -3824,9 +4011,37 @@ def _preserved_reorg_skill_policy(
             else _tool_policy_snapshot_from_gate(existing_gate_row) if isinstance(existing_gate_row, dict) and existing_gate_row else {}
         )
     )
-    merged_policy = {**generated_policy, **preserved_policy}
+    filtered_preserved_policy = {
+        **preserved_policy,
+        "allowed_tool_ids": [
+            tool_id
+            for tool_id in _ordered_string_list(preserved_policy.get("allowed_tool_ids"))
+            if not available_tool_ids or tool_id in available_tool_ids
+        ],
+        "required_tool_ids": [
+            tool_id
+            for tool_id in _ordered_string_list(preserved_policy.get("required_tool_ids"))
+            if not available_tool_ids or tool_id in available_tool_ids
+        ],
+        "prohibited_tool_ids": [
+            tool_id
+            for tool_id in _ordered_string_list(preserved_policy.get("prohibited_tool_ids"))
+            if not available_tool_ids or tool_id in available_tool_ids
+        ],
+    }
+    if not filtered_preserved_policy["allowed_tool_ids"]:
+        filtered_preserved_policy.pop("allowed_tool_ids", None)
+    if not filtered_preserved_policy["required_tool_ids"]:
+        filtered_preserved_policy.pop("required_tool_ids", None)
+    if not filtered_preserved_policy["prohibited_tool_ids"]:
+        filtered_preserved_policy.pop("prohibited_tool_ids", None)
+    merged_policy = {**generated_policy, **filtered_preserved_policy}
     preferred_tool_ids = (
-        _ordered_string_list(existing_gate_row.get("preferred_tool_ids"))
+        [
+            tool_id
+            for tool_id in _ordered_string_list(existing_gate_row.get("preferred_tool_ids"))
+            if not available_tool_ids or tool_id in available_tool_ids
+        ]
         if isinstance(existing_gate_row, dict) and existing_gate_row
         else _ordered_string_list(generated_gate_row.get("preferred_tool_ids"))
     )
@@ -3871,6 +4086,11 @@ def _rebuild_reorg_blueprint(
     from .company_builder import build_company_tool_gates
 
     rebuilt_tool_gates = build_company_tool_gates(normalized_skill_rows, tool_rows)
+    available_tool_ids = {
+        str(row.get("id", "")).strip()
+        for row in tool_rows
+        if isinstance(row, dict) and str(row.get("id", "")).strip()
+    }
     tool_gate_by_skill = {
         str(row.get("skill_id", "")).strip(): row
         for row in rebuilt_tool_gates
@@ -3883,6 +4103,7 @@ def _rebuild_reorg_blueprint(
             blueprint=blueprint,
             skill_row=row,
             generated_gate_row=generated_gate_row,
+            available_tool_ids=available_tool_ids,
         )
         row["tool_gate_id"] = str(merged_gate_row.get("tool_gate_id", "")).strip()
         row["tool_policy"] = merged_policy
@@ -4715,6 +4936,8 @@ def apply_reorg(
     proposal_id: str,
     actor: str,
 ) -> dict[str, Any]:
+    from .migration_adapter import _tool_runtime_payload
+
     payload = _reorg_proposals(ctx)
     proposal = payload["proposals"].get(proposal_id)
     if not isinstance(proposal, dict):
@@ -4738,9 +4961,15 @@ def apply_reorg(
         proposed_skill_catalog = {"skills": []}
 
     _ensure_org_history_seed(ctx)
+    current_tooling_snapshot = _tool_runtime_payload(company_root, current_org_version_id)
     proposed_blueprint = _rebuild_reorg_blueprint(
         proposed_blueprint,
         skill_catalog=proposed_skill_catalog,
+    )
+    proposed_tooling_snapshot = _resolved_reorg_tooling_snapshot(
+        company_root=company_root,
+        blueprint=proposed_blueprint,
+        base_tooling=current_tooling_snapshot,
     )
     _validate_reorg_snapshot(
         company_root=company_root,
@@ -4753,6 +4982,7 @@ def apply_reorg(
         org_version_id=proposed_org_version_id,
         blueprint=proposed_blueprint,
         skill_catalog=proposed_skill_catalog,
+        tooling_snapshot=proposed_tooling_snapshot,
     )
     _write_json(company_root / "blueprint.json", proposed_blueprint)
     _write_generated_definitions(company_root, proposed_blueprint)
@@ -4850,6 +5080,8 @@ def rollback_reorg(
     actor: str,
     rationale: str,
 ) -> dict[str, Any]:
+    from .migration_adapter import _tool_runtime_payload
+
     payload = _reorg_proposals(ctx)
     proposal = payload["proposals"].get(proposal_id)
     if not isinstance(proposal, dict):
@@ -4870,11 +5102,24 @@ def rollback_reorg(
         restore_blueprint,
         skill_catalog=restore_skill_catalog,
     )
+    restore_tooling_snapshot = _resolved_reorg_tooling_snapshot(
+        company_root=company_root,
+        blueprint=restore_blueprint,
+        base_tooling=(
+            _tool_runtime_payload(company_root, restore_org_version_id)
+            if (
+                (company_root / "org-versions" / restore_org_version_id / "tool-bindings.json").exists()
+                and (company_root / "org-versions" / restore_org_version_id / "tool-readiness.json").exists()
+            )
+            else None
+        ),
+    )
     _persist_org_version_snapshot(
         company_root,
         org_version_id=rollback_org_version_id,
         blueprint=restore_blueprint,
         skill_catalog=restore_skill_catalog,
+        tooling_snapshot=restore_tooling_snapshot,
     )
     _write_json(company_root / "blueprint.json", restore_blueprint)
     _write_generated_definitions(company_root, restore_blueprint)

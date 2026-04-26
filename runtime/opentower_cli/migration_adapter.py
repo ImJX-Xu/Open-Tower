@@ -539,13 +539,29 @@ def _tool_gates_path(company_root: Path, org_version_id: str | None = None) -> P
     return company_root / "compatibility" / "tool-gates.json"
 
 
+def _tool_bindings_path(company_root: Path, org_version_id: str | None = None) -> Path:
+    active_version_id = _resolved_org_version_id(company_root, org_version_id)
+    native_bindings = company_root / "org-versions" / active_version_id / "tool-bindings.json"
+    if native_bindings.exists():
+        return native_bindings
+    return company_root / "runtime" / "tool-bindings.json"
+
+
+def _tool_readiness_path(company_root: Path, org_version_id: str | None = None) -> Path:
+    active_version_id = _resolved_org_version_id(company_root, org_version_id)
+    native_readiness = company_root / "org-versions" / active_version_id / "tool-readiness.json"
+    if native_readiness.exists():
+        return native_readiness
+    return company_root / "runtime" / "tool-readiness.json"
+
+
 def _tool_runtime_payload(company_root: Path, org_version_id: str | None = None) -> dict[str, Any]:
     tool_catalog_path = _tool_catalog_path(company_root, org_version_id)
     tool_gates_path = _tool_gates_path(company_root, org_version_id)
     tool_catalog = _read_json(tool_catalog_path) if tool_catalog_path.exists() else {"tools": []}
     tool_gates_payload = _read_json(tool_gates_path) if tool_gates_path.exists() else {"tool_gates": []}
-    bindings_path = company_root / "runtime" / "tool-bindings.json"
-    readiness_path = company_root / "runtime" / "tool-readiness.json"
+    bindings_path = _tool_bindings_path(company_root, org_version_id)
+    readiness_path = _tool_readiness_path(company_root, org_version_id)
     binding_payload = _read_json(bindings_path) if bindings_path.exists() else {"tool_bindings": []}
     readiness_payload = _read_json(readiness_path) if readiness_path.exists() else {"tool_readiness": []}
     tool_bindings = binding_payload.get("tool_bindings", [])

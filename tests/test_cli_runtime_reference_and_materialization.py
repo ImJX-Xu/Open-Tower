@@ -748,6 +748,141 @@ def test_apply_reorg_persists_updated_tool_gate_snapshot(tmp_path) -> None:
     assert reloaded_gate["prohibited_capabilities"] == custom_policy["prohibited_tool_capabilities"]
 
 
+def test_reorg_tool_replacement_drops_stale_policy_ids_and_persists_runtime_tooling(tmp_path) -> None:
+    root = repo_root()
+    instance_root, instance_company, instance_skills = create_generated_instance(
+        root=root,
+        tmp_path=tmp_path,
+        company_name="Reorg Tool Replacement Forge",
+    )
+    complete_reviewed_run_in_instance(
+        root=root,
+        tmp_path=tmp_path,
+        instance_root=instance_root,
+        instance_company=instance_company,
+        instance_skills=instance_skills,
+        objective="Seed scorecard evidence before tool replacement reorg",
+        skill_id=instance_skills["skills"][0]["id"],
+    )
+    blueprint_path = instance_root / "org-versions" / "v1" / "blueprint.json"
+    blueprint_payload = json.loads(blueprint_path.read_text(encoding="utf-8"))
+    current_org = load_or_init_kernel(instance_runtime_layout(instance_root), instance_company)
+    current_org_shape = json.loads(current_org.view_path("org_shape_record").read_text(encoding="utf-8"))["records"]["org-shape-current"]
+
+    old_tool_id = next(
+        row["id"]
+        for row in instance_company["tooling"]["tool_catalog"]["tools"]
+        if row["kind"] == "workspace_io"
+    )
+    replacement_tool_id = f"{old_tool_id}-replacement"
+    runtime_binding = next(row for row in instance_company["tooling"]["tool_bindings"] if row["tool_id"] == old_tool_id)
+    runtime_readiness = next(row for row in instance_company["tooling"]["tool_readiness"] if row["tool_id"] == old_tool_id)
+
+    replacement_tool_catalog = []
+    for row in blueprint_payload["tool_catalog"]["tools"]:
+        updated_row = dict(row)
+        if row["id"] == old_tool_id:
+            updated_row["id"] = replacement_tool_id
+        replacement_tool_catalog.append(updated_row)
+    replacement_tool_bindings = []
+    for row in blueprint_payload["tool_bindings"]:
+        if row["tool_id"] == old_tool_id:
+            replacement_tool_bindings.append(
+                {
+                    **runtime_binding,
+                    "tool_id": replacement_tool_id,
+                    "binding_id": f"{replacement_tool_id}-binding",
+                }
+            )
+        else:
+            replacement_tool_bindings.append(dict(row))
+    replacement_tool_readiness = []
+    for row in blueprint_payload["tool_readiness"]:
+        if row["tool_id"] == old_tool_id:
+            replacement_tool_readiness.append(
+                {
+                    **runtime_readiness,
+                    "tool_id": replacement_tool_id,
+                }
+            )
+        else:
+            replacement_tool_readiness.append(dict(row))
+
+    proposal = propose_reorg(
+        current_org,
+        actor="tool-replacement-analyst",
+        change_type="tooling_replace",
+        rationale="Replace a governed tool id and persist the updated tooling runtime snapshot.",
+        expected_kpi_impact={"quality_pass_rate_delta": 0.02},
+        rollback_plan={"steps": ["restore previous org snapshot"]},
+        changes={
+            "org_graph": current_org_shape["data"]["org_graph"],
+            "role_charters": current_org_shape["data"]["role_charters"],
+            "decision_rights": current_org_shape["data"]["decision_rights"],
+            "blueprint_overrides": {
+                "tool_catalog": {"tools": replacement_tool_catalog},
+                "tool_bindings": replacement_tool_bindings,
+                "tool_readiness": replacement_tool_readiness,
+            },
+        },
+        evidence_scope_type="company",
+    )
+
+    assert all(
+        old_tool_id not in row["allowed_tool_ids"]
+        and old_tool_id not in row["required_tool_ids"]
+        and old_tool_id not in row["prohibited_tool_ids"]
+        for row in proposal["proposed_blueprint"]["tool_gates"]
+    )
+    assert all(
+        old_tool_id not in row["tool_policy"].get("allowed_tool_ids", [])
+        and old_tool_id not in row["tool_policy"].get("required_tool_ids", [])
+        and old_tool_id not in row["tool_policy"].get("prohibited_tool_ids", [])
+        for row in proposal["proposed_skill_catalog"]["skills"]
+        if isinstance(row.get("tool_policy"), dict)
+    )
+
+    review_reorg_with_evidence(
+        current_org,
+        proposal=proposal,
+        reviewer="tool-replacement-reviewer",
+        rationale="Approve tool replacement runtime persistence coverage.",
+        approve=True,
+    )
+    applied = apply_reorg(current_org, proposal_id=proposal["proposal_id"], actor="tool-replacement-operator")
+    assert applied["status"] == "applied"
+
+    persisted_tool_catalog = json.loads((instance_root / "org-versions" / "v2" / "tool-catalog.json").read_text(encoding="utf-8"))
+    persisted_tool_bindings = json.loads((instance_root / "org-versions" / "v2" / "tool-bindings.json").read_text(encoding="utf-8"))
+    persisted_tool_readiness = json.loads((instance_root / "org-versions" / "v2" / "tool-readiness.json").read_text(encoding="utf-8"))
+    active_tool_bindings = json.loads((instance_root / "runtime" / "tool-bindings.json").read_text(encoding="utf-8"))
+    active_tool_readiness = json.loads((instance_root / "runtime" / "tool-readiness.json").read_text(encoding="utf-8"))
+
+    assert replacement_tool_id in {row["id"] for row in persisted_tool_catalog["tools"]}
+    assert old_tool_id not in {row["id"] for row in persisted_tool_catalog["tools"]}
+    assert replacement_tool_id in {row["tool_id"] for row in persisted_tool_bindings["tool_bindings"]}
+    assert old_tool_id not in {row["tool_id"] for row in persisted_tool_bindings["tool_bindings"]}
+    assert replacement_tool_id in {row["tool_id"] for row in persisted_tool_readiness["tool_readiness"]}
+    assert old_tool_id not in {row["tool_id"] for row in persisted_tool_readiness["tool_readiness"]}
+    assert replacement_tool_id in {row["tool_id"] for row in active_tool_bindings["tool_bindings"]}
+    assert replacement_tool_id in {row["tool_id"] for row in active_tool_readiness["tool_readiness"]}
+    assert (instance_root / "generated" / "tools" / f"{replacement_tool_id}.json").exists()
+
+    reloaded_company, reloaded_skills = load_materialized_company_runtime(instance_root, repo_root=root)
+    assert replacement_tool_id in {row["id"] for row in reloaded_company["tooling"]["tool_catalog"]["tools"]}
+    assert old_tool_id not in {row["id"] for row in reloaded_company["tooling"]["tool_catalog"]["tools"]}
+    assert replacement_tool_id in {row["tool_id"] for row in reloaded_company["tooling"]["tool_bindings"]}
+    assert replacement_tool_id in {row["tool_id"] for row in reloaded_company["tooling"]["tool_readiness"]}
+    assert replacement_tool_id in {row["tool_id"] for row in reloaded_company["tooling"]["tool_definitions"]}
+    assert all(
+        old_tool_id not in row["tool_policy"].get("allowed_tool_ids", [])
+        and old_tool_id not in row["tool_policy"].get("required_tool_ids", [])
+        and old_tool_id not in row["tool_policy"].get("prohibited_tool_ids", [])
+        for row in reloaded_skills["skills"]
+        if isinstance(row.get("tool_policy"), dict)
+    )
+
+
 def test_tooling_remediation_cli_refreshes_candidates_with_policy_snapshots(tmp_path, monkeypatch, capsys) -> None:
     monkeypatch.setattr(cli_mod, "_repo_root", lambda: repo_root())
     root = repo_root()
