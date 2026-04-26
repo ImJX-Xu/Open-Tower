@@ -855,6 +855,101 @@ def test_execute_workflow_blocks_when_required_live_tool_probe_is_unsupported(tm
     )
 
 
+def test_execute_workflow_strict_runs_ignore_unsupported_kinds_when_supported_probes_succeed(tmp_path) -> None:
+    class FakeClient:
+        def __init__(self) -> None:
+            self.calls = 0
+
+        def create_message(self, *, system: str, user_text: str, model: str | None = None, max_tokens: int = 1400, temperature: float = 0.2):
+            self.calls += 1
+            return AnthropicMessageResponse(
+                id=f"msg-tooling-live-probe-mixed-{self.calls}",
+                model=model or "claude-sonnet-4-20250514",
+                text=f"Summary\n\nmixed live probe turn {self.calls}",
+                stop_reason="end_turn",
+                usage={"input_tokens": 60, "output_tokens": 25},
+                raw={},
+            )
+
+    root = repo_root()
+    instance_root, instance_company, instance_skills = create_generated_instance(
+        root=root,
+        tmp_path=tmp_path,
+        company_name="Strict Mixed Probe Forge",
+    )
+    base_skill = instance_skills["skills"][0]
+    probeable_tool_id = next(
+        row["id"]
+        for row in instance_company["tooling"]["tool_catalog"]["tools"]
+        if row["kind"] == "workspace_io"
+    )
+    unsupported_tool_id = next(
+        row["id"]
+        for row in instance_company["tooling"]["tool_catalog"]["tools"]
+        if row["kind"] in {"shell", "editor", "search", "analysis", "browser"}
+    )
+    skill_cfg = {
+        **base_skill,
+        "tool_policy": {
+            "execution_mode": "required",
+            "allowed_tool_ids": [probeable_tool_id, unsupported_tool_id],
+            "preferred_tool_ids": [],
+            "required_tool_ids": [probeable_tool_id, unsupported_tool_id],
+            "prohibited_tool_ids": [],
+            "required_tool_capabilities": [],
+            "prohibited_tool_capabilities": [],
+            "allow_degraded_tools": False,
+        },
+    }
+    layout = instance_runtime_layout(instance_root)
+    dispatch_result = dispatch(
+        company_cfg=instance_company,
+        skills_cfg={"skills": [skill_cfg]},
+        department=skill_cfg["department"],
+        skill_id=skill_cfg["id"],
+        objective="Require mixed probeable and unsupported strict tools",
+        root=root,
+        runtime_layout=layout,
+    )
+    execute_workflow(
+        repo_root=root,
+        company_cfg=instance_company,
+        skill_cfg=skill_cfg,
+        department=skill_cfg["department"],
+        objective="Require mixed probeable and unsupported strict tools",
+        run_id=dispatch_result.run_id,
+        client=FakeClient(),
+        runtime_layout=layout,
+    )
+
+    ctx = load_or_init_kernel(layout, instance_company)
+    run_record = json.loads(ctx.view_path("run_outcome").read_text(encoding="utf-8"))["records"][f"run-{dispatch_result.run_id}"]
+    assert run_record["data"]["completion_state"] != "blocked"
+    assert run_record["data"]["tooling_status"] == "ready"
+    assert all(session["live_execution_status"] == "executed" for session in run_record["data"]["tooling_sessions"])
+
+    output_records = json.loads(ctx.view_path("tool_output_record").read_text(encoding="utf-8"))["records"]
+    assert output_records
+    assert all(record["data"]["status"] == "ready" for record in output_records.values())
+    assert all(
+        any(
+            result["tool_id"] == probeable_tool_id
+            and result["status"] == "executed"
+            for result in record["data"]["live_tool_results"]
+        )
+        for record in output_records.values()
+    )
+    assert all(
+        any(
+            result["tool_id"] == unsupported_tool_id
+            and result["status"] == "skipped"
+            and result["reason"] == "unsupported_live_probe_kind"
+            for result in record["data"]["live_tool_results"]
+        )
+        for record in output_records.values()
+    )
+
+
 def test_execute_live_tool_result_errors_for_missing_local_targets(tmp_path) -> None:
     from opentower_cli import tool_broker as tool_broker_mod
 
@@ -909,6 +1004,90 @@ def test_execute_live_tool_result_normalizes_windows_binding_targets() -> None:
     assert workspace_result["binding_target"] == root_posix
     assert vcs_result["status"] == "executed"
     assert vcs_result["binding_target"] == root_posix
+
+
+def test_execute_workflow_resolves_relative_live_targets_from_company_root(tmp_path) -> None:
+    class FakeClient:
+        def __init__(self) -> None:
+            self.calls = 0
+
+        def create_message(self, *, system: str, user_text: str, model: str | None = None, max_tokens: int = 1400, temperature: float = 0.2):
+            self.calls += 1
+            return AnthropicMessageResponse(
+                id=f"msg-tooling-relative-target-{self.calls}",
+                model=model or "claude-sonnet-4-20250514",
+                text=f"Summary\n\nrelative target turn {self.calls}",
+                stop_reason="end_turn",
+                usage={"input_tokens": 60, "output_tokens": 25},
+                raw={},
+            )
+
+    root = repo_root()
+    instance_root, instance_company, instance_skills = create_generated_instance(
+        root=root,
+        tmp_path=tmp_path,
+        company_name="Relative Live Target Forge",
+    )
+    workspace_tool = next(
+        row for row in instance_company["tooling"]["tool_catalog"]["tools"]
+        if row["kind"] == "workspace_io"
+    )
+    tool_id = workspace_tool["id"]
+    relative_target = Path("relative-live-workspace")
+    (instance_root / relative_target).mkdir(parents=True, exist_ok=True)
+    definition = next(row for row in instance_company["tooling"]["tool_definitions"] if row["tool_id"] == tool_id)
+    binding = next(row for row in instance_company["tooling"]["tool_bindings"] if row["tool_id"] == tool_id)
+    binding["binding_target"] = relative_target.as_posix()
+    definition["binding"]["binding_target"] = relative_target.as_posix()
+
+    base_skill = instance_skills["skills"][0]
+    skill_cfg = {
+        **base_skill,
+        "tool_policy": {
+            "execution_mode": "best_effort",
+            "allow_degraded_tools": False,
+            "allowed_tool_ids": [tool_id],
+            "required_tool_ids": [],
+            "prohibited_tool_ids": [],
+            "required_tool_capabilities": [],
+            "prohibited_tool_capabilities": [],
+        },
+    }
+    layout = instance_runtime_layout(instance_root)
+    dispatch_result = dispatch(
+        company_cfg=instance_company,
+        skills_cfg={"skills": [skill_cfg]},
+        department=skill_cfg["department"],
+        skill_id=skill_cfg["id"],
+        objective="Resolve relative live targets from the company root",
+        root=root,
+        runtime_layout=layout,
+    )
+    execute_workflow(
+        repo_root=root,
+        company_cfg=instance_company,
+        skill_cfg=skill_cfg,
+        department=skill_cfg["department"],
+        objective="Resolve relative live targets from the company root",
+        run_id=dispatch_result.run_id,
+        client=FakeClient(),
+        runtime_layout=layout,
+    )
+
+    ctx = load_or_init_kernel(layout, instance_company)
+    output_records = json.loads(ctx.view_path("tool_output_record").read_text(encoding="utf-8"))["records"]
+    assert output_records
+    expected_target = (instance_root / relative_target).resolve().as_posix()
+    assert all(record["data"]["status"] == "ready" for record in output_records.values())
+    assert all(
+        any(
+            result["tool_id"] == tool_id
+            and result["status"] == "executed"
+            and result["binding_target"] == expected_target
+            for result in record["data"]["live_tool_results"]
+        )
+        for record in output_records.values()
+    )
 
 
 def test_execute_workflow_skips_live_probe_for_allowed_degraded_tool(tmp_path) -> None:

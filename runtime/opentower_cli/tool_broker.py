@@ -157,7 +157,7 @@ def _git_probe(path: Path) -> dict[str, Any]:
     }
 
 
-def _execute_live_tool_result(row: dict[str, Any]) -> dict[str, Any]:
+def _execute_live_tool_result(row: dict[str, Any], *, root: Path | None = None) -> dict[str, Any]:
     tool_id = str(row.get("tool_id", "")).strip()
     kind = str(row.get("kind", "")).strip()
     binding_target = str(row.get("binding_target", "")).strip()
@@ -179,7 +179,7 @@ def _execute_live_tool_result(row: dict[str, Any]) -> dict[str, Any]:
             "reason": "binding_target_missing",
             "summary": "Skipped live probe because the binding target is missing.",
         }
-    target_path = path_from_user_input(binding_target).expanduser().resolve()
+    target_path = path_from_user_input(binding_target, root=root).expanduser().resolve()
     if kind == "workspace_io":
         if not target_path.exists():
             return {
@@ -248,7 +248,7 @@ def _execute_live_tool_result(row: dict[str, Any]) -> dict[str, Any]:
     }
 
 
-def _live_tool_results(resolution: dict[str, Any]) -> list[dict[str, Any]]:
+def _live_tool_results(resolution: dict[str, Any], *, root: Path | None = None) -> list[dict[str, Any]]:
     rows = resolution.get("allowed_tools", [])
     if not isinstance(rows, list):
         return []
@@ -272,7 +272,7 @@ def _live_tool_results(resolution: dict[str, Any]) -> list[dict[str, Any]]:
             results.append(skipped_result)
             continue
         try:
-            live_result = _execute_live_tool_result(row)
+            live_result = _execute_live_tool_result(row, root=root)
         except Exception as exc:
             live_result = {
                 "tool_id": tool_id,
@@ -598,7 +598,10 @@ def broker_tooling_turn(
         resolution["quota_reason"] = quota_reason
     live_tool_results: list[dict[str, Any]] = []
     if str(resolution.get("status", "")).strip() != "blocked":
-        live_tool_results = _live_tool_results(resolution)
+        live_tool_results = _live_tool_results(
+            resolution,
+            root=layout.company_root or layout.root,
+        )
     resolution["live_tool_results"] = live_tool_results
     resolution["live_execution_status"] = (
         "not_applicable"
@@ -640,18 +643,9 @@ def broker_tooling_turn(
     execution_mode = str(resolution.get("policy", {}).get("execution_mode", "")).strip().lower()
     strict_execution_mode = execution_mode in {"required", "strict", "must_use"}
     strict_skipped_tool_ids: list[str] = []
-    if strict_execution_mode:
-        single_live_probe_path = len(live_probe_candidate_tool_ids) == 1
-        all_live_probe_tools_required = bool(live_probe_candidate_tool_ids) and set(live_probe_candidate_tool_ids).issubset(required_tool_ids)
-        if single_live_probe_path or all_live_probe_tools_required:
-            if resolution["executed_tool_ids"]:
-                strict_skipped_tool_ids = [
-                    tool_id
-                    for tool_id in live_probe_skipped_tool_ids
-                    if tool_id in live_probe_candidate_tool_ids
-                ]
-            else:
-                strict_skipped_tool_ids = list(live_probe_skipped_tool_ids)
+    single_live_probe_path = len(live_probe_candidate_tool_ids) == 1
+    if strict_execution_mode and single_live_probe_path and not resolution["executed_tool_ids"]:
+        strict_skipped_tool_ids = list(live_probe_skipped_tool_ids)
     live_probe_failed_tool_ids = _stable_unique_strings(
         live_probe_error_tool_ids
         + strict_skipped_tool_ids
