@@ -138,7 +138,7 @@
       "missing_requirements": [],
       "provenance": {
         "binding_state": "bound",
-        "binding_target": "D:/Code/opentowerBE",
+        "binding_target": "D:/Code/opentower/backend",
         "builder": "tool_catalog.build_family_tool_catalog",
         "catalog_kind": "analysis",
         "company_id": "finance-company",

@@ -215,9 +215,9 @@
 ```json
 {
   "status": "ok",
-  "repo_root": "D:/Code/opentowerBE",
+  "repo_root": "D:/Code/opentower/backend",
   "mode": "instance",
-  "default_company_root": "D:/Code/opentowerBE/production/companies/demo",
+  "default_company_root": "D:/Code/opentower/backend/production/companies/demo",
   "company": {
     "name": "OpenTower Demo",
     "family": "interactive_product_studio",
@@ -267,7 +267,7 @@
       "skill_id": "game-core-loop-spec",
       "phase": "design",
       "review_status": "pending_review",
-      "company_root": "D:/Code/opentowerBE/production/companies/demo",
+      "company_root": "D:/Code/opentower/backend/production/companies/demo",
       "created_at": "2026-04-23T12:00:00Z",
       "updated_at": "2026-04-23T12:02:00Z",
       "artifact_count": 3,

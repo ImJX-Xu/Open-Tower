@@ -4,7 +4,7 @@
   "company_name": "Drama Division",
   "compatibility_mode": "legacy_department_seed",
   "created_at_utc": "2026-04-27T05:17:58.924916+00:00",
-  "instance_root": "D:/Code/opentowerBE/production/companies/drama-company",
+  "instance_root": "D:/Code/opentower/backend/production/companies/drama-company",
   "lifecycle_state": "active",
   "selected_family": "narrative_content_studio",
   "source_configs": [

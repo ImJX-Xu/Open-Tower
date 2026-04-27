@@ -39,13 +39,13 @@
     {
       "binding_id": "finance-company-spreadsheet-sql-binding",
       "binding_state": "bound",
-      "binding_target": "D:/Code/opentowerBE",
+      "binding_target": "D:/Code/opentower/backend",
       "discovery_candidate_id": "",
       "installation_hints": [],
       "last_validated_at": "2026-04-27T05:17:58.817554+00:00",
       "missing_requirements": [],
       "notes": [
-        "local_workspace=D:/Code/opentowerBE/production/companies/finance-company"
+        "local_workspace=D:/Code/opentower/backend/production/companies/finance-company"
       ],
       "provider_id": "",
       "remote_probe_status": "",

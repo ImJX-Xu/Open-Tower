@@ -15,7 +15,7 @@
       "missing_requirements": [],
       "provenance": {
         "binding_state": "bound",
-        "binding_target": "D:/Code/opentowerBE",
+        "binding_target": "D:/Code/opentower/backend",
         "builder": "tool_catalog.build_family_tool_catalog",
         "catalog_kind": "workspace_io",
         "company_id": "game-company",
@@ -73,7 +73,7 @@
       "missing_requirements": [],
       "provenance": {
         "binding_state": "bound",
-        "binding_target": "D:/Code/opentowerBE",
+        "binding_target": "D:/Code/opentower/backend",
         "builder": "tool_catalog.build_family_tool_catalog",
         "catalog_kind": "editor",
         "company_id": "game-company",
@@ -131,7 +131,7 @@
       "missing_requirements": [],
       "provenance": {
         "binding_state": "bound",
-        "binding_target": "D:/Code/opentowerBE",
+        "binding_target": "D:/Code/opentower/backend",
         "builder": "tool_catalog.build_family_tool_catalog",
         "catalog_kind": "search",
         "company_id": "game-company",
@@ -190,7 +190,7 @@
       "missing_requirements": [],
       "provenance": {
         "binding_state": "bound",
-        "binding_target": "D:/Code/opentowerBE",
+        "binding_target": "D:/Code/opentower/backend",
         "builder": "tool_catalog.build_family_tool_catalog",
         "catalog_kind": "shell",
         "company_id": "game-company",
@@ -249,7 +249,7 @@
       "missing_requirements": [],
       "provenance": {
         "binding_state": "bound",
-        "binding_target": "D:/Code/opentowerBE",
+        "binding_target": "D:/Code/opentower/backend",
         "builder": "tool_catalog.build_family_tool_catalog",
         "catalog_kind": "vcs",
         "company_id": "game-company",

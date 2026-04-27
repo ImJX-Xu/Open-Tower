@@ -3,13 +3,13 @@
     {
       "binding_id": "game-company-filesystem-binding",
       "binding_state": "bound",
-      "binding_target": "D:/Code/opentowerBE",
+      "binding_target": "D:/Code/opentower/backend",
       "discovery_candidate_id": "",
       "installation_hints": [],
       "last_validated_at": "2026-04-27T05:17:58.812314+00:00",
       "missing_requirements": [],
       "notes": [
-        "local_workspace=D:/Code/opentowerBE/production/companies/game-company"
+        "local_workspace=D:/Code/opentower/backend/production/companies/game-company"
       ],
       "provider_id": "",
       "remote_probe_status": "",
@@ -20,13 +20,13 @@
     {
       "binding_id": "game-company-edit-binding",
       "binding_state": "bound",
-      "binding_target": "D:/Code/opentowerBE",
+      "binding_target": "D:/Code/opentower/backend",
       "discovery_candidate_id": "",
       "installation_hints": [],
       "last_validated_at": "2026-04-27T05:17:58.812314+00:00",
       "missing_requirements": [],
       "notes": [
-        "local_workspace=D:/Code/opentowerBE/production/companies/game-company"
+        "local_workspace=D:/Code/opentower/backend/production/companies/game-company"
       ],
       "provider_id": "",
       "remote_probe_status": "",
@@ -37,13 +37,13 @@
     {
       "binding_id": "game-company-grep-binding",
       "binding_state": "bound",
-      "binding_target": "D:/Code/opentowerBE",
+      "binding_target": "D:/Code/opentower/backend",
       "discovery_candidate_id": "",
       "installation_hints": [],
       "last_validated_at": "2026-04-27T05:17:58.812314+00:00",
       "missing_requirements": [],
       "notes": [
-        "local_workspace=D:/Code/opentowerBE/production/companies/game-company"
+        "local_workspace=D:/Code/opentower/backend/production/companies/game-company"
       ],
       "provider_id": "",
       "remote_probe_status": "",
@@ -54,7 +54,7 @@
     {
       "binding_id": "game-company-shell-test-build-binding",
       "binding_state": "bound",
-      "binding_target": "D:/Code/opentowerBE",
+      "binding_target": "D:/Code/opentower/backend",
       "discovery_candidate_id": "",
       "installation_hints": [],
       "last_validated_at": "2026-04-27T05:17:58.812314+00:00",
@@ -71,13 +71,13 @@
     {
       "binding_id": "game-company-git-binding",
       "binding_state": "bound",
-      "binding_target": "D:/Code/opentowerBE",
+      "binding_target": "D:/Code/opentower/backend",
       "discovery_candidate_id": "",
       "installation_hints": [],
       "last_validated_at": "2026-04-27T05:17:58.812314+00:00",
       "missing_requirements": [],
       "notes": [
-        "git_repository=D:/Code/opentowerBE"
+        "git_repository=D:/Code/opentower/backend"
       ],
       "provider_id": "",
       "remote_probe_status": "",
