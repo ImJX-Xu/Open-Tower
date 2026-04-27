@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { apiJsonUrl, appendCompanyLocator, buildApiUrl } from '../api/client'
 
 export interface OpentowerOrgDepartment {
     department_id: string
@@ -52,26 +53,12 @@ export interface UseOpentowerOrgState {
     refresh: () => Promise<void>
 }
 
-const DEFAULT_API_BASE = '/api'
 const DEFAULT_POLL_MS = 30000
 
-function resolveApiBase() {
-    const value = (import.meta.env.VITE_OPENTOWER_API_BASE || DEFAULT_API_BASE).trim()
-    return value.endsWith('/') ? value.slice(0, -1) : value
-}
-
-function companyRootParam() {
-    const companyRoot = (import.meta.env.VITE_OPENTOWER_COMPANY_ROOT || '').trim()
-    return companyRoot || null
-}
-
-function buildApiUrl(path: string) {
-    const url = new URL(`${resolveApiBase()}${path}`, window.location.origin)
-    const companyRoot = companyRootParam()
-    if (companyRoot) {
-        url.searchParams.set('company_root', companyRoot)
-    }
-    return url.toString()
+function buildOrgApiUrl(path: string) {
+    const url = buildApiUrl(path)
+    appendCompanyLocator(url, { useDefaultCompanyRoot: true })
+    return url
 }
 
 export function useOpentowerOrg(): UseOpentowerOrgState {
@@ -95,26 +82,16 @@ export function useOpentowerOrg(): UseOpentowerOrgState {
             setLoading(true)
         }
         try {
-            const [companyResponse, agentsResponse] = await Promise.all([
-                fetch(buildApiUrl('/company'), {
-                    method: 'GET',
-                    headers: { Accept: 'application/json' },
+            const [companyPayload, agentsPayload] = await Promise.all([
+                apiJsonUrl<OpentowerCompanyPayload>(buildOrgApiUrl('/company'), {
                     signal,
+                    errorPrefix: 'company request failed',
                 }),
-                fetch(buildApiUrl('/agents'), {
-                    method: 'GET',
-                    headers: { Accept: 'application/json' },
+                apiJsonUrl<{ entries?: OpentowerAgentEntry[] }>(buildOrgApiUrl('/agents'), {
                     signal,
+                    errorPrefix: 'agents request failed',
                 }),
             ])
-            if (!companyResponse.ok) {
-                throw new Error(`company request failed: ${companyResponse.status}`)
-            }
-            if (!agentsResponse.ok) {
-                throw new Error(`agents request failed: ${agentsResponse.status}`)
-            }
-            const companyPayload = (await companyResponse.json()) as OpentowerCompanyPayload
-            const agentsPayload = (await agentsResponse.json()) as { entries?: OpentowerAgentEntry[] }
             if (signal?.aborted || requestVersion !== requestVersionRef.current) {
                 return
             }

@@ -73,6 +73,7 @@ const handGeo = new THREE.SphereGeometry(0.035, 4, 4)
 const legGeo = new THREE.BoxGeometry(0.1, 0.34, 0.1)
 const hitboxGeo = new THREE.BoxGeometry(1.2, 2.0, 0.8)
 const statusRingGeo = new THREE.TorusGeometry(0.24, 0.028, 8, 24)
+const statusBeaconGeo = new THREE.SphereGeometry(0.045, 8, 8)
 const hitboxMat = new THREE.MeshBasicMaterial({ visible: false })
 const ringIdleMat = new THREE.MeshStandardMaterial({ color: '#11131f', emissive: '#11131f', emissiveIntensity: 0.2 })
 
@@ -89,7 +90,7 @@ const Character = memo(function Character({ position, seed, floorActive, accentC
     const rightArmRef = useRef<THREE.Group>(null)
     const ringRef = useRef<THREE.Mesh>(null)
     const frameCountRef = useRef(0)
-    const [hovered, setHovered] = useState(false)
+    const [selected, setSelected] = useState(false)
     const { language } = useUiLanguage()
     const copy = getUiCopy(language)
 
@@ -146,7 +147,7 @@ const Character = memo(function Character({ position, seed, floorActive, accentC
 
         if (ringRef.current && agent) {
             const material = ringRef.current.material as THREE.MeshStandardMaterial
-            const pulse = agent.tone === 'active'
+            const basePulse = agent.tone === 'active'
                 ? 1.45 + Math.sin(t * 4) * 0.55
                 : agent.tone === 'blocked'
                     ? 1.2 + Math.sin(t * 5) * 0.45
@@ -157,7 +158,7 @@ const Character = memo(function Character({ position, seed, floorActive, accentC
                             : agent.tone === 'owner'
                                 ? 0.95 + Math.sin(t * 1.6) * 0.16
                                 : 0.7 + Math.sin(t * 1.2) * 0.1
-            material.emissiveIntensity = pulse
+            material.emissiveIntensity = basePulse + (selected ? 0.75 : 0)
         }
     })
 
@@ -172,6 +173,18 @@ const Character = memo(function Character({ position, seed, floorActive, accentC
         })
     }, [agent, data.accent])
 
+    const beaconMaterial = useMemo(() => {
+        if (!agent) {
+            return null
+        }
+        return new THREE.MeshStandardMaterial({
+            color: data.accent,
+            emissive: data.accent,
+            emissiveIntensity: selected ? 2.2 : 1.35,
+            roughness: 0.35,
+        })
+    }, [agent, data.accent, selected])
+
     const qualityRate = agent ? `${Math.round(agent.qualityPassRate * 100)}%` : ''
     const evidenceRate = agent ? `${Math.round(agent.evidenceCompletionRate * 100)}%` : ''
     const isInteractive = Boolean(agent)
@@ -181,14 +194,20 @@ const Character = memo(function Character({ position, seed, floorActive, accentC
         if (!isInteractive) {
             return
         }
-        setHovered(true)
         document.body.style.cursor = 'pointer'
     }
 
     const handlePointerLeave = (e: ThreeEvent<PointerEvent>) => {
         e.stopPropagation()
-        setHovered(false)
         document.body.style.cursor = 'auto'
+    }
+
+    const handleClick = (e: ThreeEvent<MouseEvent>) => {
+        e.stopPropagation()
+        if (!isInteractive) {
+            return
+        }
+        setSelected((current) => !current)
     }
 
     return (
@@ -199,10 +218,23 @@ const Character = memo(function Character({ position, seed, floorActive, accentC
                 material={hitboxMat}
                 onPointerEnter={handlePointerEnter}
                 onPointerLeave={handlePointerLeave}
+                onClick={handleClick}
             />
 
             {agent ? (
-                <mesh ref={ringRef} position={[0, 0.07, 0.02]} rotation={[Math.PI / 2, 0, 0]} geometry={statusRingGeo} material={ringMaterial} />
+                <>
+                    <mesh
+                        ref={ringRef}
+                        position={[0, 0.07, 0.02]}
+                        rotation={[Math.PI / 2, 0, 0]}
+                        scale={selected ? [1.22, 1.22, 1.22] : [1, 1, 1]}
+                        geometry={statusRingGeo}
+                        material={ringMaterial}
+                    />
+                    {beaconMaterial ? (
+                        <mesh position={[0, 1.22, 0.04]} geometry={statusBeaconGeo} material={beaconMaterial} />
+                    ) : null}
+                </>
             ) : null}
 
             <mesh position={[0, 0.72, 0]} geometry={torsoGeo} material={data.shirtMat} />
@@ -225,7 +257,7 @@ const Character = memo(function Character({ position, seed, floorActive, accentC
             <mesh position={[-0.08, 0.28, 0.05]} geometry={legGeo} material={pantsMat} />
             <mesh position={[0.08, 0.28, 0.05]} geometry={legGeo} material={pantsMat} />
 
-            {hovered && agent && (
+            {selected && agent && (
                 <Html
                     position={[0, 1.2, 0.24]}
                     center
@@ -233,13 +265,24 @@ const Character = memo(function Character({ position, seed, floorActive, accentC
                     zIndexRange={[100, 0]}
                     style={{ pointerEvents: 'auto' }}
                 >
-                    <div className="agent-card">
+                    <div className="agent-card selected">
                         <div className="agent-card-header">
                             <span className="agent-card-id">{agent.agentId}</span>
                             <div className="agent-card-tags">
                                 <span className={`agent-card-state ${agent.tone}`}>{translateAgentToneLabel(agent.tone, language)}</span>
                                 {agent.owner ? <span className="agent-card-chip">{copy.lead}</span> : null}
                                 {agent.isTopPerformer ? <span className="agent-card-chip top">{copy.topPerf}</span> : null}
+                                <button
+                                    type="button"
+                                    className="agent-card-close"
+                                    onClick={(event) => {
+                                        event.stopPropagation()
+                                        setSelected(false)
+                                    }}
+                                    aria-label={language === 'zh' ? '关闭智能体状态' : 'Close agent status'}
+                                >
+                                    ×
+                                </button>
                             </div>
                         </div>
                         <div className="agent-card-subtitle">{agent.departmentLabel}</div>

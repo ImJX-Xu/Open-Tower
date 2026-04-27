@@ -3025,6 +3025,9 @@ def test_dispatch_cli_with_company_root_writes_instance_scoped_state(tmp_path, m
 
 def test_dispatch_cli_execute_uses_dispatched_org_version_after_reorg(tmp_path, monkeypatch, capsys) -> None:
     monkeypatch.setattr(cli_mod, "_repo_root", lambda: repo_root())
+    monkeypatch.setenv("OPENTOWER_MODEL_PROVIDER", "anthropic")
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "sk-test")
+    monkeypatch.setenv("OPENTOWER_CLAUDE_MODEL", "claude-sonnet-4-20250514")
     root = repo_root()
     instance_root, instance_company, instance_skills = create_generated_instance(
         root=root,

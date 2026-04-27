@@ -1,4 +1,4 @@
-﻿# Agentic Workflow Playbook
+# Agentic Workflow Playbook
 
 ## Workflow Stages
 
@@ -35,9 +35,9 @@
 - Input: KPI and incident data
 - Output: prioritized iteration backlog
 
-## Humanize Integration
+## Review And Evidence
 
-1. Keep draft in `plans/*-draft.md`.
-2. Validate plan IO via `opentower humanize-validate-plan`.
-3. Use `humanize-setup-rlcr` when strict review loops are required.
-4. Use `humanize-gate` to enforce stop-gate checks.
+1. Keep each workflow objective bounded to one reviewable outcome.
+2. Record implementation evidence through artifacts, transcripts, live events, and output files.
+3. Route code work through guarded tools instead of unrestricted shell access.
+4. Use specialist reviewer or QA agents for verdicts before treating a run as accepted.

@@ -126,7 +126,7 @@ export default function App() {
                         far: 200,
                         position: [0, 2.5, 16],
                     }}
-                    dpr={[1, 1.5]}
+                    dpr={[0.8, 1.2]}
                     style={{ background: '#020208' }}
                 >
                     <Suspense fallback={null}>
@@ -145,6 +145,7 @@ export default function App() {
                 elevator={elevator}
                 snapshot={snapshotState.snapshot}
                 controlPlane={controlPlane}
+                onRefreshSnapshot={snapshotState.refresh}
             />
         </UiLanguageProvider>
     )

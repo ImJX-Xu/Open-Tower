@@ -1,17 +1,17 @@
 from __future__ import annotations
 
 import json
-import os
 from dataclasses import dataclass
 from typing import Any
 from urllib import error, request
 from urllib.parse import urlsplit, urlunsplit
 
 from .anthropic_client import AnthropicMessageResponse, ProviderError
+from .auth_runtime import auth_env_value
 
 
-DEFAULT_MODEL = "qwen3:8b"
-DEFAULT_BASE_URL = "http://localhost:11434/api"
+DEFAULT_MODEL = ""
+DEFAULT_BASE_URL = ""
 DEFAULT_REQUEST_TIMEOUT_SECONDS = 90.0
 
 
@@ -22,10 +22,10 @@ class OllamaError(ProviderError):
 def normalize_base_url(base_url: str | None = None) -> str:
     raw = (
         base_url
-        or os.environ.get("OPENTOWER_OLLAMA_BASE_URL", "").strip()
-        or os.environ.get("OLLAMA_BASE_URL", "").strip()
-        or DEFAULT_BASE_URL
+        or auth_env_value("OPENTOWER_OLLAMA_BASE_URL", "OLLAMA_BASE_URL")
     )
+    if not raw:
+        raise OllamaError("Missing Ollama base_url in root auth.json.")
     normalized = raw.rstrip("/")
     parsed = urlsplit(normalized)
     path = parsed.path.rstrip("/")
@@ -45,10 +45,7 @@ def _endpoint_url(base_url: str, path: str) -> str:
 def _request_timeout_seconds(timeout_seconds: float | None = None) -> float:
     if timeout_seconds is not None:
         return max(float(timeout_seconds), 1.0)
-    configured = (
-        os.environ.get("OPENTOWER_OLLAMA_REQUEST_TIMEOUT_SECONDS", "").strip()
-        or os.environ.get("OLLAMA_REQUEST_TIMEOUT_SECONDS", "").strip()
-    )
+    configured = auth_env_value("OPENTOWER_OLLAMA_REQUEST_TIMEOUT_SECONDS", "OLLAMA_REQUEST_TIMEOUT_SECONDS")
     if not configured:
         return DEFAULT_REQUEST_TIMEOUT_SECONDS
     try:
@@ -58,10 +55,7 @@ def _request_timeout_seconds(timeout_seconds: float | None = None) -> float:
 
 
 def _thinking_enabled() -> bool:
-    raw = (
-        os.environ.get("OPENTOWER_OLLAMA_THINK", "").strip()
-        or os.environ.get("OLLAMA_THINK", "").strip()
-    )
+    raw = auth_env_value("OPENTOWER_OLLAMA_THINK", "OLLAMA_THINK")
     if not raw:
         return False
     return raw.lower() in {"1", "true", "yes", "on"}
@@ -99,15 +93,29 @@ def inspect_local_model(
     timeout: float = 2.0,
     api_key: str | None = None,
 ) -> OllamaModelStatus:
-    resolved_base_url = normalize_base_url(base_url)
-    resolved_model = (
-        model
-        or os.environ.get("OPENTOWER_OLLAMA_MODEL", "").strip()
-        or os.environ.get("OLLAMA_MODEL", "").strip()
-        or DEFAULT_MODEL
-    )
+    resolved_model = model or auth_env_value("OPENTOWER_OLLAMA_MODEL", "OLLAMA_MODEL")
+    try:
+        resolved_base_url = normalize_base_url(base_url)
+    except OllamaError as exc:
+        return OllamaModelStatus(
+            api_url="",
+            configured_model=resolved_model,
+            available_models=[],
+            reachable=False,
+            model_available=False,
+            error_message=str(exc),
+        )
+    if not resolved_model:
+        return OllamaModelStatus(
+            api_url=resolved_base_url,
+            configured_model="",
+            available_models=[],
+            reachable=False,
+            model_available=False,
+            error_message="Missing Ollama model in root auth.json.",
+        )
     headers = {"content-type": "application/json"}
-    resolved_api_key = api_key or os.environ.get("OLLAMA_API_KEY", "").strip()
+    resolved_api_key = api_key or auth_env_value("OPENTOWER_OLLAMA_API_KEY", "OLLAMA_API_KEY")
     if resolved_api_key:
         headers["authorization"] = f"Bearer {resolved_api_key}"
     req = request.Request(
@@ -165,7 +173,7 @@ class OllamaMessagesClient:
         timeout_seconds: float | None = None,
     ) -> None:
         self.api_url = normalize_base_url(api_url)
-        self.api_key = api_key or os.environ.get("OLLAMA_API_KEY", "").strip()
+        self.api_key = api_key or auth_env_value("OPENTOWER_OLLAMA_API_KEY", "OLLAMA_API_KEY")
         self.timeout_seconds = _request_timeout_seconds(timeout_seconds)
 
     def create_message(
@@ -179,10 +187,10 @@ class OllamaMessagesClient:
     ) -> AnthropicMessageResponse:
         resolved_model = (
             model
-            or os.environ.get("OPENTOWER_OLLAMA_MODEL", "").strip()
-            or os.environ.get("OLLAMA_MODEL", "").strip()
-            or DEFAULT_MODEL
+            or auth_env_value("OPENTOWER_OLLAMA_MODEL", "OLLAMA_MODEL")
         )
+        if not resolved_model:
+            raise OllamaError("Missing Ollama model in root auth.json.")
         messages = []
         if system.strip():
             messages.append({"role": "system", "content": system})

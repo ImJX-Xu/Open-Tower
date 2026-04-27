@@ -1,7 +1,13 @@
 'use client'
 
 import { useEffect, useMemo, useRef, useState } from 'react'
+import AgentWorkgroupPanel from './AgentWorkgroupPanel'
+import BudgetPanel from './BudgetPanel'
+import CompanyOperatorPanel from './CompanyOperatorPanel'
+import OutputsPanel from './OutputsPanel'
 import { useUiLanguage } from '../../hooks/useUiLanguage'
+import { useLiveRunEvents } from '../../hooks/useLiveRunEvents'
+import { useOutputsSummary } from '../../hooks/useOutputsSummary'
 import type { OpentowerOverview } from '../../hooks/useOpentowerSnapshot'
 import { ElevatorState } from '../../hooks/useElevator'
 import type { ControlPlaneViewModel } from '../../utils/controlPlane'
@@ -23,29 +29,33 @@ interface HUDProps {
     elevator: ElevatorState
     snapshot: OpentowerOverview | null
     controlPlane: ControlPlaneViewModel
+    onRefreshSnapshot?: () => void | Promise<void>
 }
 
 function useAnimatedCounter(target: number, speed: number = 0.18) {
     const [value, setValue] = useState(target)
     const rafRef = useRef<number>(0)
+    const valueRef = useRef(target)
 
     useEffect(() => {
-        let current = value
-
         const animate = () => {
+            const current = valueRef.current
             const delta = target - current
             if (Math.abs(delta) < 0.1) {
+                valueRef.current = target
                 setValue(target)
                 return
             }
-            current += delta * speed
-            setValue(parseFloat(current.toFixed(1)))
+            const next = parseFloat((current + delta * speed).toFixed(1))
+            valueRef.current = next
+            setValue(next)
             rafRef.current = requestAnimationFrame(animate)
         }
 
+        cancelAnimationFrame(rafRef.current)
         rafRef.current = requestAnimationFrame(animate)
         return () => cancelAnimationFrame(rafRef.current)
-    }, [target, speed, value])
+    }, [target, speed])
 
     return value
 }
@@ -59,14 +69,18 @@ function formatPath(path: string | null | undefined) {
     return parts.slice(-3).join('/')
 }
 
-export default function HUD({ elevator, snapshot, controlPlane }: HUDProps) {
+export default function HUD({ elevator, snapshot, controlPlane, onRefreshSnapshot }: HUDProps) {
     const { currentFloor, goToFloor, totalFloors } = elevator
     const navRef = useRef<HTMLDivElement>(null)
     const [hoveredFloor, setHoveredFloor] = useState<number | null>(null)
     const [sectorOpen, setSectorOpen] = useState(false)
-    const [rightPanel, setRightPanel] = useState<'overview' | 'nav' | null>(null)
+    const [rightPanel, setRightPanel] = useState<'overview' | 'nav' | 'workgroup' | 'operator' | 'outputs' | 'budget' | null>(null)
+    const [activeWorkgroupRunId, setActiveWorkgroupRunId] = useState<string | null>(null)
     const { language, toggleLanguage } = useUiLanguage()
     const copy = getUiCopy(language)
+    const fallbackWorkgroupRun = controlPlane.recentRuns.find((run) => run.tone === 'active') ?? controlPlane.recentRuns[0] ?? null
+    const liveRun = useLiveRunEvents(activeWorkgroupRunId, snapshot?.company_root)
+    const outputsSummary = useOutputsSummary()
 
     const animatedAgents = useAnimatedCounter(controlPlane.currentFloor.agents)
     const animatedHotAgents = useAnimatedCounter(controlPlane.currentFloor.hotAgents)
@@ -111,8 +125,28 @@ export default function HUD({ elevator, snapshot, controlPlane }: HUDProps) {
         return [...new Set(floors)].sort((a, b) => b - a)
     }, [totalFloors, currentFloor])
 
-    const toggleRightPanel = (panel: 'overview' | 'nav') => {
+    useEffect(() => {
+        if (!activeWorkgroupRunId && fallbackWorkgroupRun) {
+            setActiveWorkgroupRunId(fallbackWorkgroupRun.runId)
+        }
+    }, [activeWorkgroupRunId, fallbackWorkgroupRun])
+
+    const tokenBudget = snapshot?.budget.resources.find((row) => row.resource_type === 'tokens')
+    const tokenBudgetRatio = tokenBudget?.limit ? Math.round((tokenBudget.current_usage / tokenBudget.limit) * 100) : null
+    const budgetCaption = tokenBudgetRatio === null ? `${controlPlane.blockedCount} ${copy.blockers}` : `${tokenBudgetRatio}% TOK`
+    const outputHasUnread = outputsSummary.anyUnread && rightPanel !== 'outputs'
+    const outputToggleValue = outputHasUnread ? 'NEW' : outputsSummary.summary ? outputsSummary.totalOutputCount : snapshot?.counts.artifacts ?? 0
+    const outputToggleCaption = outputHasUnread
+        ? (language === 'zh' ? `${outputsSummary.unreadCount} 个公司有新产出` : `${outputsSummary.unreadCount} companies updated`)
+        : (snapshot?.company.name ?? 'SESSION OUTPUTS')
+
+    const toggleRightPanel = (panel: 'overview' | 'nav' | 'workgroup' | 'operator' | 'outputs' | 'budget') => {
         setRightPanel((current) => (current === panel ? null : panel))
+    }
+
+    const openWorkgroupRun = (runId: string) => {
+        setActiveWorkgroupRunId(runId)
+        setRightPanel('workgroup')
     }
 
     return (
@@ -214,6 +248,17 @@ export default function HUD({ elevator, snapshot, controlPlane }: HUDProps) {
                 <div className="hud-toggle-stack">
                     <button
                         type="button"
+                        className={`hud-toggle ${rightPanel === 'operator' ? 'open' : ''} ${controlPlane.blockedCount > 0 ? 'state-warning' : 'state-active'}`}
+                        onClick={() => toggleRightPanel('operator')}
+                        aria-expanded={rightPanel === 'operator'}
+                    >
+                        <span className="hud-toggle-label">{language === 'zh' ? '总管' : 'Operator'}</span>
+                        <strong className="hud-toggle-value">OP</strong>
+                        <span className="hud-toggle-caption">{snapshot?.company.name ?? 'COMPANY BRIDGE'}</span>
+                    </button>
+
+                    <button
+                        type="button"
                         className={`hud-toggle ${rightPanel === 'overview' ? 'open' : ''} ${controlPlane.connectionState}`}
                         onClick={() => toggleRightPanel('overview')}
                         aria-expanded={rightPanel === 'overview'}
@@ -221,6 +266,44 @@ export default function HUD({ elevator, snapshot, controlPlane }: HUDProps) {
                         <span className="hud-toggle-label">{copy.ops}</span>
                         <strong className="hud-toggle-value">{snapshot?.counts.agents ?? 0}</strong>
                         <span className="hud-toggle-caption">{overviewToggleCaption}</span>
+                    </button>
+
+                    <button
+                        type="button"
+                        className={`hud-toggle ${rightPanel === 'budget' ? 'open' : ''} ${controlPlane.blockedCount > 0 ? 'state-warning' : 'state-idle'}`}
+                        onClick={() => toggleRightPanel('budget')}
+                        aria-expanded={rightPanel === 'budget'}
+                    >
+                        <span className="hud-toggle-label">{language === 'zh' ? '预算' : 'Budget'}</span>
+                        <strong className="hud-toggle-value">¥</strong>
+                        <span className="hud-toggle-caption">{budgetCaption}</span>
+                    </button>
+
+                    <button
+                        type="button"
+                        className={`hud-toggle ${rightPanel === 'workgroup' ? 'open' : ''} ${liveRun.status === 'failed' ? 'state-blocked' : liveRun.status === 'running' ? 'state-active' : 'state-idle'}`}
+                        onClick={() => toggleRightPanel('workgroup')}
+                        aria-expanded={rightPanel === 'workgroup'}
+                    >
+                        <span className="hud-toggle-label">{language === 'zh' ? '工作群' : 'Workgroup'}</span>
+                        <strong className="hud-toggle-value">{liveRun.totals.turns || liveRun.timeline.length}</strong>
+                        <span className="hud-toggle-caption">{activeWorkgroupRunId ? `${liveRun.status} / ${liveRun.connectionState}` : 'NO RUN'}</span>
+                    </button>
+
+                    <button
+                        type="button"
+                        className={`hud-toggle ${rightPanel === 'outputs' ? 'open' : ''} ${outputHasUnread ? 'has-unread state-active' : snapshot?.counts.artifacts || outputsSummary.totalOutputCount ? 'state-active' : 'state-idle'}`}
+                        onClick={() => {
+                            if (rightPanel !== 'outputs') {
+                                void outputsSummary.refresh()
+                            }
+                            toggleRightPanel('outputs')
+                        }}
+                        aria-expanded={rightPanel === 'outputs'}
+                    >
+                        <span className="hud-toggle-label">{language === 'zh' ? '产出' : 'Outputs'}</span>
+                        <strong className="hud-toggle-value">{outputToggleValue}</strong>
+                        <span className="hud-toggle-caption">{outputToggleCaption}</span>
                     </button>
 
                     <button
@@ -295,7 +378,12 @@ export default function HUD({ elevator, snapshot, controlPlane }: HUDProps) {
                                 </div>
                                 {controlPlane.recentRuns.length > 0 ? (
                                     controlPlane.recentRuns.map((run) => (
-                                        <div className={`signal-row ${run.tone}`} key={run.runId}>
+                                        <button
+                                            type="button"
+                                            className={`signal-row signal-button ${run.tone}`}
+                                            key={run.runId}
+                                            onClick={() => openWorkgroupRun(run.runId)}
+                                        >
                                             <div className="signal-main">
                                                 <span className="signal-primary">{run.runLabel}</span>
                                                 <span className="signal-secondary">
@@ -307,7 +395,7 @@ export default function HUD({ elevator, snapshot, controlPlane }: HUDProps) {
                                                 <span>{language === 'zh' ? `${run.agentCount} ${copy.agents}` : `${run.agentCount} ${copy.agents}`}</span>
                                                 <span>{translateAgeLabel(run.ageLabel, language)}</span>
                                             </div>
-                                        </div>
+                                        </button>
                                     ))
                                 ) : (
                                     <div className="empty-state">{copy.emptyRuns}</div>
@@ -338,6 +426,40 @@ export default function HUD({ elevator, snapshot, controlPlane }: HUDProps) {
                                 )}
                             </div>
                         </div>
+                    ) : rightPanel === 'operator' ? (
+                        <CompanyOperatorPanel
+                            snapshot={snapshot}
+                            language={language}
+                            onClose={() => setRightPanel(null)}
+                            onOpenRun={openWorkgroupRun}
+                        />
+                    ) : rightPanel === 'workgroup' ? (
+                        <AgentWorkgroupPanel
+                            runId={activeWorkgroupRunId}
+                            liveRun={liveRun}
+                            recentRuns={controlPlane.recentRuns}
+                            language={language}
+                            onSelectRun={openWorkgroupRun}
+                            onClose={() => setRightPanel(null)}
+                        />
+                    ) : rightPanel === 'outputs' ? (
+                        <OutputsPanel
+                            snapshot={snapshot}
+                            language={language}
+                            onClose={() => setRightPanel(null)}
+                            onOpenRun={openWorkgroupRun}
+                            outputSummary={outputsSummary.summary}
+                            unreadCompanyKeys={outputsSummary.unreadCompanyKeys}
+                            onCompanyRead={outputsSummary.markCompanyRead}
+                            onOutputsChanged={outputsSummary.refresh}
+                        />
+                    ) : rightPanel === 'budget' ? (
+                        <BudgetPanel
+                            snapshot={snapshot}
+                            language={language}
+                            onClose={() => setRightPanel(null)}
+                            onDataChanged={onRefreshSnapshot}
+                        />
                     ) : (
                         <div className="nav-panel">
                             <div className="drawer-header">

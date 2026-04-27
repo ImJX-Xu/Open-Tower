@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { apiJsonUrl, appendCompanyLocator, buildApiUrl } from '../api/client'
 
 export interface OpentowerCompany {
     name: string
@@ -105,22 +106,12 @@ export interface UseOpentowerSnapshotState {
     refresh: () => Promise<void>
 }
 
-const DEFAULT_API_BASE = '/api'
 const DEFAULT_POLL_MS = 8000
 
-function resolveApiBase() {
-    const value = (import.meta.env.VITE_OPENTOWER_API_BASE || DEFAULT_API_BASE).trim()
-    return value.endsWith('/') ? value.slice(0, -1) : value
-}
-
 function buildOverviewUrl() {
-    const url = new URL(`${resolveApiBase()}/overview`, window.location.origin)
-    const companyRoot = (import.meta.env.VITE_OPENTOWER_COMPANY_ROOT || '').trim()
-    if (companyRoot) {
-        url.searchParams.set('company_root', companyRoot)
-    }
-    url.searchParams.set('limit', '5')
-    return url.toString()
+    const url = buildApiUrl('/overview', { limit: 5 })
+    appendCompanyLocator(url, { useDefaultCompanyRoot: true })
+    return url
 }
 
 export function useOpentowerSnapshot(): UseOpentowerSnapshotState {
@@ -145,17 +136,10 @@ export function useOpentowerSnapshot(): UseOpentowerSnapshotState {
             setLoading(true)
         }
         try {
-            const response = await fetch(buildOverviewUrl(), {
-                method: 'GET',
-                headers: {
-                    Accept: 'application/json',
-                },
+            const payload = await apiJsonUrl<OpentowerOverview>(buildOverviewUrl(), {
                 signal,
+                errorPrefix: 'overview request failed',
             })
-            if (!response.ok) {
-                throw new Error(`overview request failed: ${response.status}`)
-            }
-            const payload = (await response.json()) as OpentowerOverview
             if (signal?.aborted || requestVersion !== requestVersionRef.current) {
                 return
             }

@@ -1,17 +1,18 @@
 from __future__ import annotations
 
 import json
-import os
 import re
 import sys
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Callable
 
 import yaml
 
-from .anthropic_client import AnthropicMessagesClient, DEFAULT_MODEL as ANTHROPIC_DEFAULT_MODEL
+from .anthropic_client import AnthropicMessagesClient
+from .code_tool_executor import CodeToolExecutor, extract_code_actions
+from .code_tool_policy import AgentCodeToolAccess, agent_code_tool_access, is_review_profile
 from .collaboration_kernel import (
     KernelContext,
     load_or_init_kernel,
@@ -21,16 +22,15 @@ from .collaboration_kernel import (
     record_execution,
     record_execution_failure,
 )
-from .ollama_client import DEFAULT_MODEL as OLLAMA_DEFAULT_MODEL
 from .ollama_client import OllamaMessagesClient
-from .openai_compatible_client import DEFAULT_MODEL as OPENAI_COMPATIBLE_DEFAULT_MODEL
 from .openai_compatible_client import OpenAICompatibleMessagesClient
-from .provider_runtime import active_provider_name
+from .llm_gateway import active_llm_provider, chat_completion, create_messages_client, resolve_chat_model
 from .runtime_layout import RuntimeLayout, repo_runtime_layout
 from .tool_broker import ToolBrokerBlockedError, broker_tooling_turn
 
 
 ProgressCallback = Callable[[dict[str, Any]], None]
+MAX_CODE_TOOL_ITERATIONS = 4
 
 
 SOURCE_ROLE_DISPLAY_NAMES = {
@@ -344,55 +344,22 @@ def _load_definition_resource(
     )
 
 
-def _resolve_model(agent_meta: dict[str, Any]) -> str:
-    anthropic_aliases = {
-        "haiku",
-        "claude-haiku",
-        "claude-haiku-3",
-        "claude-haiku-3.5",
-        "sonnet",
-        "claude-sonnet",
-        "claude-sonnet-4",
-        "opus",
-        "claude-opus",
-    }
-    provider = active_provider_name()
-    if provider == "ollama":
-        override = os.environ.get("OPENTOWER_OLLAMA_MODEL", "").strip() or os.environ.get("OLLAMA_MODEL", "").strip()
-        if override:
-            return override
-        alias = str(agent_meta.get("model", "")).strip()
-        if alias and alias.lower() not in anthropic_aliases:
-            return alias
-        return OLLAMA_DEFAULT_MODEL
-
-    if provider == "openai-compatible":
-        override = os.environ.get("OPENTOWER_OPENAI_MODEL", "").strip() or os.environ.get("OPENAI_MODEL", "").strip()
-        if override:
-            return override
-        alias = str(agent_meta.get("model", "")).strip()
-        if alias and alias.lower() not in anthropic_aliases:
-            return alias
-        return OPENAI_COMPATIBLE_DEFAULT_MODEL
-
-    override = os.environ.get("OPENTOWER_CLAUDE_MODEL", "").strip()
-    if override:
-        return override
-    alias = str(agent_meta.get("model", "")).strip().lower()
-    if alias in {"sonnet", "claude-sonnet", "claude-sonnet-4"}:
-        return ANTHROPIC_DEFAULT_MODEL
-    if alias in {"opus", "claude-opus"}:
-        return os.environ.get("OPENTOWER_CLAUDE_OPUS_MODEL", "claude-opus-4-1-20250805")
-    return os.environ.get("ANTHROPIC_MODEL", ANTHROPIC_DEFAULT_MODEL)
+def _resolve_model(agent_meta: dict[str, Any], provider: str | None = None) -> str:
+    return resolve_chat_model(
+        provider=provider,
+        agent_meta=agent_meta,
+        allow_agent_model=provider is not None,
+    )
 
 
 def _default_messages_client() -> Any:
-    provider = active_provider_name()
-    if provider == "ollama":
-        return OllamaMessagesClient()
-    if provider == "openai-compatible":
-        return OpenAICompatibleMessagesClient()
-    return AnthropicMessagesClient()
+    return create_messages_client(
+        client_factories={
+            "anthropic": AnthropicMessagesClient,
+            "ollama": OllamaMessagesClient,
+            "openai-compatible": OpenAICompatibleMessagesClient,
+        }
+    )
 
 
 def _emit_progress(progress_callback: ProgressCallback | None, payload: dict[str, Any]) -> None:
@@ -551,6 +518,36 @@ def _compact_skill_context(skill_cfg: dict[str, Any]) -> str:
     )
 
 
+def _code_tool_protocol_context() -> str:
+    return "\n".join(
+        [
+            "Code tool protocol:",
+            "- If concrete repository work is required, request tools with exactly one fenced block named opentower-actions.",
+            "- The block must contain JSON: {\"actions\":[{\"tool\":\"read_file\",\"path\":\"...\"}]}",
+            "- Supported tools: list_files, read_file, grep, write_file, replace_text, apply_patch, run_command, git_status, git_diff.",
+            "- Prefer replace_text or apply_patch over full-file rewrites for existing files.",
+            "- Use grep for repository search; run_command is limited to validation/build/git status commands.",
+            "- Never claim a file was created, modified, validated, or reviewed unless the corresponding tool observation succeeded.",
+            "- After tool observations are returned, continue with more actions if needed; otherwise provide the final response without an opentower-actions block.",
+        ]
+    )
+
+
+def _code_review_protocol_context(access: AgentCodeToolAccess) -> str:
+    if not is_review_profile(access):
+        return "Code review protocol:\n- This agent is not the primary code reviewer for the current turn."
+    return "\n".join(
+        [
+            "Code review protocol:",
+            "- Inspect git_diff/git_status and relevant files before approving code work when changes are present.",
+            "- Review implementation correctness, regression risk, tests, maintainability, and scope control.",
+            "- Use severity labels P0, P1, P2, P3 for findings.",
+            "- Required final sections: Code Review Verdict, Findings, Validation Evidence, Required Changes.",
+            "- Do not modify files during review; request changes through findings unless explicitly assigned implementer access.",
+        ]
+    )
+
+
 def _format_previous_turns(turns: list["AgentTurn"]) -> str:
     if not turns:
         return "No prior handoff yet."
@@ -563,6 +560,8 @@ def _format_previous_turns(turns: list["AgentTurn"]) -> str:
                     f"Model: {turn.model}",
                     "Output:",
                     turn.output_text.strip() or "(empty)",
+                    "Tool evidence:",
+                    *(_summarize_tool_iterations(turn.tool_iterations) or ["- none"]),
                 ]
             )
         )
@@ -578,6 +577,7 @@ def _system_prompt(
     skill_cfg: dict[str, Any],
     skill_meta: dict[str, Any],
     skill_body: str,
+    code_tool_access: AgentCodeToolAccess,
 ) -> str:
     company = company_cfg.get("company", {})
     return "\n\n".join(
@@ -595,6 +595,9 @@ def _system_prompt(
             f"Skill metadata:\n{json.dumps(skill_meta, ensure_ascii=False, indent=2)}",
             f"Skill definition:\n{skill_body}",
             _compact_tool_runtime_context(company_cfg=company_cfg, skill_cfg=skill_cfg),
+            code_tool_access.as_prompt_block(),
+            _code_tool_protocol_context(),
+            _code_review_protocol_context(code_tool_access),
         ]
     )
 
@@ -649,6 +652,7 @@ class AgentTurn:
     stop_reason: str | None
     usage: dict[str, Any]
     output_text: str
+    tool_iterations: list[dict[str, Any]] = field(default_factory=list)
 
 
 @dataclass
@@ -658,6 +662,161 @@ class WorkflowExecutionResult:
     group_chat_file: Path
     turns: list[AgentTurn]
     final_output: str
+
+
+def _aggregate_usage(usages: list[dict[str, Any]]) -> dict[str, Any]:
+    aggregated: dict[str, Any] = {}
+    for usage in usages:
+        if not isinstance(usage, dict):
+            continue
+        for key, value in usage.items():
+            if isinstance(value, (int, float)):
+                aggregated[key] = int(aggregated.get(key, 0) or 0) + int(value)
+            elif key not in aggregated:
+                aggregated[key] = value
+    return aggregated
+
+
+def _safe_action_payload(action: dict[str, Any]) -> dict[str, Any]:
+    safe: dict[str, Any] = {}
+    for key, value in action.items():
+        if key in {"content", "patch", "old", "new"}:
+            safe[f"{key}_chars"] = len(str(value or ""))
+        else:
+            safe[key] = value
+    return safe
+
+
+def _tool_result_preview(result: dict[str, Any]) -> str:
+    data = result.get("data", {}) if isinstance(result.get("data"), dict) else {}
+    parts = [str(result.get("summary", "")).strip()]
+    stdout = str(data.get("stdout", "")).strip()
+    stderr = str(data.get("stderr", "")).strip()
+    if stdout:
+        parts.append(f"stdout:\n{stdout[:1200]}")
+    if stderr:
+        parts.append(f"stderr:\n{stderr[:1200]}")
+    return "\n\n".join(part for part in parts if part).strip()
+
+
+def _tool_event_payload(
+    *,
+    base: dict[str, Any],
+    iteration: int,
+    action_index: int,
+    action: dict[str, Any],
+    result: dict[str, Any] | None = None,
+) -> dict[str, Any]:
+    data = result.get("data", {}) if isinstance(result, dict) and isinstance(result.get("data"), dict) else {}
+    payload = {
+        **base,
+        "tool_iteration": iteration,
+        "action_index": action_index,
+        "tool_name": str(action.get("tool", "")).strip(),
+        "tool_action": _safe_action_payload(action),
+        "path": action.get("path") or data.get("path"),
+        "command": data.get("command") or action.get("command"),
+        "changed_files": data.get("changed_files"),
+        "returncode": data.get("returncode"),
+    }
+    if result is not None:
+        payload.update(
+            {
+                "tool_status": result.get("status"),
+                "tool_summary": result.get("summary"),
+                "duration_ms": result.get("duration_ms"),
+                "output_text": _tool_result_preview(result),
+            }
+        )
+    return payload
+
+
+def _tool_followup_prompt(
+    *,
+    original_prompt: str,
+    agent_output: str,
+    results: list[dict[str, Any]],
+    iteration: int,
+) -> str:
+    observations = [
+        {
+            "tool": result.get("tool"),
+            "status": result.get("status"),
+            "summary": result.get("summary"),
+            "data": result.get("data"),
+        }
+        for result in results
+    ]
+    return "\n\n".join(
+        [
+            original_prompt,
+            f"Code tool iteration {iteration} output:",
+            agent_output.strip(),
+            "Code tool observations:",
+            json.dumps(observations, ensure_ascii=False, indent=2),
+            "Continue from these observations. If more repository work is needed, emit another opentower-actions block. If done, provide the final response without any tool action block.",
+        ]
+    )
+
+
+def _summarize_tool_iterations(tool_iterations: list[dict[str, Any]]) -> list[str]:
+    lines: list[str] = []
+    for iteration in tool_iterations:
+        index = int(iteration.get("iteration", 0) or 0)
+        results = iteration.get("results", [])
+        if not isinstance(results, list):
+            continue
+        for result in results:
+            if not isinstance(result, dict):
+                continue
+            lines.append(f"- iteration {index}: {result.get('tool')} => {result.get('status')} ({result.get('summary')})")
+    return lines
+
+
+def _final_output_with_evidence_guard(turns: list[AgentTurn]) -> str:
+    final_output = turns[-1].output_text if turns else ""
+    if not final_output.strip():
+        return final_output
+    if not _contains_file_materialization_claim(final_output):
+        return final_output
+    if _successful_changed_files(turns):
+        return final_output
+    warning = (
+        "Acceptance Evidence Warning\n\n"
+        "- No successful code tool write/patch observation was recorded in this run.\n"
+        "- Treat file sections as proposed content, not materialized repository files."
+    )
+    if "No successful code tool write/patch observation" in final_output:
+        return final_output
+    return f"{final_output.rstrip()}\n\n{warning}"
+
+
+def _contains_file_materialization_claim(text: str) -> bool:
+    patterns = [
+        r"(?im)^#{2,4}\s*file\s*:",
+        r"(?im)^file\s*:",
+        r"(?i)\b(created|updated|modified|wrote|generated)\s+[`'\"]?[\w./\\-]+\.[A-Za-z0-9]+",
+        r"(?i)\b(already exists|exists)\s+at\s+[`'\"]?[\w./\\-]+",
+    ]
+    return any(re.search(pattern, text) for pattern in patterns)
+
+
+def _successful_changed_files(turns: list[AgentTurn]) -> list[str]:
+    changed: list[str] = []
+    for turn in turns:
+        for iteration in turn.tool_iterations:
+            results = iteration.get("results", [])
+            if not isinstance(results, list):
+                continue
+            for result in results:
+                if not isinstance(result, dict) or result.get("status") != "success":
+                    continue
+                tool = str(result.get("tool", "")).strip()
+                if tool not in {"write_file", "replace_text", "apply_patch"}:
+                    continue
+                data = result.get("data", {}) if isinstance(result.get("data"), dict) else {}
+                changed.extend(_string_list(data.get("changed_files")))
+    return changed
 
 
 def execute_workflow(
@@ -679,10 +838,13 @@ def execute_workflow(
     execution_client = client or _default_messages_client()
     provider_name = str(getattr(execution_client, "provider_name", "")).strip()
     if not provider_name:
-        try:
-            provider_name = active_provider_name()
-        except ValueError:
+        if client is not None:
             provider_name = "anthropic"
+        else:
+            try:
+                provider_name = active_llm_provider()
+            except ValueError:
+                provider_name = "anthropic"
     layout = runtime_layout or repo_runtime_layout(state_root or repo_root)
     layout.ensure_dirs()
     active_kernel_ctx = kernel_ctx or load_or_init_kernel(layout, company_cfg)
@@ -812,7 +974,14 @@ def execute_workflow(
                 kind="agent",
                 identifier=agent_id,
             )
-            model = _resolve_model(agent_meta)
+            display_name = _role_display_name(agent_id, agent_meta, agent_body)
+            code_tool_access = agent_code_tool_access(
+                agent_id=agent_id,
+                agent_meta=agent_meta,
+                agent_body=agent_body,
+                skill_cfg=skill_cfg,
+            )
+            model = _resolve_model(agent_meta, provider=provider_name if client is not None else None)
             system_prompt = _system_prompt(
                 company_cfg=company_cfg,
                 agent_id=agent_id,
@@ -821,6 +990,7 @@ def execute_workflow(
                 skill_cfg=skill_cfg,
                 skill_meta=skill_meta,
                 skill_body=skill_body,
+                code_tool_access=code_tool_access,
             )
             user_prompt = _user_prompt(
                 objective=objective,
@@ -859,34 +1029,126 @@ def execute_workflow(
                     "turn_index": index,
                     "turn_count": len(handoff_chain),
                     "agent_id": agent_id,
+                    "display_name": display_name,
                     "model": model,
+                    "code_tool_profile": code_tool_access.profile,
+                    "allowed_code_tools": sorted(code_tool_access.allowed_tools),
                 },
             )
-            response = execution_client.create_message(
-                system=system_prompt,
-                user_text=user_prompt,
-                model=model,
-                max_tokens=turn_max_tokens,
-                temperature=temperature,
-            )
-            record_agent_turn_usage(
-                layout,
-                company_cfg,
-                run_id=run_id,
-                agent_id=agent_id,
-                usage=response.usage,
-                ctx=active_kernel_ctx,
-            )
+            code_executor = CodeToolExecutor(workspace_root=repo_root, allowed_tools=code_tool_access.allowed_tools)
+            iteration_prompt = user_prompt
+            usage_entries: list[dict[str, Any]] = []
+            tool_iterations: list[dict[str, Any]] = []
+            final_response: Any | None = None
+            final_output_text = ""
+            for tool_iteration in range(1, MAX_CODE_TOOL_ITERATIONS + 1):
+                response = chat_completion(
+                    system=system_prompt,
+                    user_text=iteration_prompt,
+                    provider=provider_name,
+                    client=execution_client,
+                    model=model,
+                    max_tokens=turn_max_tokens,
+                    temperature=temperature,
+                )
+                final_response = response
+                usage_entries.append(response.usage)
+                record_agent_turn_usage(
+                    layout,
+                    company_cfg,
+                    run_id=run_id,
+                    agent_id=agent_id,
+                    usage=response.usage,
+                    ctx=active_kernel_ctx,
+                )
+                actions = extract_code_actions(response.text)
+                if not actions:
+                    final_output_text = response.text
+                    break
+                action_results: list[dict[str, Any]] = []
+                base_tool_event = {
+                    "run_id": run_id,
+                    "department": department,
+                    "skill_id": str(skill_cfg.get("id", "")).strip(),
+                    "phase": str(skill_cfg.get("phase", "")).strip(),
+                    "stage_id": str(skill_cfg.get("stage_id", skill_cfg.get("phase", ""))).strip(),
+                    "loop_id": str(skill_cfg.get("loop_id", "")).strip(),
+                    "provider": provider_name,
+                    "turn_index": index,
+                    "turn_count": len(handoff_chain),
+                    "agent_id": agent_id,
+                    "display_name": display_name,
+                    "model": model,
+                    "code_tool_profile": code_tool_access.profile,
+                    "allowed_code_tools": sorted(code_tool_access.allowed_tools),
+                }
+                for action_index, action in enumerate(actions, start=1):
+                    _emit_progress(
+                        progress_callback,
+                        {
+                            "event": "tool_action_started",
+                            **_tool_event_payload(
+                                base=base_tool_event,
+                                iteration=tool_iteration,
+                                action_index=action_index,
+                                action=action,
+                            ),
+                        },
+                    )
+                    result = code_executor.execute(action).as_dict()
+                    action_results.append(result)
+                    _emit_progress(
+                        progress_callback,
+                        {
+                            "event": "tool_action_completed" if result.get("status") == "success" else "tool_action_failed",
+                            **_tool_event_payload(
+                                base=base_tool_event,
+                                iteration=tool_iteration,
+                                action_index=action_index,
+                                action=action,
+                                result=result,
+                            ),
+                        },
+                    )
+                tool_iterations.append(
+                    {
+                        "iteration": tool_iteration,
+                        "response_id": response.id,
+                        "model": response.model,
+                        "usage": response.usage,
+                        "actions": [_safe_action_payload(action) for action in actions],
+                        "results": action_results,
+                    }
+                )
+                if tool_iteration >= MAX_CODE_TOOL_ITERATIONS:
+                    final_output_text = "\n\n".join(
+                        [
+                            response.text.strip(),
+                            "Acceptance Evidence",
+                            "Code tool loop stopped after reaching the iteration limit; review recorded tool observations before finalizing.",
+                        ]
+                    ).strip()
+                    break
+                iteration_prompt = _tool_followup_prompt(
+                    original_prompt=user_prompt,
+                    agent_output=response.text,
+                    results=action_results,
+                    iteration=tool_iteration,
+                )
+            if final_response is None:
+                raise RuntimeError("Agent turn produced no model response.")
+            turn_usage = _aggregate_usage(usage_entries)
             turns.append(
                 AgentTurn(
                     agent_id=agent_id,
-                    display_name=_role_display_name(agent_id, agent_meta, agent_body),
+                    display_name=display_name,
                     source_role_id=str(agent_meta.get("source_role_id", "")).strip() or None,
-                    model=response.model,
-                    response_id=response.id,
-                    stop_reason=response.stop_reason,
-                    usage=response.usage,
-                    output_text=response.text,
+                    model=final_response.model,
+                    response_id=final_response.id,
+                    stop_reason=final_response.stop_reason,
+                    usage=turn_usage,
+                    output_text=final_output_text,
+                    tool_iterations=tool_iterations,
                 )
             )
             _emit_progress(
@@ -903,8 +1165,13 @@ def execute_workflow(
                     "turn_index": index,
                     "turn_count": len(handoff_chain),
                     "agent_id": agent_id,
-                    "model": response.model,
-                    "stop_reason": response.stop_reason,
+                    "display_name": display_name,
+                    "model": final_response.model,
+                    "stop_reason": final_response.stop_reason,
+                    "usage": turn_usage,
+                    "output_text": final_output_text,
+                    "code_tool_profile": code_tool_access.profile,
+                    "allowed_code_tools": sorted(code_tool_access.allowed_tools),
                 },
             )
 
@@ -935,6 +1202,7 @@ def execute_workflow(
             "",
         ]
         for turn in turns:
+            tool_summary_lines = _summarize_tool_iterations(turn.tool_iterations)
             transcript_lines.extend(
                 [
                     f"## {turn.agent_id}",
@@ -943,14 +1211,17 @@ def execute_workflow(
                     f"- response_id: {turn.response_id}",
                     f"- stop_reason: {turn.stop_reason}",
                     f"- usage: {json.dumps(turn.usage, ensure_ascii=False)}",
+                    f"- code_tool_iterations: {len(turn.tool_iterations)}",
                     "",
                     turn.output_text.strip(),
                     "",
                 ]
             )
+            if tool_summary_lines:
+                transcript_lines.extend(["Tool evidence:", "", *tool_summary_lines, ""])
         transcript_file.write_text("\n".join(transcript_lines).strip() + "\n", encoding="utf-8")
 
-        final_output = turns[-1].output_text if turns else ""
+        final_output = _final_output_with_evidence_guard(turns)
         final_output_file.write_text(final_output.strip() + "\n", encoding="utf-8")
 
         log_file = layout.log_file(run_id)

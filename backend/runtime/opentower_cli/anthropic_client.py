@@ -1,10 +1,11 @@
 from __future__ import annotations
 
 import json
-import os
 from dataclasses import dataclass
 from typing import Any
 from urllib import error, request
+
+from .auth_runtime import auth_env_value
 
 
 API_URL = "https://api.anthropic.com/v1/messages"
@@ -62,18 +63,15 @@ class AnthropicMessagesClient:
     ) -> None:
         self.api_key = (
             api_key
-            or os.environ.get("OPENTOWER_ANTHROPIC_API_KEY", "").strip()
-            or os.environ.get("ANTHROPIC_API_KEY", "").strip()
+            or auth_env_value("OPENTOWER_ANTHROPIC_API_KEY", "ANTHROPIC_API_KEY")
         )
         resolved_api_url = (
-            os.environ.get("OPENTOWER_ANTHROPIC_API_URL", "").strip()
-            or os.environ.get("ANTHROPIC_API_URL", "").strip()
+            auth_env_value("OPENTOWER_ANTHROPIC_API_URL", "ANTHROPIC_API_URL")
             or api_url
         )
         self.api_url = normalize_api_url(resolved_api_url)
         self.api_version = (
-            os.environ.get("OPENTOWER_ANTHROPIC_API_VERSION", "").strip()
-            or os.environ.get("ANTHROPIC_API_VERSION", "").strip()
+            auth_env_value("OPENTOWER_ANTHROPIC_API_VERSION", "ANTHROPIC_API_VERSION")
             or api_version
         )
         if not self.api_key:
@@ -88,8 +86,11 @@ class AnthropicMessagesClient:
         max_tokens: int = 1400,
         temperature: float = 0.2,
     ) -> AnthropicMessageResponse:
+        resolved_model = model or auth_env_value("OPENTOWER_CLAUDE_MODEL", "ANTHROPIC_MODEL")
+        if not resolved_model:
+            raise AnthropicError("Missing Anthropic model in root auth.json.")
         payload = {
-            "model": model or os.environ.get("ANTHROPIC_MODEL", DEFAULT_MODEL),
+            "model": resolved_model,
             "max_tokens": max_tokens,
             "temperature": temperature,
             "system": system,

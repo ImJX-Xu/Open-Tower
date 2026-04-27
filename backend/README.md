@@ -1,43 +1,37 @@
-# OpenTower
+# OpenTower Backend
 
 [中文说明](README_CN.md)
 
-OpenTower is not a hard-coded "game + finance + drama" virtual-company demo. It is a platform that can generate and run a CLI-centered multi-agent company from a business brief.
+OpenTower is a multi-agent company platform monorepo: the backend provides the Python repository, and the frontend provides the Vite/React/Three visual console.
 
-Externally, the product story is "describe the company you need and generate it." Internally, it is a platform for generating, instantiating, operating, inspecting, and governing agent companies. The game, finance, and drama stacks currently included in this repository are the first three high-detail company templates, not the product boundary.
+The current platform includes game, film/TV, and finance companies. Each company instance owns its operator, agents, skills, tools, run events, and output directory.
 
-Run commands from the repository root. The source tree supports `python -m opentower_cli ...` directly, and you can optionally install the package in editable mode for tests and script entrypoints.
+The product goal is one-click generation and management of your Agent company.
 
-## Repository Position
+The backend is the Python control plane for company generation, instance runtime state, model access, workflow execution, guarded code tools, live run events, output indexing, and governance records.
 
-Treat this repository as a standalone checkout. The direct-run shim under `opentower_cli/` is pinned to this repository's own `runtime/opentower_cli` so local commands and tests do not accidentally import a sibling checkout or an older installed package.
+The frontend is an operating console. It can display state and request operations, but it must not own model credentials, execute tools directly, or maintain a second business truth.
 
-Generated operator state stays under `production/`, while transient checkpoints, collaboration-kernel state, memories, transcripts, and local scratch directories are ignored so runtime residue does not dominate `git status`.
+## Position
 
-## Current Template Pack
+OpenTower is not a fixed-industry demo. The built-in game, film/TV, and finance companies are mature reference templates and seed instances used to validate the platform.
 
-- Game template with production, systems, economy, QA, and telemetry roles
-- Finance template with research, portfolio, risk, compliance, and execution roles
-- Drama template with story, production, editing, growth, and audience roles
-- HQ governance layer for escalation, coordination, and strategic alignment
+The platform goal is to generate and operate isolated agent companies from business briefs. Each real company instance should have its own operator, agents, skills, tools, workflow runs, memories, event logs, and outputs.
 
-These are the most mature platform-fixed templates in the repository. Generated company instances select a family, match references, adapt skills, and run in isolated runtime roots instead of sharing one repo-global demo.
+## Layout
 
-## Recommended Reading
+```text
+backend/
+├── agent_runtime/              # platform-fixed agent, skill, doc, and rule seeds
+├── docs/                       # backend platform documentation
+├── org/                        # reference company and skill configuration
+├── plans/                      # implementation plans and historical design notes
+├── production/companies/       # real company instances
+├── runtime/opentower_cli/      # CLI, API server, gateway, executors, runtime core
+└── tests/                      # regression tests
+```
 
-- Product introduction (Chinese): [docs/project-introduction-zh.md](docs/project-introduction-zh.md)
-- Skills/tools implementation plan (Chinese): [plans/opentower-company-generation-skills-tools-plan.md](plans/opentower-company-generation-skills-tools-plan.md)
-- Skills/tools + RLCR workflow (Chinese): [plans/opentower-skills-tools-rlcr-workflow.md](plans/opentower-skills-tools-rlcr-workflow.md)
-- Outcome concept (Chinese): [docs/opentower-outcome-concept-zh.md](docs/opentower-outcome-concept-zh.md)
-
-## Included
-
-- Platform-fixed agent seed definitions under `agent_runtime/agents`
-- Platform-fixed skill workflow seeds under `agent_runtime/skills`
-- Reference organization and skill seeds in `org/company.yaml` and `org/skills.yaml`
-- Coordination and upgrade docs under `agent_runtime/docs`
-- CLI runtime for architecture discovery, company generation and instantiation, workflow dispatch, interactive console, JSON API serving, and Humanize wrappers
-- Integrity checks for agent files, skill files, department coverage, and workflow metadata
+Generated runtime residue such as logs, memories, transcripts, run events, and local outputs is ignored by default.
 
 ## Setup
 
@@ -47,160 +41,39 @@ python -m pip install -r requirements-dev.txt
 python -m pip install -e .[dev]
 ```
 
-## Interactive Console
-
-`opentower` now starts the interactive console by default when you do not pass a subcommand. `opentower console` still works, and the console remains the fastest way to operate the whole project from one terminal session. It adds a chat-style front door on top of the existing CLI, with two modes:
-
-- direct slash commands such as `/workflow --department game` or `/dispatch ...`
-- plain natural-language requests that are routed by the configured provider into one existing CLI command
+## Start The API
 
 ```bash
-# start the console
-python -m opentower_cli
-
-# explicit console entry still works
-python -m opentower_cli console
-
-# start with company/provider defaults for the session
-python -m opentower_cli --company-root companies/demo --provider openai-compatible --model gpt-4o-mini
-
-# one-click Windows launcher
-.\opentower-console.bat
-```
-
-You can also seed repo-local startup defaults from `.opentower/defaults.txt`:
-
-```text
-provider=ollama
-company-root=production/companies/demo
-```
-
-`company-root` and `company-id` are mutually exclusive in that file. Relative `company-root` values are resolved from the repository root.
-
-Inside the console:
-
-```text
-/commands
-/show dispatch
-/workflow --department game
-/set company-root companies/demo
-/set provider ollama
-/set model qwen3:8b
-Design a one-button arcade loop and execute the game workflow.
-```
-
-Natural-language routing uses the active Anthropic, Ollama, or OpenAI-compatible provider. Direct slash commands still execute the existing CLI commands directly, so you can operate the platform even when you want to avoid router inference.
-
-`opentower-console.bat` / `opentower-console.ps1` prepend this repo's `runtime` directory to `PYTHONPATH` before launch so the console uses the current checkout instead of another installed `opentower_cli` package. They now forward directly into the main CLI entrypoint, so the same startup-default logic applies whether you launch through `opentower`, `python -m opentower_cli`, or the Windows wrapper.
-
-Detailed operator notes live in [docs/platform/interactive-console.md](docs/platform/interactive-console.md).
-
-Provider selection, environment variable names, one-shot overrides, and precedence rules are documented in [docs/platform/provider-configuration.md](docs/platform/provider-configuration.md).
-
-## JSON API
-
-The project also ships a JSON control-plane server for integrations, regression tests, and scripted operators.
-
-```bash
-# start the API server from the main CLI
 python -m opentower_cli serve-api --host 127.0.0.1 --port 8765
+```
 
-# equivalent direct module entrypoint
+Equivalent direct module entrypoint:
+
+```bash
 python -m opentower_cli.api_server --host 127.0.0.1 --port 8765
 ```
 
-The API exposes the same lifecycle surfaces used by the runtime regression suite, including discovery, blueprint creation, instantiation, dispatch, inspection, performance, reference operations, reorg control, replay, and resume.
-
-## Feature Surface
-
-- Template and instance generation:
-  - `discover-architecture`
-  - `create-company`
-  - `instantiate-company`
-  - `materialize-seed-instance`
-- Operation and execution:
-  - `console`
-  - `dispatch`
-  - `review-evidence`
-  - `inspect-run`
-- Governance and recovery:
-  - `governance`
-  - `propose-reorg`
-  - `approve-reorg`
-  - `apply-reorg`
-  - `rollback-reorg`
-  - `checkpoints`
-  - `incidents`
-  - `replay-checkpoint`
-  - `resume-run`
-- Observability and knowledge:
-  - `budget`
-  - `performance`
-  - `memory`
-  - `artifacts`
-  - `references`
-  - `show-reference`
-  - `promote-reference`
-- Integration and validation:
-  - `serve-api`
-  - `run-simulations`
-  - `show-rollout-gates`
-  - `activate-family`
-
-## CLI
+## Interactive Console
 
 ```bash
-# company hierarchy
-python -m opentower_cli hierarchy
-
-# agents in one department
-python -m opentower_cli agents --department game
-
-# skills in one department
-python -m opentower_cli skills --department finance
-
-# workflow map with summary, handoff, escalation, and checks
-python -m opentower_cli workflow --department drama
-
-# interactive terminal front door for all CLI features
+python -m opentower_cli
 python -m opentower_cli console
-
-# start the JSON control-plane API server
-python -m opentower_cli serve-api --host 127.0.0.1 --port 8765
-
-# discover the right operating-model family from a brief
-python -m opentower_cli discover-architecture --brief-file examples/company-brief.json
-
-# generate a blueprint without instantiating it
-python -m opentower_cli create-company --brief-file examples/company-brief.json --dry-run --output production/blueprints/example.json
-
-# materialize an isolated company runtime from a blueprint
-python -m opentower_cli instantiate-company --blueprint production/blueprints/example.json
-
-# dispatch one workflow
-python -m opentower_cli dispatch --department game --skill game-core-loop-spec --objective "Define loop spec"
-
-# execute the workflow through the configured model provider
-python -m opentower_cli dispatch --department game --skill game-core-loop-spec --objective "Define loop spec" --execute
-
-# validate a Humanize plan path pair
-python -m opentower_cli humanize-validate-plan --draft plans/department-scaleup-draft.md --plan plans/department-scaleup-plan.md
-
-# check provider readiness
-python -m opentower_cli provider-status
+python -m opentower_cli --company-root production/companies/game-company
 ```
 
-## Verification
+The console supports direct slash commands and plain natural-language requests. Direct slash commands run the underlying CLI command. Natural-language routing uses the active provider from root `auth.json`.
 
-```bash
-python -m pytest
-python -m opentower_cli hierarchy
-python -m opentower_cli workflow --department game
+## Model Configuration
+
+The canonical source is the monorepo root:
+
+```text
+../auth.json
 ```
 
-## Model Provider Selection And Injection
+Use `../auth.example.json` as the safe template. `auth.json` is ignored and must not be committed.
 
-OpenTower currently supports:
+Supported providers:
 
 - `anthropic`
 - `ollama`
@@ -208,99 +81,206 @@ OpenTower currently supports:
 
 Accepted aliases:
 
-- `anthropic`: also accepts `claude`
-- `ollama`: also accepts `local`
-- `openai-compatible`: also accepts `openai`, `compatible`, `openrouter`, `siliconflow`
+- `anthropic`: `claude`
+- `ollama`: `local`
+- `openai-compatible`: `openai`, `compatible`, `openrouter`, `siliconflow`, `deepseek`
 
-Provider-backed surfaces:
+OpenTower selects exactly one active provider. If the selected provider is unavailable or incomplete, execution paths fail explicitly. There is no implicit model or provider fallback.
 
-- natural-language routing inside `console`
-- `dispatch --execute`
-- `replay-checkpoint --execute`
-- `resume-run --execute`
-- `provider-status`
+Root `auth.json` example:
 
-Inspection-only surfaces do not need a provider by default:
+```json
+{
+  "active_provider": "deepseek",
+  "providers": {
+    "deepseek": {
+      "type": "openai-compatible",
+      "base_url": "https://api.deepseek.com/v1",
+      "api_key": "your_key",
+      "model": "deepseek-chat"
+    },
+    "ollama-local": {
+      "type": "ollama",
+      "base_url": "http://localhost:11434",
+      "model": "qwen3:8b",
+      "think": false
+    }
+  }
+}
+```
 
-- `hierarchy`
-- `agents`
-- `skills`
-- `workflow`
-- `budget`
-- `memory`
-- `artifacts`
-- `performance`
-- `references`
-- `inspect-run`
-- `checkpoints`
-- `incidents`
+Check readiness:
 
-Environment-driven example:
-
-```powershell
-$env:OPENTOWER_MODEL_PROVIDER = "openai-compatible"
-$env:OPENAI_API_KEY = "your_key"
-$env:OPENTOWER_OPENAI_BASE_URL = "https://api.openai.com/v1"
-$env:OPENTOWER_OPENAI_MODEL = "gpt-4o-mini"
+```bash
 python -m opentower_cli provider-status
 ```
 
-One-shot override example:
-
-```powershell
-python -m opentower_cli dispatch `
-  --department game `
-  --skill game-core-loop-spec `
-  --objective "Design a one-button arcade loop" `
-  --execute `
-  --provider anthropic `
-  --model claude-sonnet-4-20250514 `
-  --api-key your_key
-```
-
-Console session injection example:
+HTTP readiness endpoints:
 
 ```text
-/set provider ollama
-/set model qwen3:8b
-/set api-base-url http://localhost:11434
-/defaults
+GET  /model/status
+POST /model/test
 ```
 
-Detailed environment variables and precedence rules live in [docs/platform/provider-configuration.md](docs/platform/provider-configuration.md).
+Provider rules are documented in `docs/platform/provider-configuration.md`.
 
-## Execution Output
+## Unified LLM Gateway
 
-When `--execute` is used, OpenTower will:
+Runtime LLM calls must go through:
 
-- load the configured skill and agent definitions
-- execute the handoff chain sequentially through the configured model provider
-- write the full transcript to `production/session-transcripts/`
-- write the final handoff output to `production/session-outputs/`
-- append execution metadata back into `production/session-logs/`
+```text
+runtime/opentower_cli/llm_gateway.py
+```
 
-Unified examples across departments:
+Do not instantiate provider clients directly from API, operator, workflow, or console code. The gateway centralizes provider selection, model resolution, client creation, chat completion, and model status payloads.
+
+The HTTP API and web UI do not accept provider, model, base URL, or API-key overrides. Configure production access only through root `auth.json`.
+
+## Company Instances
+
+`OpenTower Reference Group` is a repo-global reference layer, not a real company instance. Real instances live under:
+
+```text
+production/companies/<company-id>
+```
+
+Frontend selectors should use:
+
+```text
+GET /companies?instances_only=1
+```
+
+## Company Operator
+
+Each real company can expose a company operator as the natural-language bridge between the user and the agent organization.
+
+Main files:
+
+- `runtime/opentower_cli/company_operator.py`
+- `runtime/opentower_cli/operator_brain.py`
+- `runtime/opentower_cli/operator_contract.py`
+
+Main endpoints:
+
+```text
+GET  /operator
+POST /operator/chat
+```
+
+The operator can clarify requirements, produce stage boundaries, propose acceptance criteria, prepare dispatch requests, and ask for user confirmation before execution.
+
+Natural-language messages are interpreted by the LLM operator brain through the unified gateway. The backend does not fall back to keyword-based workflow routing for natural language. Only explicit slash commands such as `/status`, `/agent`, `/run`, and `/dispatch` use the local parser.
+
+If the LLM is unavailable, natural-language requests fail loudly with the provider/configuration error instead of silently selecting a workflow. If the requested deliverable is ambiguous, the operator should ask the user to choose concrete output types such as an HTML game, Python game, Markdown document, JSON spec, or repository code patch.
+
+## Workflows And Code Tools
+
+Workflow execution lives in `runtime/opentower_cli/workflow_executor.py`.
+
+Model-requested code actions use a structured `opentower-actions` protocol and are executed by `runtime/opentower_cli/code_tool_executor.py`. The executor enforces workspace path checks, sensitive-file denial, command allowlisting, timeouts, output truncation, and event reporting.
+
+Role-based tool profiles assign write/test tools to implementers, read/diff/test tools to reviewers, and read-only access to non-coding roles.
+
+## Live Runs
+
+Use async dispatch for frontend-visible live runs:
+
+```json
+{
+  "execute": true,
+  "async": true
+}
+```
+
+The API returns `run_id`, `job_id`, `events_url`, and `snapshot_url`.
+
+Live event endpoints:
+
+```text
+GET /runs/<run_id>/events
+GET /runs/<run_id>/events/snapshot
+```
+
+Events include run status, agent turns, tool actions, token usage, output previews, artifact references, and errors.
+
+The current job registry is lightweight and in-process. Already persisted events and outputs remain inspectable after restart, but running jobs are not yet distributed or resumable.
+
+## Outputs
+
+Output browsing is scoped by company:
+
+```text
+GET  /outputs
+GET  /outputs/summary
+POST /outputs/open-folder
+```
+
+The backend opens only resolved output directories. The frontend does not pass arbitrary local filesystem paths.
+
+## HTTP API Surface
+
+Common frontend and integration endpoints:
+
+```text
+GET  /health
+GET  /overview
+GET  /companies
+GET  /company
+GET  /agents
+GET  /workflows
+GET  /model/status
+POST /model/test
+GET  /operator
+POST /operator/chat
+POST /dispatch
+GET  /runs/<run_id>
+GET  /runs/<run_id>/events
+GET  /runs/<run_id>/events/snapshot
+GET  /outputs
+GET  /outputs/summary
+POST /outputs/open-folder
+GET  /memory
+GET  /budget
+POST /budget/update
+POST /budget/reset
+GET  /artifacts
+GET  /performance
+GET  /references
+```
+
+The frontend reaches these through the Vite `/api` proxy.
+
+## CLI Examples
 
 ```bash
+python -m opentower_cli hierarchy
+python -m opentower_cli agents --department game
+python -m opentower_cli skills --department game
+python -m opentower_cli workflow --department game
 python -m opentower_cli dispatch --department game --skill game-core-loop-spec --objective "Design a one-button arcade loop" --execute
-python -m opentower_cli dispatch --department finance --skill finance-risk-war-room --objective "Run a weekly risk drill for a concentrated portfolio" --execute
-python -m opentower_cli dispatch --department drama --skill drama-season-arc --objective "Draft a 12-episode revenge arc with cliffhangers" --execute
+python -m opentower_cli serve-api --host 127.0.0.1 --port 8765
+python -m opentower_cli provider-status
 ```
 
-## Workflow
+## Verification
 
-1. Start with `console` if you want chat-style routing, slash commands, and session defaults in one terminal loop.
-2. Pick a department and skill.
-3. Review the workflow handoff chain and escalation path.
-4. Run `dispatch` with a concrete objective.
-5. Review JSON output under `production/session-logs/`.
-6. Use the active session record in `production/session-state/active.md` for continuity.
+```bash
+python -m pytest -q tests
+python -m opentower_cli hierarchy
+python -m opentower_cli workflow --department game
+```
 
-## Notes
+Targeted checks for the current operator/model/API path:
 
-- `console` is a thin interaction layer over the existing CLI; routed requests still resolve to one real subcommand.
-- Plain text in `console` uses the configured provider, while direct slash commands such as `/dispatch ...` or `/workflow ...` do not require an extra routing step.
-- `serve-api` exposes the shipped JSON control plane for scripted integrations and regression coverage.
-- `workflow` prints the execution summary, handoff chain, escalation path, and acceptance checks.
-- `dispatch` writes structured runtime metadata to `production/session-logs/`.
-- CLI startup validates that configured agents, skills, documents, and department mappings are consistent.
+```bash
+python -m pytest -q tests/test_auth_runtime.py tests/test_company_operator.py tests/test_cli_runtime_api_and_rollout.py tests/test_interactive_console.py
+```
+
+## Development Rules
+
+- Route all LLM calls through `llm_gateway.py`.
+- Keep frontend API calls behind `frontend/src/api/client.ts`.
+- Do not expose credentials through HTTP request bodies or frontend state.
+- Use `instances_only=1` when listing real companies for user selection.
+- Keep runtime state inside instance runtime directories.
+- Preserve code-tool path checks, sensitive-file blocks, command allowlists, timeouts, and audit events.

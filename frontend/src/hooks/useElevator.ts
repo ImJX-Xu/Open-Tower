@@ -17,10 +17,12 @@ export interface ElevatorState {
 
 export function useElevator(): ElevatorState {
     const [currentFloor, setCurrentFloor] = useState(1)
+    const currentFloorRef = useRef(1)
     const targetFloorRef = useRef(1)
     const elevatorYRef = useRef(0)
     const [elevatorY, setElevatorY] = useState(0)
     const [isMoving, setIsMoving] = useState(false)
+    const isMovingRef = useRef(false)
     const animFrameRef = useRef<number>(0)
     const lastTouchYRef = useRef<number>(0)
     const scrollAccumRef = useRef(0)
@@ -28,7 +30,10 @@ export function useElevator(): ElevatorState {
     const goToFloor = useCallback((floor: number) => {
         const clamped = Math.max(1, Math.min(TOTAL_FLOORS, floor))
         targetFloorRef.current = clamped
-        setIsMoving(true)
+        if (!isMovingRef.current) {
+            isMovingRef.current = true
+            setIsMoving(true)
+        }
     }, [])
 
     const snapToFloor = useCallback((floor: number) => {
@@ -36,8 +41,14 @@ export function useElevator(): ElevatorState {
         targetFloorRef.current = clamped
         elevatorYRef.current = (clamped - 1) * FLOOR_HEIGHT
         setElevatorY(elevatorYRef.current)
-        setCurrentFloor(clamped)
-        setIsMoving(false)
+        if (currentFloorRef.current !== clamped) {
+            currentFloorRef.current = clamped
+            setCurrentFloor(clamped)
+        }
+        if (isMovingRef.current) {
+            isMovingRef.current = false
+            setIsMoving(false)
+        }
     }, [])
 
     // Wheel handler
@@ -92,6 +103,11 @@ export function useElevator(): ElevatorState {
     // Keyboard handler
     useEffect(() => {
         const handleKey = (e: KeyboardEvent) => {
+            const target = e.target as HTMLElement | null
+            const tagName = target?.tagName?.toLowerCase()
+            if (tagName === 'input' || tagName === 'textarea' || tagName === 'select' || target?.isContentEditable) {
+                return
+            }
             if (e.key === 'ArrowUp' || e.key === 'w') {
                 goToFloor(targetFloorRef.current + 1)
             } else if (e.key === 'ArrowDown' || e.key === 's') {
@@ -113,15 +129,30 @@ export function useElevator(): ElevatorState {
             if (Math.abs(diff) > 0.01) {
                 elevatorYRef.current += diff * LERP_SPEED
                 setElevatorY(elevatorYRef.current)
-                setIsMoving(true)
+                if (!isMovingRef.current) {
+                    isMovingRef.current = true
+                    setIsMoving(true)
+                }
 
                 const approxFloor = Math.round(elevatorYRef.current / FLOOR_HEIGHT) + 1
-                setCurrentFloor(Math.max(1, Math.min(TOTAL_FLOORS, approxFloor)))
+                const nextFloor = Math.max(1, Math.min(TOTAL_FLOORS, approxFloor))
+                if (currentFloorRef.current !== nextFloor) {
+                    currentFloorRef.current = nextFloor
+                    setCurrentFloor(nextFloor)
+                }
             } else {
-                elevatorYRef.current = targetY
-                setElevatorY(targetY)
-                setIsMoving(false)
-                setCurrentFloor(targetFloorRef.current)
+                if (elevatorYRef.current !== targetY) {
+                    elevatorYRef.current = targetY
+                    setElevatorY(targetY)
+                }
+                if (isMovingRef.current) {
+                    isMovingRef.current = false
+                    setIsMoving(false)
+                }
+                if (currentFloorRef.current !== targetFloorRef.current) {
+                    currentFloorRef.current = targetFloorRef.current
+                    setCurrentFloor(targetFloorRef.current)
+                }
             }
 
             animFrameRef.current = requestAnimationFrame(animate)

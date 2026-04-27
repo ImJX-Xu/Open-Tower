@@ -1588,11 +1588,6 @@ def test_api_dispatch_execute_uses_dispatched_org_version_after_reorg(tmp_path, 
         **_: Any,
     ):
         observed["org_version_id"] = getattr(kernel_ctx, "org_version_id", None)
-        observed["provider"] = __import__("os").environ.get("OPENTOWER_MODEL_PROVIDER", "")
-        observed["model"] = __import__("os").environ.get("OPENTOWER_OPENAI_MODEL", "")
-        observed["api_base_url"] = __import__("os").environ.get("OPENTOWER_OPENAI_BASE_URL", "")
-        observed["preferred_api_key"] = __import__("os").environ.get("OPENTOWER_OPENAI_API_KEY", "")
-        observed["api_key"] = __import__("os").environ.get("OPENAI_API_KEY", "")
         return real_execute_workflow(
             repo_root=repo_root,
             company_cfg=company_cfg,
@@ -1609,7 +1604,6 @@ def test_api_dispatch_execute_uses_dispatched_org_version_after_reorg(tmp_path, 
 
     monkeypatch.setattr(runtime_service_mod, "dispatch", fake_dispatch)
     monkeypatch.setattr(runtime_service_mod, "execute_workflow", fake_execute_workflow)
-    monkeypatch.setenv("OPENTOWER_OPENAI_API_KEY", "stale-key")
 
     payload = api_server_mod._prepare_dispatch_result(
         root=root,
@@ -1619,18 +1613,9 @@ def test_api_dispatch_execute_uses_dispatched_org_version_after_reorg(tmp_path, 
             "skill_id": skill_cfg["id"],
             "objective": "Pin API dispatch execute to dispatched org version",
             "execute": True,
-            "provider": "openai-compatible",
-            "model": "qwen3.5:397b-cloud",
-            "api_base_url": "https://example.com/v1",
-            "api_key": "sk-test",
         },
     )
     assert observed["org_version_id"] == "v1"
-    assert observed["provider"] == "openai-compatible"
-    assert observed["model"] == "qwen3.5:397b-cloud"
-    assert observed["api_base_url"] == "https://example.com/v1"
-    assert observed["preferred_api_key"] == "sk-test"
-    assert observed["api_key"] == "sk-test"
 
     reloaded_company, _reloaded_skills = load_materialized_company_runtime(instance_root, repo_root=root)
     reloaded_ctx = load_or_init_kernel(layout, reloaded_company)

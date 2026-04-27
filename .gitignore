@@ -30,10 +30,10 @@ dist-ssr/
 
 # Local OpenTower state
 auth.json
+.opentower-internal/
 .codex
 .codex-review-*/
 .codex-test-*/
-.humanize/
 .tmp-*/
 .tmp_*/
 tmp-sys/
@@ -50,6 +50,13 @@ backend/production/collaboration-kernel/
 backend/production/incidents/
 backend/production/memories/
 backend/production/artifact-registry.json
+backend/production/companies/*/agent_runtime/
+backend/production/companies/*/artifacts/registry.json
+backend/production/companies/*/artifacts/session-outputs/
+backend/production/companies/*/collaboration-kernel/
+backend/production/companies/*/logs/session-logs/
+backend/production/companies/*/memories/
+backend/production/companies/*/runs/
 
 # Frontend generated output
 frontend/node_modules/

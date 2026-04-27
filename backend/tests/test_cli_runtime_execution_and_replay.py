@@ -633,6 +633,9 @@ def test_replay_checkpoint_cli_uses_historical_tool_snapshot_after_tool_reorg(tm
 
 def test_replay_checkpoint_execute_uses_checkpoint_snapshot_after_reorg(tmp_path, monkeypatch, capsys) -> None:
     monkeypatch.setattr(cli_mod, "_repo_root", lambda: repo_root())
+    monkeypatch.setenv("OPENTOWER_MODEL_PROVIDER", "anthropic")
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "sk-test")
+    monkeypatch.setenv("OPENTOWER_CLAUDE_MODEL", "claude-sonnet-4-20250514")
     root = repo_root()
     instance_root, instance_company, instance_skills = create_generated_instance(
         root=root,
@@ -767,6 +770,9 @@ def test_replay_checkpoint_execute_uses_checkpoint_snapshot_after_reorg(tmp_path
 
 def test_replay_checkpoint_execute_uses_checkpoint_prompt_snapshot_after_in_place_reorg(tmp_path, monkeypatch, capsys) -> None:
     monkeypatch.setattr(cli_mod, "_repo_root", lambda: repo_root())
+    monkeypatch.setenv("OPENTOWER_MODEL_PROVIDER", "anthropic")
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "sk-test")
+    monkeypatch.setenv("OPENTOWER_CLAUDE_MODEL", "claude-sonnet-4-20250514")
     root = repo_root()
     instance_root, instance_company, instance_skills = create_generated_instance(
         root=root,

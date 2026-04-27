@@ -333,8 +333,8 @@ Project-delivery and operations-heavy families should remain planned but deferre
 ## Task Breakdown
 
 Each task must include exactly one routing tag:
-- `coding`: implemented by Claude
-- `analyze`: executed via Codex (`/humanize:ask-codex`)
+- `coding`: implemented by the coding agent
+- `analyze`: executed by a review or analysis agent
 
 | Task ID | Description | Target AC | Tag (`coding`/`analyze`) | Depends On |
 |---------|-------------|-----------|----------------------------|------------|
@@ -365,9 +365,9 @@ Each task must include exactly one routing tag:
 | task23 | Implement CLI/API lifecycle parity, memory inspection, artifact inspection, and budget inspection | AC-14 | coding | task12, task16, task18, task20, task22 |
 | task24 | Implement checkpoints, replay, and incident reporting | AC-15 | coding | task13, task14, task17, task23 |
 | task25 | Add deterministic lifecycle tests, simulation scenarios, staged rollout controls, and current-demo migration fixtures | AC-16 | coding | task01, task23, task24 |
-| task26 | Produce operator docs and RLCR-ready implementation notes | AC-14, AC-15, AC-16 | coding | task25 |
+| task26 | Produce operator docs and review-ready implementation notes | AC-14, AC-15, AC-16 | coding | task25 |
 
-## Claude-Codex Deliberation
+## Implementation Deliberation
 
 ### Agreements
 
@@ -392,31 +392,31 @@ Each task must include exactly one routing tag:
 ## Pending User Decisions
 
 - DEC-1: Which company families must be first-class in v1
-  - Claude Position: Start with three families that already have repo-grounded seeds: interactive product/studio, narrative/content studio, and regulated analysis/risk.
+  - Coding-agent position: Start with three families that already have repo-grounded seeds: interactive product/studio, narrative/content studio, and regulated analysis/risk.
   - Codex Position: Same, and defer project-delivery plus operations-heavy families until the collaboration kernel and evidence model are stable.
   - Tradeoff Summary: More families improve flexibility, but grounding v1 in current high-detail seeds reduces migration risk and keeps family support deep enough to matter.
   - Decision Status: `PENDING`
 
 - DEC-2: Whether `discover-architecture` should be explicit or mandatory-but-implicit
-  - Claude Position: Prefer explicit command plus implicit Step 0 inside `create-company`.
+  - Coding-agent position: Prefer explicit command plus implicit Step 0 inside `create-company`.
   - Codex Position: Same; explicit surfaces help debugging and governance.
   - Tradeoff Summary: Explicit commands improve inspectability; implicit embedding improves ergonomics.
   - Decision Status: `PENDING`
 
 - DEC-3: What evidence threshold should be required before a company can be promoted into the reference-company library
-  - Claude Position: Use the default promotion bar in this plan: at least 3 completed cycles, at least 2 distinct objective types, at least 90% evidence completion, no unresolved P1 incident, and explicit human sign-off.
+  - Coding-agent position: Use the default promotion bar in this plan: at least 3 completed cycles, at least 2 distinct objective types, at least 90% evidence completion, no unresolved P1 incident, and explicit human sign-off.
   - Codex Position: Same; companies below that bar can still exist as `provisional_reference` seeds but should not become strong priors.
   - Tradeoff Summary: Lower thresholds grow the library faster but risk poisoning future generation with weak exemplars; higher thresholds protect quality but slow library growth.
   - Decision Status: `PENDING`
 
 - DEC-4: Whether budget policies in v1 are advisory-only, mixed, or hard-stop by default
-  - Claude Position: Mixed model with explicit `warn`, `degrade`, `gate`, and `hard_stop` tiers, plus hard stops for high-cost or high-risk resources.
+  - Coding-agent position: Mixed model with explicit `warn`, `degrade`, `gate`, and `hard_stop` tiers, plus hard stops for high-cost or high-risk resources.
   - Codex Position: Same, because budget observability without enforcement is too weak and quality or compliance gates must survive budget pressure.
   - Tradeoff Summary: Hard stops improve safety but can interrupt runs; advisory mode is smoother but less controllable; a tiered model keeps degradation explicit instead of ad hoc.
   - Decision Status: `PENDING`
 
 - DEC-5: Whether multimodal support is first-class for all companies or only for families that need it
-  - Claude Position: First-class platform capability, required only by relevant families.
+  - Coding-agent position: First-class platform capability, required only by relevant families.
   - Codex Position: Same; build it once, enforce it selectively.
   - Tradeoff Summary: Platform-wide support simplifies architecture, but universal mandatory use would add overhead where not needed.
   - Decision Status: `PENDING`

@@ -1,21 +1,17 @@
 from __future__ import annotations
 
-import os
 from dataclasses import dataclass
 
-from .auth_runtime import auth_env_value, auth_has_any
+from .auth_runtime import auth_config_error, auth_env_value
 from .anthropic_client import API_URL as ANTHROPIC_API_URL
 from .anthropic_client import API_VERSION as ANTHROPIC_API_VERSION
-from .anthropic_client import DEFAULT_MODEL as ANTHROPIC_DEFAULT_MODEL
 from .anthropic_client import normalize_api_url as normalize_anthropic_api_url
-from .ollama_client import DEFAULT_MODEL as OLLAMA_DEFAULT_MODEL
 from .ollama_client import inspect_local_model, normalize_base_url as normalize_ollama_base_url
-from .openai_compatible_client import DEFAULT_MODEL as OPENAI_COMPATIBLE_DEFAULT_MODEL
 from .openai_compatible_client import normalize_base_url as normalize_openai_compatible_base_url
 from .openai_compatible_client import provider_status as openai_compatible_raw_status
 
 
-DEFAULT_PROVIDER = "anthropic"
+DEFAULT_PROVIDER = ""
 
 
 @dataclass(frozen=True)
@@ -33,26 +29,13 @@ class ProviderStatus:
 
 
 def normalize_provider_name(configured: str | None = None) -> str:
-    raw = (
-        configured
-        if configured is not None
-        else (
-            auth_env_value("OPENTOWER_MODEL_PROVIDER")
-            or (
-                "openai-compatible"
-                if auth_has_any(
-                    "OPENTOWER_OPENAI_API_KEY",
-                    "OPENAI_API_KEY",
-                    "OPENTOWER_OPENAI_BASE_URL",
-                    "OPENAI_BASE_URL",
-                    "OPENTOWER_OPENAI_MODEL",
-                    "OPENAI_MODEL",
-                )
-                else DEFAULT_PROVIDER
-            )
-        )
-    )
-    configured_text = str(raw).strip().lower() or DEFAULT_PROVIDER
+    config_error = auth_config_error()
+    if config_error and configured is None:
+        raise ValueError(config_error)
+    raw = configured if configured is not None else auth_env_value("OPENTOWER_MODEL_PROVIDER")
+    configured_text = str(raw).strip().lower()
+    if not configured_text:
+        raise ValueError("No model provider selected. Set active_provider in root auth.json.")
     aliases = {
         "anthropic": "anthropic",
         "claude": "anthropic",
@@ -63,6 +46,7 @@ def normalize_provider_name(configured: str | None = None) -> str:
         "compatible": "openai-compatible",
         "openrouter": "openai-compatible",
         "siliconflow": "openai-compatible",
+        "deepseek": "openai-compatible",
     }
     provider = aliases.get(configured_text)
     if provider is None:
@@ -79,28 +63,34 @@ def anthropic_provider_status() -> ProviderStatus:
     api_url = auth_env_value("OPENTOWER_ANTHROPIC_API_URL", "ANTHROPIC_API_URL")
     configured_model = auth_env_value("OPENTOWER_CLAUDE_MODEL", "ANTHROPIC_MODEL")
     configured_opus_model = auth_env_value("OPENTOWER_CLAUDE_OPUS_MODEL")
+    ready = bool(api_key and configured_model)
+    missing = []
+    if not api_key:
+        missing.append("api_key")
+    if not configured_model:
+        missing.append("model")
     return ProviderStatus(
         provider="anthropic",
         api_url=normalize_anthropic_api_url(api_url or ANTHROPIC_API_URL),
         api_version=ANTHROPIC_API_VERSION,
         api_key_present=bool(api_key),
-        configured_model=configured_model or ANTHROPIC_DEFAULT_MODEL,
+        configured_model=configured_model,
         configured_opus_model=configured_opus_model or "claude-opus-4-1-20250805",
-        execute_ready=bool(api_key),
+        execute_ready=ready,
         model_available=None,
-        status_detail=None if api_key else "Missing ANTHROPIC_API_KEY.",
+        status_detail=None if ready else f"Missing Anthropic config field(s): {', '.join(missing)}.",
     )
 
 
 def ollama_provider_status() -> ProviderStatus:
-    api_key = auth_env_value("OLLAMA_API_KEY")
+    api_key = auth_env_value("OPENTOWER_OLLAMA_API_KEY", "OLLAMA_API_KEY")
     model_status = inspect_local_model(api_key=api_key or None)
     return ProviderStatus(
         provider="ollama",
         api_url=model_status.api_url,
         api_version="local",
         api_key_present=bool(api_key),
-        configured_model=model_status.configured_model or OLLAMA_DEFAULT_MODEL,
+        configured_model=model_status.configured_model,
         configured_opus_model="",
         execute_ready=model_status.reachable and model_status.model_available,
         model_available=model_status.model_available,
@@ -116,7 +106,7 @@ def openai_compatible_provider_status() -> ProviderStatus:
         api_url=status.api_url or normalize_openai_compatible_base_url(),
         api_version="chat-completions",
         api_key_present=status.api_key_present,
-        configured_model=status.configured_model or OPENAI_COMPATIBLE_DEFAULT_MODEL,
+        configured_model=status.configured_model,
         configured_opus_model="",
         execute_ready=status.execute_ready,
         model_available=None,

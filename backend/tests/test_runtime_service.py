@@ -738,7 +738,7 @@ def test_inspect_tooling_with_explicit_blocked_tool_id_preserves_block_reason() 
                         "tool_id": "tool-inspect-runtime-filesystem",
                         "selected_family": "interactive_product_studio",
                         "binding_state": "bound",
-                        "binding_target": "D:/Code/opentowerBE",
+                        "binding_target": "D:/Code/opentower/backend",
                     },
                     {
                         "tool_id": "tool-inspect-runtime-browser",

@@ -23,6 +23,7 @@ from .online_discovery import (
     discover_online_reference_entries,
     merge_reference_matches,
 )
+from .operator_contract import ensure_blueprint_company_operator
 from .path_compat import ensure_safe_path_component, path_from_user_input
 from .platform_bootstrap import INSTANCE_SKELETON_DIRS
 from .reference_library import combined_reference_entries
@@ -1874,6 +1875,7 @@ def build_company_blueprint(
             "skills": _generated_skill_docs_payload(generated_skill_rows),
         },
     }
+    blueprint = ensure_blueprint_company_operator(blueprint)
     validate_blueprint(root, blueprint)
     return blueprint
 
@@ -1987,6 +1989,7 @@ def instantiate_company_from_blueprint(
         else dict(blueprint)
     )
     normalized_blueprint["company_id"] = final_company_id
+    normalized_blueprint = ensure_blueprint_company_operator(normalized_blueprint)
     normalized_skill_catalog = (
         dict(normalized_blueprint.get("skill_catalog", {}))
         if isinstance(normalized_blueprint.get("skill_catalog", {}), dict)

@@ -25,7 +25,7 @@ SCAN_ROOTS = [
     "pyproject.toml",
 ]
 SCAN_SUFFIXES = {".py", ".md", ".yaml", ".yml", ".toml", ".json"}
-SCAN_SKIP_DIRS = {".git", ".humanize", ".venv", "__pycache__", ".pytest_cache", "production"}
+SCAN_SKIP_DIRS = {".git", ".venv", "__pycache__", ".pytest_cache", "production"}
 INSTANCE_SKELETON_DIRS = [
     "artifacts",
     "runs",

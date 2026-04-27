@@ -3,9 +3,6 @@ from __future__ import annotations
 import argparse
 import json
 import os
-import shlex
-import shutil
-import subprocess
 import sys
 from contextlib import contextmanager
 from dataclasses import dataclass
@@ -13,6 +10,7 @@ from pathlib import Path
 from typing import Any, Sequence
 
 from .anthropic_client import ProviderError
+from .auth_runtime import RUNTIME_OVERRIDE_ENV, RUNTIME_OVERRIDE_KEYS_ENV
 from .collaboration_kernel import (
     annotate_run_incidents_with_resolution,
     apply_reorg,
@@ -237,34 +235,6 @@ def _prepare_argv(
     return command
 
 
-def _normalized_shell_source_path(path: Path) -> str:
-    text = str(path).replace("\\", "/")
-    if len(text) > 2 and text[0].isalpha() and text[1] == ":":
-        return text
-    return str(path.resolve()).replace("\\", "/")
-
-
-def _as_wsl_path(path: Path) -> str:
-    text = _normalized_shell_source_path(path)
-    if len(text) > 2 and text[1] == ":":
-        return f"/mnt/{text[0].lower()}{text[2:]}"
-    return text
-
-
-def _as_gitbash_path(path: Path) -> str:
-    text = _normalized_shell_source_path(path)
-    if len(text) > 2 and text[1] == ":":
-        return f"/{text[0].lower()}{text[2:]}"
-    return text
-
-
-def _repo_relative(path_text: str, root: Path) -> str:
-    candidate = Path(path_text)
-    if candidate.is_absolute():
-        return str(candidate.resolve().relative_to(root.resolve())).replace("\\", "/")
-    return path_text.replace("\\", "/")
-
-
 def _json_payload_from_arg(path_text: str, root: Path) -> dict[str, Any]:
     path = path_from_user_input(path_text, root=root)
     payload = json.loads(path.read_text(encoding="utf-8"))
@@ -423,7 +393,12 @@ def _temporary_env(overrides: dict[str, str]):
         return
     sentinel = object()
     previous: dict[str, object] = {}
-    for key, value in overrides.items():
+    active_overrides = {
+        **overrides,
+        RUNTIME_OVERRIDE_ENV: "1",
+        RUNTIME_OVERRIDE_KEYS_ENV: ",".join(sorted(overrides)),
+    }
+    for key, value in active_overrides.items():
         previous[key] = os.environ.get(key, sentinel)
         os.environ[key] = value
     try:
@@ -451,276 +426,6 @@ def _print_provider_status(status: Any) -> None:
         print(f"available_models: {', '.join(available_models)}")
     if status.status_detail:
         print(f"status_detail: {status.status_detail}")
-
-
-@dataclass(frozen=True)
-class ShellRuntime:
-    flavor: str
-    launcher: list[str]
-
-
-def _detect_wsl_home() -> str | None:
-    wsl = shutil.which("wsl.exe")
-    if not wsl:
-        return None
-    try:
-        proc = subprocess.run(
-            [wsl, "bash", "-lc", 'printf "%s" "$HOME"'],
-            capture_output=True,
-            text=True,
-            timeout=5,
-            check=False,
-        )
-    except (OSError, subprocess.TimeoutExpired):
-        return None
-    home = proc.stdout.strip()
-    if proc.returncode == 0 and home.startswith("/"):
-        return home
-    return None
-
-
-def _detect_gitbash_home(launcher: Sequence[str] | None = None) -> str | None:
-    candidates: list[list[str]] = []
-    if launcher:
-        candidates.append(list(launcher))
-    else:
-        git_bash = Path(r"C:\Program Files\Git\bin\bash.exe")
-        if git_bash.exists():
-            candidates.append([str(git_bash), "-lc"])
-        bash_on_path = shutil.which("bash")
-        if bash_on_path:
-            lowered = bash_on_path.replace("/", "\\").lower()
-            if not lowered.endswith(r"\system32\bash.exe"):
-                candidates.append([bash_on_path, "-lc"])
-    seen: set[tuple[str, ...]] = set()
-    for launcher_entry in candidates:
-        key = tuple(launcher_entry)
-        if key in seen:
-            continue
-        seen.add(key)
-        try:
-            proc = subprocess.run(
-                [*launcher_entry, 'printf "%s" "$HOME"'],
-                capture_output=True,
-                text=True,
-                timeout=5,
-                check=False,
-            )
-        except (OSError, subprocess.TimeoutExpired):
-            continue
-        home = proc.stdout.strip()
-        if proc.returncode == 0 and home.startswith("/"):
-            return home
-    return None
-
-
-def _translate_posix_path_for_flavor(posix_path: str, flavor: str) -> str:
-    path = posix_path.rstrip("/")
-    if flavor == "wsl":
-        if len(path) > 2 and path[0] == "/" and path[2] == "/" and path[1].isalpha():
-            return f"/mnt/{path[1].lower()}/{path[3:]}" if len(path) > 3 else f"/mnt/{path[1].lower()}"
-        return path
-    if flavor == "gitbash":
-        if path.startswith("/mnt/") and len(path) > 6 and path[5].isalpha() and path[6] == "/":
-            return f"/{path[5].lower()}/{path[7:]}" if len(path) > 7 else f"/{path[5].lower()}"
-        return path
-    return path
-
-
-def _resolve_humanize_root(flavor: str, launcher: Sequence[str] | None = None) -> Path | str:
-    codex_home = os.environ.get("CODEX_HOME")
-    if codex_home:
-        codex_home = codex_home.strip()
-        if codex_home.startswith("/") and flavor in {"wsl", "posix", "gitbash"}:
-            return _translate_posix_path_for_flavor(codex_home, flavor)
-        return Path(codex_home).expanduser()
-    if flavor == "wsl":
-        wsl_home = _detect_wsl_home()
-        if wsl_home:
-            return f"{wsl_home}/.codex"
-    if flavor == "gitbash":
-        gitbash_home = _detect_gitbash_home(launcher)
-        if gitbash_home:
-            return f"{gitbash_home}/.codex"
-    return Path.home() / ".codex"
-
-
-def _shell_path(path: Path, flavor: str) -> str:
-    if flavor == "wsl":
-        return _as_wsl_path(path)
-    if flavor == "gitbash":
-        return _as_gitbash_path(path)
-    return str(path.resolve()).replace("\\", "/")
-
-
-def _humanize_script_path(humanize_root: Path | str, script_name: str, flavor: str) -> str:
-    if isinstance(humanize_root, str):
-        return f"{humanize_root}/skills/humanize/scripts/{script_name}"
-    return _shell_path(humanize_root / "skills" / "humanize" / "scripts" / script_name, flavor)
-
-
-def _probe_runtime(runtime: ShellRuntime) -> bool:
-    try:
-        proc = subprocess.run(
-            [
-                *runtime.launcher,
-                "command -v codex >/dev/null 2>&1 && command -v jq >/dev/null 2>&1 && command -v git >/dev/null 2>&1",
-            ],
-            capture_output=True,
-            text=True,
-            timeout=5,
-            check=False,
-        )
-    except (OSError, subprocess.TimeoutExpired):
-        return False
-    return proc.returncode == 0
-
-
-def _preferred_flavors_from_codex_home() -> list[str]:
-    codex_home = os.environ.get("CODEX_HOME", "").strip()
-    if not codex_home:
-        return []
-    lowered = codex_home.lower()
-    if lowered.startswith("/"):
-        if len(lowered) > 2 and lowered[2] == "/" and lowered[1].isalpha():
-            return ["gitbash", "wsl", "posix"]
-        return ["wsl", "posix", "gitbash"]
-    return []
-
-
-def _script_available_in_runtime(runtime: ShellRuntime, script_name: str) -> bool:
-    humanize_root = _resolve_humanize_root(runtime.flavor, runtime.launcher)
-    script_path = _humanize_script_path(humanize_root, script_name, runtime.flavor)
-    try:
-        proc = subprocess.run(
-            [*runtime.launcher, f'test -f "{script_path}"'],
-            capture_output=True,
-            text=True,
-            timeout=5,
-            check=False,
-        )
-    except (OSError, subprocess.TimeoutExpired):
-        return False
-    return proc.returncode == 0
-
-
-def _detect_shell_runtime(script_name: str, *, require_prereqs: bool) -> ShellRuntime:
-    override = os.environ.get("OPENTOWER_HUMANIZE_SHELL", "").strip().lower()
-    candidates: list[ShellRuntime] = []
-
-    if os.name == "nt":
-        git_bash = Path(r"C:\Program Files\Git\bin\bash.exe")
-        if git_bash.exists():
-            candidates.append(ShellRuntime("gitbash", [str(git_bash), "-lc"]))
-        bash_on_path = shutil.which("bash")
-        if bash_on_path:
-            lowered = bash_on_path.replace("/", "\\").lower()
-            flavor = "wsl" if lowered.endswith(r"\system32\bash.exe") else "gitbash"
-            candidates.append(ShellRuntime(flavor, [bash_on_path, "-lc"]))
-        wsl = shutil.which("wsl.exe")
-        if wsl:
-            candidates.append(ShellRuntime("wsl", [wsl, "bash", "-lc"]))
-    else:
-        bash = shutil.which("bash")
-        if bash:
-            candidates.append(ShellRuntime("posix", [bash, "-lc"]))
-
-    deduped: list[ShellRuntime] = []
-    seen: set[tuple[str, ...]] = set()
-    for candidate in candidates:
-        key = tuple(candidate.launcher)
-        if key in seen:
-            continue
-        seen.add(key)
-        deduped.append(candidate)
-    candidates = deduped
-
-    preferred = _preferred_flavors_from_codex_home()
-    if preferred:
-        order = {flavor: index for index, flavor in enumerate(preferred)}
-        candidates = sorted(candidates, key=lambda candidate: order.get(candidate.flavor, len(order)))
-
-    if override:
-        matching = [candidate for candidate in candidates if candidate.flavor == override]
-        if not matching:
-            raise RuntimeError(f"Unsupported OPENTOWER_HUMANIZE_SHELL value: {override}")
-        if require_prereqs:
-            for candidate in matching:
-                if _script_available_in_runtime(candidate, script_name) and _probe_runtime(candidate):
-                    return candidate
-        else:
-            for candidate in matching:
-                if _script_available_in_runtime(candidate, script_name):
-                    return candidate
-        for candidate in matching:
-            if _probe_runtime(candidate):
-                return candidate
-        return matching[0]
-
-    ready_candidates: list[ShellRuntime] = []
-    script_only_candidates: list[ShellRuntime] = []
-    for candidate in candidates:
-        if not _script_available_in_runtime(candidate, script_name):
-            continue
-        script_only_candidates.append(candidate)
-        if _probe_runtime(candidate):
-            ready_candidates.append(candidate)
-
-    if require_prereqs and ready_candidates:
-        return ready_candidates[0]
-    if not require_prereqs and script_only_candidates:
-        return script_only_candidates[0]
-    if require_prereqs and script_only_candidates:
-        return script_only_candidates[0]
-
-    for candidate in candidates:
-        if _probe_runtime(candidate):
-            return candidate
-    if candidates:
-        return candidates[0]
-    raise RuntimeError("No bash runtime found for humanize commands")
-
-
-def _humanize_script_env(runtime: ShellRuntime) -> dict[str, str] | None:
-    if os.name != "nt" or runtime.flavor != "gitbash":
-        return None
-    temp_root = Path.home() / ".codex" / "memories" / "tmp"
-    temp_root.mkdir(parents=True, exist_ok=True)
-    env = os.environ.copy()
-    temp_root_text = str(temp_root)
-    # Codex workspace-write sandboxes break Git Bash startup on Windows.
-    env["HUMANIZE_CODEX_BYPASS_SANDBOX"] = "true"
-    env["TMP"] = temp_root_text
-    env["TEMP"] = temp_root_text
-    env["TMPDIR"] = temp_root_text
-    return env
-
-
-def _shell_command_text(*parts: str) -> str:
-    return " ".join(shlex.quote(part) for part in parts if part)
-
-
-def _run_humanize_script(command_text: str, root: Path, runtime: ShellRuntime) -> int:
-    cmd = [*runtime.launcher, command_text]
-    proc = subprocess.run(
-        cmd,
-        cwd=str(root),
-        env=_humanize_script_env(runtime),
-        capture_output=True,
-        text=True,
-        encoding="utf-8",
-        errors="replace",
-    )
-
-    def _safe_print(message: str) -> None:
-        encoding = sys.stdout.encoding or "utf-8"
-        sys.stdout.write(message.encode(encoding, errors="replace").decode(encoding, errors="replace") + "\n")
-
-    if proc.stdout:
-        _safe_print(proc.stdout.strip())
-    if proc.stderr:
-        _safe_print(proc.stderr.strip())
-    return proc.returncode
 
 
 def _start_recovered_run(
@@ -1021,18 +726,6 @@ def build_parser() -> argparse.ArgumentParser:
     p_provider_status = sub.add_parser("provider-status", help="Show active model provider execution readiness")
     _add_provider_override_args(p_provider_status)
 
-    p_hv = sub.add_parser("humanize-validate-plan", help="Run humanize plan IO validation")
-    p_hv.add_argument("--draft", required=True)
-    p_hv.add_argument("--plan", required=True)
-
-    p_hr = sub.add_parser("humanize-setup-rlcr", help="Run humanize RLCR setup")
-    p_hr.add_argument("--plan", required=True)
-    p_hr.add_argument("--track-plan-file", action="store_true")
-    p_hr.add_argument("--skip-impl", action="store_true")
-    p_hr.add_argument("--skip-quiz", action="store_true")
-
-    sub.add_parser("humanize-gate", help="Run humanize stop gate")
-
     return parser
 
 
@@ -1083,66 +776,6 @@ def main(argv: Sequence[str] | None = None, *, apply_startup_defaults: bool = Tr
                     str(root),
                 ]
             )
-
-        if args.command == "humanize-validate-plan":
-            try:
-                runtime = _detect_shell_runtime("validate-gen-plan-io.sh", require_prereqs=False)
-            except RuntimeError as exc:
-                print(f"Humanize runtime error: {exc}")
-                return 2
-            humanize_root = _resolve_humanize_root(runtime.flavor, runtime.launcher)
-            script = _humanize_script_path(humanize_root, "validate-gen-plan-io.sh", runtime.flavor)
-            draft = _shell_path(root / args.draft, runtime.flavor)
-            plan = _shell_path(root / args.plan, runtime.flavor)
-            return _run_humanize_script(
-                _shell_command_text(script, "--input", draft, "--output", plan),
-                root,
-                runtime,
-            )
-
-        if args.command == "humanize-setup-rlcr":
-            if os.name == "nt":
-                from .humanize_runtime import HumanizeSetupOptions, setup_rlcr
-
-                return setup_rlcr(
-                    root,
-                    HumanizeSetupOptions(
-                        plan=_repo_relative(args.plan, root),
-                        track_plan_file=bool(args.track_plan_file),
-                        skip_impl=bool(args.skip_impl),
-                        skip_quiz=bool(args.skip_quiz),
-                    ),
-                )
-            try:
-                runtime = _detect_shell_runtime("setup-rlcr-loop.sh", require_prereqs=True)
-            except RuntimeError as exc:
-                print(f"Humanize runtime error: {exc}")
-                return 2
-            humanize_root = _resolve_humanize_root(runtime.flavor, runtime.launcher)
-            script = _humanize_script_path(humanize_root, "setup-rlcr-loop.sh", runtime.flavor)
-            plan = _repo_relative(args.plan, root)
-            tail = []
-            if args.track_plan_file:
-                tail.append("--track-plan-file")
-            if args.skip_impl:
-                tail.append("--skip-impl")
-            if args.skip_quiz:
-                tail.append("--skip-quiz")
-            return _run_humanize_script(_shell_command_text(script, plan, *tail), root, runtime)
-
-        if args.command == "humanize-gate":
-            if os.name == "nt":
-                from .humanize_runtime import gate_rlcr
-
-                return gate_rlcr(root)
-            try:
-                runtime = _detect_shell_runtime("rlcr-stop-gate.sh", require_prereqs=True)
-            except RuntimeError as exc:
-                print(f"Humanize runtime error: {exc}")
-                return 2
-            humanize_root = _resolve_humanize_root(runtime.flavor, runtime.launcher)
-            script = _humanize_script_path(humanize_root, "rlcr-stop-gate.sh", runtime.flavor)
-            return _run_humanize_script(_shell_command_text(script), root, runtime)
 
         company: dict[str, Any] | None = None
         skills_cfg: dict[str, Any] | None = None

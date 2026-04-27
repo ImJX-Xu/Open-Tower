@@ -17,6 +17,7 @@ from .collaboration_kernel import (
 )
 from .config_loader import load_company_config, load_skills_catalog, validate_repository_integrity
 from .engine import DispatchResult, dispatch
+from .operator_contract import ensure_company_operator_config
 from .migration_adapter import (
     load_materialized_company_runtime,
     load_materialized_company_runtime_snapshot,
@@ -42,6 +43,8 @@ class DispatchExecutionBundle:
     runtime: RuntimeBundle
     dispatch_result: DispatchResult
     execution_result: WorkflowExecutionResult | None = None
+    runtime_layout: Any | None = None
+    kernel_ctx: Any | None = None
 
 
 def _stable_unique_strings(values: list[Any]) -> list[str]:
@@ -382,7 +385,7 @@ def skill_config(skills_cfg: dict[str, Any], *, department: str, skill_id: str) 
 
 
 def load_repo_configs(root: Path) -> tuple[dict[str, Any], dict[str, Any]]:
-    company = load_company_config(root)
+    company = ensure_company_operator_config(load_company_config(root))
     skills_cfg = load_skills_catalog(root)
     validate_repository_integrity(root, company, skills_cfg)
     return company, skills_cfg
@@ -400,6 +403,7 @@ def load_dispatch_runtime(
         company_root=Path(company_root) if company_root else None,
     )
     company_cfg, skills_cfg = load_materialized_company_runtime(resolved_root, repo_root=root)
+    company_cfg = ensure_company_operator_config(company_cfg)
     validate_repository_integrity(
         root,
         company_cfg,
@@ -497,6 +501,8 @@ def dispatch_and_maybe_execute(
         runtime=loaded_runtime,
         dispatch_result=dispatch_result,
         execution_result=execution_result,
+        runtime_layout=runtime_layout,
+        kernel_ctx=kernel_ctx,
     )
 
 

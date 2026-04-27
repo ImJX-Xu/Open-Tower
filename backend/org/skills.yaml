@@ -1,4 +1,4 @@
-﻿skills:
+skills:
   - id: game-concept-lab
     department: game
     phase: discover
@@ -42,6 +42,17 @@
     escalation_path: [game-lead, operations-producer, ceo]
     acceptance_checks: [pipeline_dependencies, ownership_split, delivery_dates]
     output: [pipeline_board, dependency_graph, risk_register]
+
+  - id: game-code-implementation
+    department: game
+    phase: build
+    summary: Implement repository code changes and verify them with targeted tests.
+    command: /game-code-implementation
+    default_agents: [gameplay-programmer, game-qa-lead, game-systems-architect]
+    handoff_chain: [gameplay-programmer, game-qa-lead, game-systems-architect]
+    escalation_path: [game-lead, operations-producer, ceo]
+    acceptance_checks: [workspace_scope_respected, code_diff_created, validation_command_run, handoff_evidence]
+    output: [code_diff_summary, validation_results, implementation_notes]
 
   - id: game-economy-tuning
     department: game

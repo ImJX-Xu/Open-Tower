@@ -4,14 +4,13 @@ import json
 from dataclasses import dataclass
 from typing import Any
 from urllib import error, request
-from urllib.parse import urlsplit
 
 from .auth_runtime import auth_env_value
 from .anthropic_client import AnthropicMessageResponse, ProviderError
 
 
-DEFAULT_MODEL = "gpt-4o-mini"
-DEFAULT_BASE_URL = "https://api.openai.com/v1/chat/completions"
+DEFAULT_MODEL = ""
+DEFAULT_BASE_URL = ""
 DEFAULT_REQUEST_TIMEOUT_SECONDS = 90.0
 
 
@@ -23,8 +22,9 @@ def normalize_base_url(base_url: str | None = None) -> str:
     raw = (
         base_url
         or auth_env_value("OPENTOWER_OPENAI_BASE_URL", "OPENAI_BASE_URL")
-        or DEFAULT_BASE_URL
     )
+    if not raw:
+        raise OpenAICompatibleError("Missing OpenAI-compatible base_url in root auth.json.")
     normalized = raw.rstrip("/")
     if normalized.endswith("/chat/completions"):
         return normalized
@@ -86,13 +86,7 @@ def _default_model(api_url: str | None = None) -> str:
     configured = auth_env_value("OPENTOWER_OPENAI_MODEL", "OPENAI_MODEL")
     if configured:
         return configured
-    base_url = str(api_url or auth_env_value("OPENTOWER_OPENAI_BASE_URL", "OPENAI_BASE_URL") or DEFAULT_BASE_URL)
-    lowered = base_url.lower()
-    parsed = urlsplit(base_url if "://" in base_url else f"https://{base_url}")
-    host = parsed.netloc.lower()
-    if "deepseek" in host or "deepseek" in lowered:
-        return "deepseek-chat"
-    return DEFAULT_MODEL
+    raise OpenAICompatibleError("Missing OpenAI-compatible model in root auth.json.")
 
 
 @dataclass(frozen=True)
@@ -110,11 +104,21 @@ def provider_status(
     model: str | None = None,
     api_key: str | None = None,
 ) -> OpenAICompatibleStatus:
-    resolved_api_url = normalize_base_url(api_url)
-    resolved_model = model or _default_model(resolved_api_url)
+    try:
+        resolved_api_url = normalize_base_url(api_url)
+    except OpenAICompatibleError:
+        resolved_api_url = ""
+    resolved_model = model or auth_env_value("OPENTOWER_OPENAI_MODEL", "OPENAI_MODEL")
     resolved_api_key = api_key or auth_env_value("OPENTOWER_OPENAI_API_KEY", "OPENAI_API_KEY")
     ready = bool(resolved_api_url and resolved_model and resolved_api_key)
-    detail = None if ready else "Missing OPENAI_API_KEY-compatible credentials."
+    missing = []
+    if not resolved_api_url:
+        missing.append("base_url")
+    if not resolved_model:
+        missing.append("model")
+    if not resolved_api_key:
+        missing.append("api_key")
+    detail = None if ready else f"Missing OpenAI-compatible config field(s): {', '.join(missing)}."
     return OpenAICompatibleStatus(
         api_url=resolved_api_url,
         configured_model=resolved_model,

@@ -1,4 +1,4 @@
-﻿company:
+company:
   name: OpenTower Reference Group
   mode: cli-first
   language: en-US
@@ -8,6 +8,7 @@ layers:
   - id: hq
     name: HQ
     agents:
+      - company-operator
       - ceo
       - operations-producer
       - strategy-architect
@@ -48,10 +49,12 @@ layers:
 
 coordination:
   escalation_path:
+    - company-operator
     - department-lead
     - operations-producer
     - ceo
   cross_department_board:
+    - company-operator
     - operations-producer
     - strategy-architect
     - workflow-auditor

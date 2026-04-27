@@ -6,13 +6,19 @@ from contextlib import contextmanager
 from datetime import datetime, timedelta, timezone
 import json
 import os
-from http.server import BaseHTTPRequestHandler, HTTPServer
+import re
+import subprocess
+import sys
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer as HTTPServer
 from pathlib import Path
 from typing import Any
 from urllib.parse import parse_qs, unquote, urlparse
 
-from .anthropic_client import ProviderError
+from . import llm_gateway as llm_gateway_mod
+from .llm_gateway import ProviderError
+from .auth_runtime import RUNTIME_OVERRIDE_ENV, RUNTIME_OVERRIDE_KEYS_ENV
 from .collaboration_kernel import (
+    DEFAULT_BUDGET_LIMITS,
     PerformanceFilters,
     apply_reorg,
     apply_governance_proposal,
@@ -39,8 +45,10 @@ from .collaboration_kernel import (
     review_governance_proposal,
     review_run_outcome,
     rollback_reorg,
+    update_budget_definition,
 )
 from .company_builder import build_company_blueprint, discover_company_architecture, instantiate_company_from_blueprint
+from .company_operator import list_company_instances, operator_chat, operator_status
 from .config_loader import ConfigError, validate_repository_integrity
 from .engine import list_skills
 from .path_compat import path_from_user_input
@@ -52,7 +60,8 @@ from .reference_library import (
     reference_library_root,
     store_reference_snapshot,
 )
-from .provider_runtime import normalize_provider_name
+from .live_events import RunEventStore
+from .live_runs import AsyncRunRegistry, bundle_runtime_layout
 from .rollout_control import activate_family, show_rollout_gates
 from .runtime_layout import instance_runtime_layout, repo_runtime_layout
 from .runtime_service import (
@@ -151,44 +160,34 @@ def _parse_utc_datetime(value: Any) -> datetime | None:
     return parsed.astimezone(timezone.utc)
 
 
-def _provider_override_env(payload: dict[str, Any]) -> dict[str, str]:
-    provider_arg = str(payload.get("provider", "") or "").strip()
-    model_arg = str(payload.get("model", "") or "").strip()
-    api_base_url_arg = str(payload.get("api_base_url", "") or "").strip()
-    api_key_arg = str(payload.get("api_key", "") or "").strip()
-    if not any((provider_arg, model_arg, api_base_url_arg, api_key_arg)):
-        return {}
+def _path_is_relative_to(path: Path, parent: Path) -> bool:
+    try:
+        path.resolve().relative_to(parent.resolve())
+    except ValueError:
+        return False
+    return True
 
-    provider = normalize_provider_name(provider_arg) if provider_arg else normalize_provider_name()
-    overrides: dict[str, str] = {"OPENTOWER_MODEL_PROVIDER": provider}
 
-    if provider == "anthropic":
-        if model_arg:
-            overrides["OPENTOWER_CLAUDE_MODEL"] = model_arg
-        if api_base_url_arg:
-            overrides["OPENTOWER_ANTHROPIC_API_URL"] = api_base_url_arg
-        if api_key_arg:
-            overrides["OPENTOWER_ANTHROPIC_API_KEY"] = api_key_arg
-            overrides["ANTHROPIC_API_KEY"] = api_key_arg
-        return overrides
+def _open_folder(path: Path) -> None:
+    if os.name == "nt":
+        os.startfile(str(path))  # type: ignore[attr-defined]
+        return
+    if sys.platform == "darwin":
+        subprocess.Popen(["open", str(path)])
+        return
+    subprocess.Popen(["xdg-open", str(path)])
 
-    if provider == "ollama":
-        if model_arg:
-            overrides["OPENTOWER_OLLAMA_MODEL"] = model_arg
-        if api_base_url_arg:
-            overrides["OPENTOWER_OLLAMA_BASE_URL"] = api_base_url_arg
-        if api_key_arg:
-            overrides["OLLAMA_API_KEY"] = api_key_arg
-        return overrides
 
-    if model_arg:
-        overrides["OPENTOWER_OPENAI_MODEL"] = model_arg
-    if api_base_url_arg:
-        overrides["OPENTOWER_OPENAI_BASE_URL"] = api_base_url_arg
-    if api_key_arg:
-        overrides["OPENTOWER_OPENAI_API_KEY"] = api_key_arg
-        overrides["OPENAI_API_KEY"] = api_key_arg
-    return overrides
+PROVIDER_OVERRIDE_FIELDS = ("provider", "model", "api_base_url", "api_key")
+
+
+def _reject_provider_override_fields(payload: dict[str, Any]) -> None:
+    supplied = [field for field in PROVIDER_OVERRIDE_FIELDS if str(payload.get(field, "") or "").strip()]
+    if supplied:
+        raise ValueError(
+            "HTTP API provider/model/API-key overrides are not accepted. "
+            "Configure model access in the monorepo root auth.json."
+        )
 
 
 @contextmanager
@@ -198,7 +197,12 @@ def _temporary_env(overrides: dict[str, str]):
         return
     sentinel = object()
     previous: dict[str, object] = {}
-    for key, value in overrides.items():
+    active_overrides = {
+        **overrides,
+        RUNTIME_OVERRIDE_ENV: "1",
+        RUNTIME_OVERRIDE_KEYS_ENV: ",".join(sorted(overrides)),
+    }
+    for key, value in active_overrides.items():
         previous[key] = os.environ.get(key, sentinel)
         os.environ[key] = value
     try:
@@ -586,6 +590,163 @@ def _artifact_summary(artifacts: list[dict[str, Any]], *, limit: int = 6) -> dic
     }
 
 
+def _outputs_layout(repo_root: Path, data: dict[str, Any]) -> Any:
+    company_id, company_root = _company_locator(data)
+    if company_id == "repo-global":
+        company_id = None
+    if company_id or company_root:
+        _company_cfg, _skills_cfg, runtime_root = load_dispatch_runtime(
+            root=repo_root,
+            company_id=company_id,
+            company_root=company_root,
+        )
+        if runtime_root is not None:
+            return instance_runtime_layout(runtime_root)
+    return repo_runtime_layout(repo_root)
+
+
+def _output_file_kind(path: Path) -> str:
+    name = path.name
+    if "-tooling-" in name:
+        return "tool_evidence"
+    if name.startswith("run-") and path.suffix.lower() == ".md":
+        return "final_output"
+    return "artifact"
+
+
+def _output_run_id(path: Path) -> str | None:
+    stem = path.stem
+    if "-tooling-" in stem:
+        stem = stem.split("-tooling-", 1)[0]
+    match = re.match(r"^(run-\d{8}-\d{6}-[A-Za-z0-9]+)", stem)
+    return match.group(1) if match else None
+
+
+def _output_file_entry(path: Path, output_dir: Path) -> dict[str, Any]:
+    stat = path.stat()
+    modified = datetime.fromtimestamp(stat.st_mtime, tz=timezone.utc)
+    return {
+        "name": path.name,
+        "path": path.as_posix(),
+        "relative_path": path.relative_to(output_dir).as_posix(),
+        "kind": _output_file_kind(path),
+        "run_id": _output_run_id(path),
+        "size_bytes": stat.st_size,
+        "modified_at_utc": modified.isoformat(),
+    }
+
+
+def _output_file_entries(output_dir: Path, layout_root: Path) -> list[dict[str, Any]]:
+    if not _path_is_relative_to(output_dir, layout_root):
+        raise ValueError("Resolved output directory is outside the selected runtime root.")
+    if not output_dir.exists():
+        return []
+    files = [
+        path
+        for path in output_dir.iterdir()
+        if path.is_file() and not path.name.startswith(".")
+    ]
+    return sorted(
+        (_output_file_entry(path, output_dir) for path in files),
+        key=lambda row: str(row.get("modified_at_utc", "")),
+        reverse=True,
+    )
+
+
+def _outputs_payload(repo_root: Path, data: dict[str, Any]) -> dict[str, Any]:
+    layout = _outputs_layout(repo_root, data)
+    output_dir = layout.output_dir.resolve()
+    output_dir.mkdir(parents=True, exist_ok=True)
+    if not _path_is_relative_to(output_dir, layout.root):
+        raise ValueError("Resolved output directory is outside the selected runtime root.")
+    limit = max(1, min(_int_value(data.get("limit"), 80), 300))
+    entries = _output_file_entries(output_dir, layout.root)
+    return {
+        "mode": layout.mode,
+        "company_root": layout.company_root.as_posix() if layout.company_root else None,
+        "output_dir": output_dir.as_posix(),
+        "entries": entries[:limit],
+        "total_count": len(entries),
+    }
+
+
+def _outputs_summary_entry(repo_root: Path, company: dict[str, Any]) -> dict[str, Any]:
+    entry = {
+        "company_id": str(company.get("company_id", "")).strip() or "repo-global",
+        "company_name": str(company.get("company_name", "")).strip() or "OpenTower",
+        "company_root": str(company.get("company_root", "")).strip() or None,
+        "mode": str(company.get("mode", "")).strip() or "instance",
+        "output_dir": None,
+        "total_count": 0,
+        "latest_output_modified_at_utc": None,
+        "latest_output_name": None,
+        "error": None,
+    }
+    try:
+        locator = {"company_root": entry["company_root"]} if entry["company_root"] else {"company_id": entry["company_id"]}
+        layout = _outputs_layout(repo_root, locator)
+        output_dir = layout.output_dir.resolve()
+        if not _path_is_relative_to(output_dir, layout.root):
+            raise ValueError("Resolved output directory is outside the selected runtime root.")
+        entries = _output_file_entries(output_dir, layout.root)
+        latest = entries[0] if entries else None
+        entry.update(
+            {
+                "company_root": layout.company_root.as_posix() if layout.company_root else entry["company_root"],
+                "output_dir": output_dir.as_posix(),
+                "total_count": len(entries),
+                "latest_output_modified_at_utc": latest.get("modified_at_utc") if latest else None,
+                "latest_output_name": latest.get("name") if latest else None,
+            }
+        )
+    except (ConfigError, OSError, ValueError) as exc:
+        entry["error"] = str(exc)
+    return entry
+
+
+def _outputs_summary_payload(repo_root: Path, data: dict[str, Any]) -> dict[str, Any]:
+    include_reference = _bool_value(data.get("include_reference"), False)
+    companies = list_company_instances(repo_root, include_reference=include_reference)
+    entries = [_outputs_summary_entry(repo_root, company) for company in companies]
+    return {
+        "entries": entries,
+        "company_count": len(entries),
+        "total_count": sum(_int_value(row.get("total_count"), 0) for row in entries),
+        "generated_at_utc": datetime.now(timezone.utc).isoformat(),
+    }
+
+
+def _open_outputs_folder_payload(repo_root: Path, data: dict[str, Any]) -> dict[str, Any]:
+    payload = _outputs_payload(repo_root, data)
+    output_dir = Path(str(payload["output_dir"])).resolve()
+    _open_folder(output_dir)
+    return {
+        "opened": True,
+        "output_dir": output_dir.as_posix(),
+        "total_count": payload["total_count"],
+    }
+
+
+def _model_test_payload(data: dict[str, Any]) -> dict[str, Any]:
+    _reject_provider_override_fields(data)
+    status = llm_gateway_mod.model_status_payload()
+    prompt = str(data.get("prompt", "")).strip() or "Reply with OK."
+    response = llm_gateway_mod.chat_completion(
+        system="You are an OpenTower model connectivity check. Reply briefly.",
+        user_text=prompt,
+        max_tokens=_int_value(data.get("max_tokens"), 64),
+        temperature=_float_value(data.get("temperature"), 0.0),
+    )
+    return {
+        "status": "ok",
+        "provider": status["provider"],
+        "configured_model": status["configured_model"],
+        "response_model": response.model,
+        "reply": response.text,
+        "usage": response.usage,
+    }
+
+
 def _incident_summary(incidents: list[dict[str, Any]]) -> dict[str, Any]:
     by_severity: dict[str, int] = defaultdict(int)
     open_count = 0
@@ -628,6 +789,106 @@ def _budget_summary(budgets: list[dict[str, Any]]) -> dict[str, Any]:
         "resources": sorted(company_rows, key=lambda row: str(row.get("resource_type", "")).strip()),
         "blocking_count": len(blocking),
     }
+
+
+def _company_budget_entries(ctx: Any, *, persist: bool) -> list[dict[str, Any]]:
+    return [
+        row for row in budget_report(ctx, seed_defaults=True, persist=persist)
+        if isinstance(row, dict) and str(row.get("scope", "")).strip() == "company"
+    ]
+
+
+def _require_budget_resource_type(payload: dict[str, Any]) -> str:
+    resource_type = str(payload.get("resource_type", "")).strip()
+    if not resource_type:
+        raise ValueError("Missing required field: resource_type")
+    if resource_type not in DEFAULT_BUDGET_LIMITS:
+        allowed = ", ".join(sorted(DEFAULT_BUDGET_LIMITS))
+        raise ValueError(f"Unsupported budget resource_type: {resource_type}. Allowed: {allowed}")
+    return resource_type
+
+
+def _find_company_budget_entry(ctx: Any, resource_type: str) -> dict[str, Any]:
+    for row in _company_budget_entries(ctx, persist=True):
+        if str(row.get("resource_type", "")).strip() == resource_type:
+            return row
+    raise ValueError(f"Missing company budget record for resource_type: {resource_type}")
+
+
+def _budget_mutation_actor(ctx: Any, row: dict[str, Any], payload: dict[str, Any]) -> tuple[str, dict[str, Any]]:
+    owner_role = str(row.get("owner_role", "")).strip() or str(getattr(ctx, "owner_role", "")).strip()
+    requested_by = str(payload.get("actor", "")).strip() or "frontend-budget-panel"
+    provenance = {
+        "source": "frontend_budget_panel",
+        "requested_by": requested_by,
+        "reason": str(payload.get("reason", "")).strip() or "Budget setting changed from the control panel.",
+    }
+    return owner_role, provenance
+
+
+def _budget_response(
+    *,
+    repo_root: Path,
+    ctx: Any,
+    company_cfg: dict[str, Any],
+    runtime_root: Path | None,
+    updated: dict[str, Any] | None = None,
+) -> dict[str, Any]:
+    entries = budget_report(ctx, seed_defaults=True, persist=True)
+    return {
+        **_scope_metadata(repo_root=repo_root, ctx=ctx, company_cfg=company_cfg, runtime_root=runtime_root),
+        "entries": entries,
+        "company_entries": [
+            row for row in entries
+            if isinstance(row, dict) and str(row.get("scope", "")).strip() == "company"
+        ],
+        "defaults": dict(DEFAULT_BUDGET_LIMITS),
+        "updated": updated,
+    }
+
+
+def _update_budget_from_api(repo_root: Path, body: dict[str, Any]) -> dict[str, Any]:
+    ctx, company_cfg, _skills_cfg, runtime_root = _load_kernel_context(repo_root, body, initialize=True)
+    resource_type = _require_budget_resource_type(body)
+    current = _find_company_budget_entry(ctx, resource_type)
+    changes: dict[str, Any] = {}
+    if "limit" in body:
+        limit = _float_value(body.get("limit"), 0.0)
+        if limit <= 0:
+            raise ValueError("Budget limit must be greater than zero.")
+        changes["limit"] = round(limit, 4)
+    if _bool_value(body.get("reset_usage"), False):
+        changes["current_usage"] = 0.0
+    if not changes:
+        raise ValueError("Budget update requires limit and/or reset_usage.")
+    actor, provenance = _budget_mutation_actor(ctx, current, body)
+    updated = update_budget_definition(
+        ctx,
+        budget_id=str(current.get("budget_id", "")).strip(),
+        actor=actor,
+        changes=changes,
+        provenance=provenance,
+    )
+    return _budget_response(repo_root=repo_root, ctx=ctx, company_cfg=company_cfg, runtime_root=runtime_root, updated=updated)
+
+
+def _reset_budget_from_api(repo_root: Path, body: dict[str, Any]) -> dict[str, Any]:
+    ctx, company_cfg, _skills_cfg, runtime_root = _load_kernel_context(repo_root, body, initialize=True)
+    resource_type = _require_budget_resource_type(body)
+    current = _find_company_budget_entry(ctx, resource_type)
+    changes: dict[str, Any] = {"current_usage": 0.0}
+    if _bool_value(body.get("reset_limit"), False):
+        changes["limit"] = DEFAULT_BUDGET_LIMITS[resource_type]
+    actor, provenance = _budget_mutation_actor(ctx, current, body)
+    provenance["reset_limit"] = bool(changes.get("limit") is not None)
+    updated = update_budget_definition(
+        ctx,
+        budget_id=str(current.get("budget_id", "")).strip(),
+        actor=actor,
+        changes=changes,
+        provenance=provenance,
+    )
+    return _budget_response(repo_root=repo_root, ctx=ctx, company_cfg=company_cfg, runtime_root=runtime_root, updated=updated)
 
 
 def _agent_activity_index(
@@ -867,24 +1128,7 @@ def _overview_payload(repo_root: Path, query: dict[str, Any]) -> dict[str, Any]:
     }
 
 
-def _prepare_dispatch_result(
-    *,
-    root: Path,
-    payload: dict[str, Any],
-) -> dict[str, Any]:
-    company_id, company_root = _company_locator(payload)
-    with _temporary_env(_provider_override_env(payload)):
-        execution_bundle = dispatch_and_maybe_execute(
-            root=root,
-            department=str(payload["department"]).strip(),
-            skill_id=str(payload["skill_id"]).strip(),
-            objective=str(payload["objective"]).strip(),
-            company_id=company_id,
-            company_root=company_root,
-            execute=_bool_value(payload.get("execute"), False),
-            max_tokens=_int_value(payload.get("max_tokens"), 1400),
-            temperature=_float_value(payload.get("temperature"), 0.2),
-        )
+def _dispatch_response_payload(execution_bundle: Any) -> dict[str, Any]:
     result = execution_bundle.dispatch_result
     response: dict[str, Any] = {
         "run_id": result.run_id,
@@ -912,7 +1156,120 @@ def _prepare_dispatch_result(
     return response
 
 
+def _event_layout_for_query(repo_root: Path, query: dict[str, Any]) -> Any:
+    _company_cfg, _skills_cfg, runtime_root = _load_kernel_runtime(repo_root, query)
+    if runtime_root is not None:
+        return instance_runtime_layout(runtime_root)
+    return repo_runtime_layout(repo_root)
+
+
+def _parse_run_event_path(path: str) -> tuple[str, str] | None:
+    parts = [part for part in path.strip("/").split("/") if part]
+    if len(parts) == 3 and parts[0] == "runs" and parts[2] == "events":
+        return unquote(parts[1]), "stream"
+    if len(parts) == 4 and parts[0] == "runs" and parts[2] == "events" and parts[3] == "snapshot":
+        return unquote(parts[1]), "snapshot"
+    return None
+
+
+def _last_sse_sequence(value: Any) -> int:
+    text = str(value or "").strip()
+    if not text:
+        return 0
+    if ":" in text:
+        text = text.rsplit(":", 1)[-1]
+    return _int_value(text, 0)
+
+
+def _sse_event_bytes(event: dict[str, Any]) -> bytes:
+    event_name = str(event.get("event", "message")).strip() or "message"
+    event_id = str(event.get("event_id", "")).strip()
+    payload = json.dumps(event, ensure_ascii=False, sort_keys=True)
+    lines: list[str] = []
+    if event_id:
+        lines.append(f"id: {event_id}")
+    lines.append(f"event: {event_name}")
+    for line in payload.splitlines() or ["{}"]:
+        lines.append(f"data: {line}")
+    return ("\n".join(lines) + "\n\n").encode("utf-8")
+
+
+def _prepare_dispatch_result(
+    *,
+    root: Path,
+    payload: dict[str, Any],
+    event_store: RunEventStore | None = None,
+    job_registry: AsyncRunRegistry | None = None,
+) -> dict[str, Any]:
+    company_id, company_root = _company_locator(payload)
+    execute = _bool_value(payload.get("execute"), False)
+    async_execute = execute and _bool_value(payload.get("async"), False)
+    _reject_provider_override_fields(payload)
+    env_overrides: dict[str, str] = {}
+    if async_execute:
+        if event_store is None or job_registry is None:
+            raise ValueError("async dispatch is not available")
+        with _temporary_env(env_overrides):
+            execution_bundle = dispatch_and_maybe_execute(
+                root=root,
+                department=str(payload["department"]).strip(),
+                skill_id=str(payload["skill_id"]).strip(),
+                objective=str(payload["objective"]).strip(),
+                company_id=company_id,
+                company_root=company_root,
+                execute=False,
+                max_tokens=_int_value(payload.get("max_tokens"), 1400),
+                temperature=_float_value(payload.get("temperature"), 0.2),
+            )
+        result = execution_bundle.dispatch_result
+        layout = bundle_runtime_layout(root, execution_bundle)
+        event_store.register_run(run_id=result.run_id, layout=layout)
+        event_store.append(
+            run_id=result.run_id,
+            event="dispatch_completed",
+            payload={
+                "department": result.department,
+                "skill_id": result.skill_id,
+                "phase": result.phase,
+                "stage_id": result.stage_id,
+                "loop_id": result.loop_id,
+                "turn_count": len(result.handoff_chain),
+            },
+            layout=layout,
+        )
+        job = job_registry.start_execution(
+            repo_root=root,
+            execution_bundle=execution_bundle,
+            env_overrides=env_overrides,
+            max_tokens=_int_value(payload.get("max_tokens"), 1400),
+            temperature=_float_value(payload.get("temperature"), 0.2),
+        )
+        response = _dispatch_response_payload(execution_bundle)
+        response["job"] = job
+        response["status"] = job["status"]
+        response["events_url"] = f"/runs/{result.run_id}/events"
+        response["snapshot_url"] = f"/runs/{result.run_id}/events/snapshot"
+        return response
+
+    with _temporary_env(env_overrides):
+        execution_bundle = dispatch_and_maybe_execute(
+            root=root,
+            department=str(payload["department"]).strip(),
+            skill_id=str(payload["skill_id"]).strip(),
+            objective=str(payload["objective"]).strip(),
+            company_id=company_id,
+            company_root=company_root,
+            execute=execute,
+            max_tokens=_int_value(payload.get("max_tokens"), 1400),
+            temperature=_float_value(payload.get("temperature"), 0.2),
+        )
+    return _dispatch_response_payload(execution_bundle)
+
+
 def _handler_factory(repo_root: Path) -> type[BaseHTTPRequestHandler]:
+    event_store = RunEventStore()
+    job_registry = AsyncRunRegistry(event_store=event_store, temporary_env=_temporary_env)
+
     class OpentowerApiHandler(BaseHTTPRequestHandler):
         def log_message(self, format: str, *args: Any) -> None:
             return
@@ -943,11 +1300,59 @@ def _handler_factory(repo_root: Path) -> type[BaseHTTPRequestHandler]:
             self.end_headers()
             self.wfile.write(blob)
 
+        def _write_sse(self, *, run_id: str, query: dict[str, Any]) -> None:
+            layout = _event_layout_for_query(repo_root, query)
+            event_store.register_run(run_id=run_id, layout=layout)
+            last_event_id = query.get("last_event_id") or self.headers.get("Last-Event-ID")
+            after_sequence = _last_sse_sequence(last_event_id)
+            self.send_response(200)
+            self.send_header("Content-Type", "text/event-stream; charset=utf-8")
+            self.send_header("Cache-Control", "no-cache")
+            self.send_header("Connection", "keep-alive")
+            self.end_headers()
+            while True:
+                events = event_store.wait_for_events(
+                    run_id=run_id,
+                    after_sequence=after_sequence,
+                    timeout=15.0,
+                )
+                if not events:
+                    snapshot = event_store.snapshot(run_id=run_id)
+                    if snapshot.status in {"completed", "failed"}:
+                        return
+                    heartbeat = {
+                        "event_id": f"{run_id}:heartbeat:{after_sequence}",
+                        "sequence": after_sequence,
+                        "run_id": run_id,
+                        "event": "heartbeat",
+                        "timestamp_utc": datetime.now(timezone.utc).isoformat(),
+                        "status": snapshot.status,
+                    }
+                    try:
+                        self.wfile.write(_sse_event_bytes(heartbeat))
+                        self.wfile.flush()
+                    except (BrokenPipeError, ConnectionResetError, OSError):
+                        return
+                    continue
+                for event in events:
+                    after_sequence = max(after_sequence, _int_value(event.get("sequence"), after_sequence))
+                    try:
+                        self.wfile.write(_sse_event_bytes(event))
+                        self.wfile.flush()
+                    except (BrokenPipeError, ConnectionResetError, OSError):
+                        return
+                    if str(event.get("event", "")).strip() in {"run_completed", "run_failed"}:
+                        return
+
         def _handle(self, method: str) -> None:
             parsed = urlparse(self.path)
             path = parsed.path.rstrip("/") or "/"
             query = _normalize_query(parse_qs(parsed.query, keep_blank_values=False))
             try:
+                event_route = _parse_run_event_path(path)
+                if method == "GET" and event_route is not None and event_route[1] == "stream":
+                    self._write_sse(run_id=event_route[0], query=query)
+                    return
                 body = self._read_body() if method == "POST" else {}
                 payload = self._dispatch(method=method, path=path, query=query, body=body)
                 self._write(200, payload)
@@ -970,6 +1375,15 @@ def _handler_factory(repo_root: Path) -> type[BaseHTTPRequestHandler]:
             if method == "GET" and path == "/overview":
                 return _overview_payload(repo_root, query)
 
+            if method == "GET" and path == "/companies":
+                return {"entries": list_company_instances(repo_root, include_reference=not _bool_value(query.get("instances_only"), False))}
+
+            if method == "GET" and path in {"/model/status", "/provider-status"}:
+                return llm_gateway_mod.model_status_payload()
+
+            if method == "POST" and path == "/model/test":
+                return _model_test_payload(body)
+
             if method == "GET" and path == "/company":
                 ctx, company_cfg, skills_cfg, runtime_root = _load_kernel_context(repo_root, query, initialize=False)
                 return _company_payload(
@@ -978,6 +1392,26 @@ def _handler_factory(repo_root: Path) -> type[BaseHTTPRequestHandler]:
                     company_cfg=company_cfg,
                     skills_cfg=skills_cfg,
                     runtime_root=runtime_root,
+                )
+
+            if method == "GET" and path == "/operator":
+                return operator_status(repo_root, query, initialize=True)
+
+            if method == "POST" and path == "/operator/chat":
+                _reject_provider_override_fields(body)
+
+                def dispatch_handler(dispatch_payload: dict[str, Any]) -> dict[str, Any]:
+                    return _prepare_dispatch_result(
+                        root=repo_root,
+                        payload=dispatch_payload,
+                        event_store=event_store,
+                        job_registry=job_registry,
+                    )
+
+                return operator_chat(
+                    repo_root,
+                    body,
+                    dispatch_handler=dispatch_handler,
                 )
 
             if method == "GET" and path == "/workflows":
@@ -1082,7 +1516,18 @@ def _handler_factory(repo_root: Path) -> type[BaseHTTPRequestHandler]:
                 )
 
             if method == "POST" and path == "/dispatch":
-                return _prepare_dispatch_result(root=repo_root, payload=body)
+                return _prepare_dispatch_result(
+                    root=repo_root,
+                    payload=body,
+                    event_store=event_store,
+                    job_registry=job_registry,
+                )
+
+            event_route = _parse_run_event_path(path)
+            if method == "GET" and event_route is not None and event_route[1] == "snapshot":
+                run_id = event_route[0]
+                layout = _event_layout_for_query(repo_root, query)
+                return event_store.snapshot(run_id=run_id, layout=layout).as_dict()
 
             if method == "GET" and path.startswith("/runs/"):
                 run_id = unquote(path.split("/", 2)[2])
@@ -1108,8 +1553,24 @@ def _handler_factory(repo_root: Path) -> type[BaseHTTPRequestHandler]:
                 }
 
             if method == "GET" and path == "/budget":
-                ctx, _company_cfg, _skills_cfg, _runtime_root = _load_kernel_context(repo_root, query, initialize=False)
-                return {"entries": budget_report(ctx, seed_defaults=True, persist=False)}
+                ctx, company_cfg, _skills_cfg, runtime_root = _load_kernel_context(repo_root, query, initialize=False)
+                entries = budget_report(ctx, seed_defaults=True, persist=False)
+                return {
+                    **_scope_metadata(repo_root=repo_root, ctx=ctx, company_cfg=company_cfg, runtime_root=runtime_root),
+                    "entries": entries,
+                    "company_entries": [
+                        row for row in entries
+                        if isinstance(row, dict) and str(row.get("scope", "")).strip() == "company"
+                    ],
+                    "defaults": dict(DEFAULT_BUDGET_LIMITS),
+                    "updated": None,
+                }
+
+            if method == "POST" and path == "/budget/update":
+                return _update_budget_from_api(repo_root, body)
+
+            if method == "POST" and path == "/budget/reset":
+                return _reset_budget_from_api(repo_root, body)
 
             if method == "GET" and path == "/artifacts":
                 ctx, _company_cfg, _skills_cfg, _runtime_root = _load_kernel_context(repo_root, query, initialize=False)
@@ -1121,6 +1582,15 @@ def _handler_factory(repo_root: Path) -> type[BaseHTTPRequestHandler]:
                 if artifact_type:
                     rows = [row for row in rows if str(row.get("artifact_type", "")).strip() == artifact_type]
                 return {"entries": rows}
+
+            if method == "GET" and path == "/outputs":
+                return _outputs_payload(repo_root, query)
+
+            if method == "GET" and path == "/outputs/summary":
+                return _outputs_summary_payload(repo_root, query)
+
+            if method == "POST" and path == "/outputs/open-folder":
+                return _open_outputs_folder_payload(repo_root, body)
 
             if method == "GET" and path == "/performance":
                 ctx, _company_cfg, _skills_cfg, _runtime_root = _load_kernel_context(repo_root, query, initialize=False)
@@ -1350,24 +1820,24 @@ def _handler_factory(repo_root: Path) -> type[BaseHTTPRequestHandler]:
                 }
 
             if method == "POST" and path == "/replay-checkpoint":
+                _reject_provider_override_fields(body)
                 company_cfg, skills_cfg, runtime_root = _require_instance_runtime(repo_root, body)
                 layout = instance_runtime_layout(runtime_root)
                 ctx = load_or_init_kernel(layout, company_cfg)
                 checkpoint_record = inspect_checkpoint(ctx, checkpoint_id=str(body["checkpoint_id"]).strip())
-                with _temporary_env(_provider_override_env(body)):
-                    result, lineage, execution = start_recovered_run(
-                        root=repo_root,
-                        layout=layout,
-                        ctx=ctx,
-                        company_cfg=company_cfg,
-                        skills_cfg=skills_cfg,
-                        checkpoint_record=checkpoint_record,
-                        actor=str(body["actor"]).strip(),
-                        lineage_kind="replay",
-                        execute=_bool_value(body.get("execute"), False),
-                        max_tokens=_int_value(body.get("max_tokens"), 1400),
-                        temperature=_float_value(body.get("temperature"), 0.2),
-                    )
+                result, lineage, execution = start_recovered_run(
+                    root=repo_root,
+                    layout=layout,
+                    ctx=ctx,
+                    company_cfg=company_cfg,
+                    skills_cfg=skills_cfg,
+                    checkpoint_record=checkpoint_record,
+                    actor=str(body["actor"]).strip(),
+                    lineage_kind="replay",
+                    execute=_bool_value(body.get("execute"), False),
+                    max_tokens=_int_value(body.get("max_tokens"), 1400),
+                    temperature=_float_value(body.get("temperature"), 0.2),
+                )
                 return {
                     "run_id": result.run_id,
                     "lineage": lineage,
@@ -1379,24 +1849,24 @@ def _handler_factory(repo_root: Path) -> type[BaseHTTPRequestHandler]:
                 }
 
             if method == "POST" and path == "/resume-run":
+                _reject_provider_override_fields(body)
                 company_cfg, skills_cfg, runtime_root = _require_instance_runtime(repo_root, body)
                 layout = instance_runtime_layout(runtime_root)
                 ctx = load_or_init_kernel(layout, company_cfg)
                 checkpoint_record = latest_recoverable_checkpoint(ctx, run_id=str(body["run_id"]).strip())
-                with _temporary_env(_provider_override_env(body)):
-                    result, lineage, execution = start_recovered_run(
-                        root=repo_root,
-                        layout=layout,
-                        ctx=ctx,
-                        company_cfg=company_cfg,
-                        skills_cfg=skills_cfg,
-                        checkpoint_record=checkpoint_record,
-                        actor=str(body["actor"]).strip(),
-                        lineage_kind="resume",
-                        execute=_bool_value(body.get("execute"), False),
-                        max_tokens=_int_value(body.get("max_tokens"), 1400),
-                        temperature=_float_value(body.get("temperature"), 0.2),
-                    )
+                result, lineage, execution = start_recovered_run(
+                    root=repo_root,
+                    layout=layout,
+                    ctx=ctx,
+                    company_cfg=company_cfg,
+                    skills_cfg=skills_cfg,
+                    checkpoint_record=checkpoint_record,
+                    actor=str(body["actor"]).strip(),
+                    lineage_kind="resume",
+                    execute=_bool_value(body.get("execute"), False),
+                    max_tokens=_int_value(body.get("max_tokens"), 1400),
+                    temperature=_float_value(body.get("temperature"), 0.2),
+                )
                 return {
                     "run_id": result.run_id,
                     "lineage": lineage,

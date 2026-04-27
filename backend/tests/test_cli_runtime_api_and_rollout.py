@@ -681,6 +681,171 @@ def test_api_get_routes_do_not_seed_instance_kernel_on_fresh_instance(tmp_path) 
     assert not kernel_root.exists()
 
 
+def test_api_budget_update_and_reset_company_tokens(tmp_path) -> None:
+    from opentower_cli import api_server as api_server_mod
+    from opentower_cli.collaboration_kernel import update_budget_usage
+
+    root = repo_root()
+    instance_root, _instance_company, _instance_skills = create_generated_instance(
+        root=root,
+        tmp_path=tmp_path,
+        company_name="Budget Panel Forge",
+    )
+
+    status, update_payload = api_json(
+        root,
+        "POST",
+        "/budget/update",
+        {
+            "company_root": instance_root.as_posix(),
+            "resource_type": "tokens",
+            "limit": 123456,
+            "reason": "test budget limit update",
+        },
+    )
+
+    assert status == 200
+    assert update_payload["updated"]["resource_type"] == "tokens"
+    assert update_payload["updated"]["limit"] == 123456.0
+    assert update_payload["updated"]["current_usage"] == 0.0
+    assert update_payload["updated"]["provenance"]["source"] == "frontend_budget_panel"
+
+    ctx, _company_cfg, _skills_cfg, _runtime_root = api_server_mod._load_kernel_context(
+        root,
+        {"company_root": instance_root.as_posix()},
+    )
+    update_budget_usage(
+        ctx,
+        {"tokens": 1000.0},
+        actor=update_payload["updated"]["owner_role"],
+        workflow_id="run-budget-panel",
+        agent_id=update_payload["updated"]["owner_role"],
+    )
+
+    status, reset_payload = api_json(
+        root,
+        "POST",
+        "/budget/reset",
+        {
+            "company_root": instance_root.as_posix(),
+            "resource_type": "tokens",
+            "reset_limit": True,
+            "reason": "test budget reset",
+        },
+    )
+
+    assert status == 200
+    assert reset_payload["updated"]["current_usage"] == 0.0
+    assert reset_payload["updated"]["limit"] == 40000.0
+    assert reset_payload["updated"]["state"] == "healthy"
+
+
+def test_api_outputs_lists_and_opens_instance_output_folder(tmp_path, monkeypatch) -> None:
+    from opentower_cli import api_server as api_server_mod
+
+    root = repo_root()
+    instance_root, _instance_company, _instance_skills = create_generated_instance(
+        root=root,
+        tmp_path=tmp_path,
+        company_name="Output Panel Forge",
+    )
+    output_dir = instance_root / "artifacts" / "session-outputs"
+    output_dir.mkdir(parents=True, exist_ok=True)
+    output_file = output_dir / "run-20260427-120000-abc123.md"
+    output_file.write_text("Final output", encoding="utf-8")
+    tool_file = output_dir / "run-20260427-120000-abc123-tooling-01-agent.json"
+    tool_file.write_text("{}", encoding="utf-8")
+
+    status, payload = api_json(root, "GET", f"/outputs?company_root={instance_root.as_posix()}")
+
+    assert status == 200
+    assert payload["output_dir"] == output_dir.resolve().as_posix()
+    assert payload["total_count"] == 2
+    assert {row["kind"] for row in payload["entries"]} == {"final_output", "tool_evidence"}
+    assert {row["run_id"] for row in payload["entries"]} == {"run-20260427-120000-abc123"}
+
+    monkeypatch.setattr(
+        api_server_mod,
+        "list_company_instances",
+        lambda _root, include_reference=True: [
+            {
+                "company_id": "output-panel-forge",
+                "company_name": "Output Panel Forge",
+                "company_root": instance_root.as_posix(),
+                "mode": "instance",
+                "lifecycle_state": "active",
+                "selected_family": "interactive_product_studio",
+            }
+        ],
+    )
+    status, summary_payload = api_json(root, "GET", "/outputs/summary")
+    assert status == 200
+    assert summary_payload["total_count"] == 2
+    assert summary_payload["company_count"] == 1
+    assert summary_payload["entries"][0]["company_root"] == instance_root.as_posix()
+    assert summary_payload["entries"][0]["latest_output_modified_at_utc"]
+
+    opened: list[Path] = []
+    monkeypatch.setattr(api_server_mod, "_open_folder", lambda path: opened.append(path))
+
+    status, opened_payload = api_json(
+        root,
+        "POST",
+        "/outputs/open-folder",
+        {"company_root": instance_root.as_posix()},
+    )
+
+    assert status == 200
+    assert opened == [output_dir.resolve()]
+    assert opened_payload["opened"] is True
+    assert opened_payload["output_dir"] == output_dir.resolve().as_posix()
+
+
+def test_api_model_status_and_test_routes_use_llm_gateway(monkeypatch) -> None:
+    from opentower_cli import api_server as api_server_mod
+
+    root = repo_root()
+    status_payload = {
+        "provider": "openai-compatible",
+        "configured_model": "deepseek-chat",
+        "api_url": "https://api.deepseek.com/v1/chat/completions",
+        "api_version": "chat-completions",
+        "api_key_present": True,
+        "execute_ready": True,
+        "model_available": None,
+        "available_models": [],
+        "status_detail": None,
+        "auth_file": "D:/Code/opentower/auth.json",
+        "config_source": "root_auth_json",
+    }
+    monkeypatch.setattr(api_server_mod.llm_gateway_mod, "model_status_payload", lambda: dict(status_payload))
+
+    captured: dict[str, object] = {}
+
+    class FakeResponse:
+        model = "deepseek-chat"
+        text = "OK"
+        usage = {"total_tokens": 2}
+
+    def fake_chat_completion(**kwargs):
+        captured.update(kwargs)
+        return FakeResponse()
+
+    monkeypatch.setattr(api_server_mod.llm_gateway_mod, "chat_completion", fake_chat_completion)
+
+    status, payload = api_json(root, "GET", "/model/status")
+    assert status == 200
+    assert payload["provider"] == "openai-compatible"
+    assert payload["config_source"] == "root_auth_json"
+
+    status, payload = api_json(root, "POST", "/model/test", {"prompt": "ping"})
+    assert status == 200
+    assert payload["status"] == "ok"
+    assert payload["provider"] == "openai-compatible"
+    assert payload["response_model"] == "deepseek-chat"
+    assert captured["user_text"] == "ping"
+
+
 def test_api_server_requires_explicit_approve_flags_for_review_endpoints(tmp_path) -> None:
     root = repo_root()
     instance_root, instance_company, instance_skills = create_generated_instance(
@@ -1506,24 +1671,26 @@ def test_reference_library_root_accepts_drive_letter_style_paths(tmp_path, monke
     assert str(resolved).replace("\\", "/").endswith("/mnt/d/refs")
 
 
-def test_resolve_model_falls_back_to_ollama_default_for_anthropic_alias(monkeypatch) -> None:
+def test_resolve_model_requires_ollama_model_for_anthropic_alias(monkeypatch) -> None:
     from opentower_cli import workflow_executor as workflow_executor_mod
 
     monkeypatch.setenv("OPENTOWER_MODEL_PROVIDER", "ollama")
     monkeypatch.delenv("OPENTOWER_OLLAMA_MODEL", raising=False)
     monkeypatch.delenv("OLLAMA_MODEL", raising=False)
 
-    assert workflow_executor_mod._resolve_model({"model": "haiku"}) == workflow_executor_mod.OLLAMA_DEFAULT_MODEL
+    with pytest.raises(ValueError, match="Ollama model"):
+        workflow_executor_mod._resolve_model({"model": "haiku"})
 
 
-def test_resolve_model_falls_back_to_openai_default_for_anthropic_alias(monkeypatch) -> None:
+def test_resolve_model_requires_openai_model_for_anthropic_alias(monkeypatch) -> None:
     from opentower_cli import workflow_executor as workflow_executor_mod
 
     monkeypatch.setenv("OPENTOWER_MODEL_PROVIDER", "openai-compatible")
     monkeypatch.delenv("OPENTOWER_OPENAI_MODEL", raising=False)
     monkeypatch.delenv("OPENAI_MODEL", raising=False)
 
-    assert workflow_executor_mod._resolve_model({"model": "haiku"}) == workflow_executor_mod.OPENAI_COMPATIBLE_DEFAULT_MODEL
+    with pytest.raises(ValueError, match="OpenAI-compatible model"):
+        workflow_executor_mod._resolve_model({"model": "haiku"})
 
 
 def test_instantiate_company_cli_rejects_existing_non_empty_instance_root(tmp_path, monkeypatch, capsys) -> None:

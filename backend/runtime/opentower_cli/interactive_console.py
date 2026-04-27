@@ -2,20 +2,11 @@ from __future__ import annotations
 
 import argparse
 import json
-import os
 import shlex
 from dataclasses import dataclass
 from typing import Any, Callable, Sequence
 
-from .anthropic_client import API_URL as ANTHROPIC_API_URL
-from .anthropic_client import API_VERSION as ANTHROPIC_API_VERSION
-from .anthropic_client import DEFAULT_MODEL as ANTHROPIC_DEFAULT_MODEL
-from .anthropic_client import AnthropicMessagesClient, ProviderError
-from .ollama_client import DEFAULT_MODEL as OLLAMA_DEFAULT_MODEL
-from .ollama_client import OllamaMessagesClient
-from .openai_compatible_client import DEFAULT_MODEL as OPENAI_COMPATIBLE_DEFAULT_MODEL
-from .openai_compatible_client import OpenAICompatibleMessagesClient
-from .provider_runtime import normalize_provider_name
+from .llm_gateway import ProviderError, active_llm_provider, chat_completion, create_messages_client, resolve_chat_model
 
 
 CommandRunner = Callable[[Sequence[str] | None], int]
@@ -170,33 +161,14 @@ def _build_command_specs(parser: argparse.ArgumentParser) -> dict[str, CommandSp
 
 
 def _default_router_factory(defaults: ConsoleDefaults) -> tuple[Any, str]:
-    provider = normalize_provider_name(defaults.provider) if defaults.provider else normalize_provider_name()
-    if provider == "ollama":
-        return (
-            OllamaMessagesClient(
-                api_url=defaults.api_base_url or None,
-                api_key=defaults.api_key or None,
-            ),
-            defaults.model or os.environ.get("OPENTOWER_OLLAMA_MODEL", "").strip() or os.environ.get("OLLAMA_MODEL", "").strip() or OLLAMA_DEFAULT_MODEL,
-        )
-    if provider == "openai-compatible":
-        return (
-            OpenAICompatibleMessagesClient(
-                api_url=defaults.api_base_url or None,
-                api_key=defaults.api_key or None,
-            ),
-            defaults.model
-            or os.environ.get("OPENTOWER_OPENAI_MODEL", "").strip()
-            or os.environ.get("OPENAI_MODEL", "").strip()
-            or OPENAI_COMPATIBLE_DEFAULT_MODEL,
-        )
+    provider = active_llm_provider(defaults.provider) if defaults.provider else active_llm_provider()
     return (
-        AnthropicMessagesClient(
+        create_messages_client(
+            provider=provider,
+            api_base_url=defaults.api_base_url or None,
             api_key=defaults.api_key or None,
-            api_url=defaults.api_base_url or ANTHROPIC_API_URL,
-            api_version=ANTHROPIC_API_VERSION,
         ),
-        defaults.model or os.environ.get("OPENTOWER_CLAUDE_MODEL", "").strip() or os.environ.get("ANTHROPIC_MODEL", "").strip() or ANTHROPIC_DEFAULT_MODEL,
+        resolve_chat_model(provider=provider, explicit_model=defaults.model or None),
     )
 
 
@@ -430,9 +402,10 @@ class InteractiveConsole:
 
     def _route_text(self, text: str) -> dict[str, Any]:
         client, model = self.router_factory(self.defaults)
-        response = client.create_message(
+        response = chat_completion(
             system=self._routing_system_prompt(),
             user_text=self._routing_user_prompt(text),
+            client=client,
             model=model,
             max_tokens=700,
             temperature=0,
@@ -498,7 +471,7 @@ class InteractiveConsole:
             return
         if normalized == "provider":
             try:
-                value = normalize_provider_name(value)
+                value = active_llm_provider(value)
             except ValueError as exc:
                 self.emit(f"Input error: {exc}")
                 return
@@ -564,7 +537,7 @@ class InteractiveConsole:
         session_provider = None
         if self.defaults.provider:
             try:
-                session_provider = normalize_provider_name(self.defaults.provider)
+                session_provider = active_llm_provider(self.defaults.provider)
             except ValueError:
                 session_provider = None
         explicit_provider = _option_value(
@@ -574,7 +547,7 @@ class InteractiveConsole:
         explicit_provider_name = None
         if explicit_provider:
             try:
-                explicit_provider_name = normalize_provider_name(explicit_provider)
+                explicit_provider_name = active_llm_provider(explicit_provider)
             except ValueError:
                 explicit_provider_name = None
         apply_provider_defaults = not explicit_provider

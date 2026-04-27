@@ -25,7 +25,7 @@
 - 平台固定层：由开发者逐步沉淀的 family taxonomy、reference library、角色母版、skill 母版、预算/治理/证据/回放规则组成，是 OpenTower 的稳定底座。
 - 生成公司层：根据用户 brief、family、reference 和运行结果生成的 blueprint、company skill catalog、company org version、generated definitions 以及后续动态优化结果，是每家公司自己的实例状态。
 
-游戏、金融、短剧不应该被理解成 OpenTower 的最终产品边界，而应该被理解成当前平台固定层里已经沉淀好的三套高细节模板。后续新增公司 family、company skills 和 company tools，都应该以固定层为母版，在实例层按需搜索、生成、适配和优化。
+游戏、影视、金融不应该被理解成 OpenTower 的最终产品边界，而应该被理解成当前平台固定层里已经沉淀好的三套高细节模板。后续新增公司 family、company skills 和 company tools，都应该以固定层为母版，在实例层按需搜索、生成、适配和优化。
 
 ## 当前已经实现的主要能力
 
@@ -39,7 +39,7 @@
 
 - `interactive_product_studio`：当前主要对应游戏 / 互动产品样板
 - `regulated_analysis_risk`：当前主要对应金融 / 风险分析样板
-- `narrative_content_studio`：当前主要对应短剧 / 内容工作室样板
+- `narrative_content_studio`：当前主要对应影视 / 内容工作室样板
 
 另外，taxonomy 和 rollout control 中已经预留了 `project_delivery_firm` 与 `operations_heavy_operator` 两个扩展方向，用于后续受控扩展；它们不应该和前三套高细节模板混成当前对外主叙事。
 

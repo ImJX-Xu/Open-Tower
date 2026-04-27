@@ -9,17 +9,6 @@ import pytest
 import yaml
 from opentower_cli import cli as cli_mod
 from opentower_cli.anthropic_client import AnthropicMessageResponse, AnthropicMessagesClient
-from opentower_cli.cli import (
-    ShellRuntime,
-    _humanize_script_env,
-    _humanize_script_path,
-    _preferred_flavors_from_codex_home,
-    _probe_runtime,
-    _resolve_humanize_root,
-    _shell_command_text,
-    _shell_path,
-    _translate_posix_path_for_flavor,
-)
 from opentower_cli.collaboration_kernel import (
     attach_run_lineage,
     apply_reorg,
