@@ -1,8 +1,6 @@
 'use client'
 
-import { useRef } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
-import * as THREE from 'three'
 import Building from './Building'
 import CityBackground from './CityBackground'
 import Starfield from './Starfield'
@@ -10,12 +8,26 @@ import NeonLights from './NeonLights'
 import DataBeams from './DataBeams'
 import Effects from './Effects'
 import { ElevatorState } from '../hooks/useElevator'
+import type { AgentPlacement, DepartmentBand } from '../utils/departmentScene'
+import type { AgentVisualState, DepartmentSummary, FloorVisualState } from '../utils/controlPlane'
 
 interface SceneProps {
     elevator: ElevatorState
+    departmentBands: DepartmentBand[]
+    agentsByFloor: Record<number, AgentPlacement[]>
+    floorsByNumber: Record<number, FloorVisualState>
+    agentStatesById: Record<string, AgentVisualState>
+    departmentsById: Record<string, DepartmentSummary>
 }
 
-export default function Scene({ elevator }: SceneProps) {
+export default function Scene({
+    elevator,
+    departmentBands,
+    agentsByFloor,
+    floorsByNumber,
+    agentStatesById,
+    departmentsById,
+}: SceneProps) {
     const { camera } = useThree()
 
     useFrame(() => {
@@ -93,6 +105,11 @@ export default function Scene({ elevator }: SceneProps) {
                 currentFloor={elevator.currentFloor}
                 elevatorY={elevator.elevatorY}
                 totalFloors={elevator.totalFloors}
+                departmentBands={departmentBands}
+                agentsByFloor={agentsByFloor}
+                floorsByNumber={floorsByNumber}
+                agentStatesById={agentStatesById}
+                departmentsById={departmentsById}
             />
 
             {/* Neon Lights */}

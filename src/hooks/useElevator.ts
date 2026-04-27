@@ -11,6 +11,7 @@ export interface ElevatorState {
     elevatorY: number
     isMoving: boolean
     goToFloor: (floor: number) => void
+    snapToFloor: (floor: number) => void
     totalFloors: number
 }
 
@@ -28,6 +29,15 @@ export function useElevator(): ElevatorState {
         const clamped = Math.max(1, Math.min(TOTAL_FLOORS, floor))
         targetFloorRef.current = clamped
         setIsMoving(true)
+    }, [])
+
+    const snapToFloor = useCallback((floor: number) => {
+        const clamped = Math.max(1, Math.min(TOTAL_FLOORS, floor))
+        targetFloorRef.current = clamped
+        elevatorYRef.current = (clamped - 1) * FLOOR_HEIGHT
+        setElevatorY(elevatorYRef.current)
+        setCurrentFloor(clamped)
+        setIsMoving(false)
     }, [])
 
     // Wheel handler
@@ -126,6 +136,7 @@ export function useElevator(): ElevatorState {
         elevatorY,
         isMoving,
         goToFloor,
+        snapToFloor,
         totalFloors: TOTAL_FLOORS,
     }
 }

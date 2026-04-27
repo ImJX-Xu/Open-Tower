@@ -5,6 +5,8 @@ import { useFrame } from '@react-three/fiber'
 import { Text } from '@react-three/drei'
 import * as THREE from 'three'
 import { buildingName } from '../utils/floorConfig'
+import { useUiLanguage } from '../hooks/useUiLanguage'
+import { localizeBuildingSubtitle, sceneTextFont } from '../utils/uiCopy'
 
 interface NeonLightsProps {
     elevatorY: number
@@ -15,6 +17,8 @@ export default function NeonLights({ elevatorY, totalFloors }: NeonLightsProps) 
     const sign1Ref = useRef<THREE.Mesh>(null)
     const sign2Ref = useRef<THREE.Mesh>(null)
     const sign3Ref = useRef<THREE.Mesh>(null)
+    const { language } = useUiLanguage()
+    const textFont = sceneTextFont(language)
 
     useFrame((state) => {
         const t = state.clock.elapsedTime
@@ -54,7 +58,7 @@ export default function NeonLights({ elevatorY, totalFloors }: NeonLightsProps) 
                 </mesh>
                 {/* Building name */}
                 <Text
-                    position={[0, 0, 0.06]}
+                    position={[0, 0.22, 0.06]}
                     fontSize={0.7}
                     color="#ffffff"
                     anchorX="center"
@@ -62,6 +66,19 @@ export default function NeonLights({ elevatorY, totalFloors }: NeonLightsProps) 
                     letterSpacing={0.4}
                 >
                     {buildingName}
+                </Text>
+                <Text
+                    position={[0, -0.42, 0.06]}
+                    font={textFont}
+                    fontSize={0.2}
+                    color="#b6faff"
+                    anchorX="center"
+                    anchorY="middle"
+                    letterSpacing={language === 'zh' ? 0.02 : 0.12}
+                    maxWidth={7}
+                    textAlign="center"
+                >
+                    {localizeBuildingSubtitle(language)}
                 </Text>
                 <mesh position={[0, -1.0, 0]}>
                     <boxGeometry args={[8, 0.08, 0.05]} />

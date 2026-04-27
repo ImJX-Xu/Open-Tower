@@ -1,18 +1,34 @@
 'use client'
 
 import { useMemo } from 'react'
-import { Text } from '@react-three/drei'
 import Floor, { FLOOR_HEIGHT } from './Floor'
+import type { AgentPlacement, DepartmentBand } from '../utils/departmentScene'
+import { findDepartmentBandForFloor } from '../utils/departmentScene'
+import type { AgentVisualState, DepartmentSummary, FloorVisualState } from '../utils/controlPlane'
 
 interface BuildingProps {
     currentFloor: number
     elevatorY: number
     totalFloors: number
+    departmentBands: DepartmentBand[]
+    agentsByFloor: Record<number, AgentPlacement[]>
+    floorsByNumber: Record<number, FloorVisualState>
+    agentStatesById: Record<string, AgentVisualState>
+    departmentsById: Record<string, DepartmentSummary>
 }
 
 const RENDER_RADIUS = 3 // Only render ±3 floors around camera
 
-export default function Building({ currentFloor, elevatorY, totalFloors }: BuildingProps) {
+export default function Building({
+    currentFloor,
+    elevatorY,
+    totalFloors,
+    departmentBands,
+    agentsByFloor,
+    floorsByNumber,
+    agentStatesById,
+    departmentsById,
+}: BuildingProps) {
     const visibleFloors = useMemo(() => {
         const floors: Array<{ index: number; y: number }> = []
         for (let i = 1; i <= totalFloors; i++) {
@@ -108,12 +124,22 @@ export default function Building({ currentFloor, elevatorY, totalFloors }: Build
 
             {/* Render visible floors */}
             {visibleFloors.map((floor) => (
-                <Floor
-                    key={floor.index}
-                    floorIndex={floor.index}
-                    yPosition={floor.y}
-                    floorActive={Math.abs(floor.index - currentFloor) <= 1}
-                />
+                (() => {
+                    const departmentBand = findDepartmentBandForFloor(floor.index, departmentBands)
+                    return (
+                        <Floor
+                            key={floor.index}
+                            floorIndex={floor.index}
+                            yPosition={floor.y}
+                            floorActive={Math.abs(floor.index - currentFloor) <= 1}
+                            departmentBand={departmentBand}
+                            departmentSummary={departmentBand ? departmentsById[departmentBand.departmentId] ?? null : null}
+                            floorState={floorsByNumber[floor.index] ?? null}
+                            agents={agentsByFloor[floor.index] ?? []}
+                            agentStatesById={agentStatesById}
+                        />
+                    )
+                })()
             ))}
 
             {/* Roof structure */}
