@@ -729,6 +729,7 @@ def execute_workflow(
             current_agent_id = agent_id
             try:
                 tool_session = broker_tooling_turn(
+                    repo_root=repo_root,
                     layout=layout,
                     company_cfg=company_cfg,
                     skill_cfg=skill_cfg,

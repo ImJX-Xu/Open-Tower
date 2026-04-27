@@ -610,10 +610,15 @@ def test_execute_workflow_degrades_when_live_tool_probe_fails(tmp_path, monkeypa
 
     real_execute_live_tool_result = tool_broker_mod._execute_live_tool_result
 
-    def failing_execute_live_tool_result(row: dict[str, Any], *, root: Path | None = None) -> dict[str, Any]:
+    def failing_execute_live_tool_result(
+        row: dict[str, Any],
+        *,
+        root: Path | None = None,
+        allowed_roots: list[Path] | None = None,
+    ) -> dict[str, Any]:
         if str(row.get("kind", "")).strip() == "vcs":
             raise RuntimeError("git executable missing")
-        return real_execute_live_tool_result(row, root=root)
+        return real_execute_live_tool_result(row, root=root, allowed_roots=allowed_roots)
 
     monkeypatch.setattr(tool_broker_mod, "_execute_live_tool_result", failing_execute_live_tool_result)
 
@@ -713,10 +718,15 @@ def test_execute_workflow_blocks_when_required_live_tool_probe_fails(tmp_path, m
 
     real_execute_live_tool_result = tool_broker_mod._execute_live_tool_result
 
-    def failing_execute_live_tool_result(row: dict[str, Any], *, root: Path | None = None) -> dict[str, Any]:
+    def failing_execute_live_tool_result(
+        row: dict[str, Any],
+        *,
+        root: Path | None = None,
+        allowed_roots: list[Path] | None = None,
+    ) -> dict[str, Any]:
         if str(row.get("kind", "")).strip() == "vcs":
             raise RuntimeError("git executable missing")
-        return real_execute_live_tool_result(row, root=root)
+        return real_execute_live_tool_result(row, root=root, allowed_roots=allowed_roots)
 
     monkeypatch.setattr(tool_broker_mod, "_execute_live_tool_result", failing_execute_live_tool_result)
 
@@ -817,10 +827,15 @@ def test_execute_workflow_blocks_when_live_probe_failure_removes_required_capabi
 
     real_execute_live_tool_result = tool_broker_mod._execute_live_tool_result
 
-    def failing_execute_live_tool_result(row: dict[str, Any], *, root: Path | None = None) -> dict[str, Any]:
+    def failing_execute_live_tool_result(
+        row: dict[str, Any],
+        *,
+        root: Path | None = None,
+        allowed_roots: list[Path] | None = None,
+    ) -> dict[str, Any]:
         if str(row.get("kind", "")).strip() == "vcs":
             raise RuntimeError("git executable missing")
-        return real_execute_live_tool_result(row, root=root)
+        return real_execute_live_tool_result(row, root=root, allowed_roots=allowed_roots)
 
     monkeypatch.setattr(tool_broker_mod, "_execute_live_tool_result", failing_execute_live_tool_result)
 
@@ -998,6 +1013,100 @@ def test_execute_workflow_blocks_required_vcs_when_git_binary_is_missing(tmp_pat
             result["tool_id"] == required_tool_id
             and result["status"] == "skipped"
             and result["reason"] == "unsupported_live_probe_runtime"
+            for result in record["data"]["live_tool_results"]
+        )
+        for record in output_records.values()
+    )
+
+
+def test_execute_workflow_allows_required_vcs_when_git_status_times_out(tmp_path, monkeypatch) -> None:
+    from opentower_cli import tool_broker as tool_broker_mod
+
+    class FakeClient:
+        def __init__(self) -> None:
+            self.calls = 0
+
+        def create_message(self, *, system: str, user_text: str, model: str | None = None, max_tokens: int = 1400, temperature: float = 0.2):
+            self.calls += 1
+            return AnthropicMessageResponse(
+                id=f"msg-tooling-live-probe-git-timeout-{self.calls}",
+                model=model or "claude-sonnet-4-20250514",
+                text=f"Summary\n\ngit timeout probe turn {self.calls}",
+                stop_reason="end_turn",
+                usage={"input_tokens": 60, "output_tokens": 25},
+                raw={},
+            )
+
+    real_subprocess_run = tool_broker_mod.subprocess.run
+
+    def timeout_git_status(args, *pargs, **kwargs):
+        if args == ["git", "status", "--short", "--branch"]:
+            raise subprocess.TimeoutExpired(cmd=args, timeout=kwargs.get("timeout", 0))
+        return real_subprocess_run(args, *pargs, **kwargs)
+
+    monkeypatch.setattr(tool_broker_mod.subprocess, "run", timeout_git_status)
+
+    root = repo_root()
+    instance_root, instance_company, instance_skills = create_generated_instance(
+        root=root,
+        tmp_path=tmp_path,
+        company_name="Required Git Timeout Probe Forge",
+    )
+    base_skill = instance_skills["skills"][0]
+    required_tool_id = next(
+        row["id"]
+        for row in instance_company["tooling"]["tool_catalog"]["tools"]
+        if row["kind"] == "vcs"
+    )
+    skill_cfg = {
+        **base_skill,
+        "tool_policy": {
+            "execution_mode": "required",
+            "allowed_tool_ids": [required_tool_id],
+            "preferred_tool_ids": [],
+            "required_tool_ids": [required_tool_id],
+            "prohibited_tool_ids": [],
+            "required_tool_capabilities": [],
+            "prohibited_tool_capabilities": [],
+            "allow_degraded_tools": False,
+        },
+    }
+    layout = instance_runtime_layout(instance_root)
+    dispatch_result = dispatch(
+        company_cfg=instance_company,
+        skills_cfg={"skills": [skill_cfg]},
+        department=skill_cfg["department"],
+        skill_id=skill_cfg["id"],
+        objective="Require a vcs tool when git status exceeds the live probe timeout",
+        root=root,
+        runtime_layout=layout,
+    )
+    execute_workflow(
+        repo_root=root,
+        company_cfg=instance_company,
+        skill_cfg=skill_cfg,
+        department=skill_cfg["department"],
+        objective="Require a vcs tool when git status exceeds the live probe timeout",
+        run_id=dispatch_result.run_id,
+        client=FakeClient(),
+        runtime_layout=layout,
+    )
+
+    ctx = load_or_init_kernel(layout, instance_company)
+    run_record = json.loads(ctx.view_path("run_outcome").read_text(encoding="utf-8"))["records"][f"run-{dispatch_result.run_id}"]
+    assert run_record["data"]["completion_state"] != "blocked"
+    assert run_record["data"]["tooling_status"] == "ready"
+    assert all(session["live_execution_status"] == "executed" for session in run_record["data"]["tooling_sessions"])
+    assert not any("live_probe_failed:" in reason for reason in run_record["data"]["tooling_blocking_reasons"])
+
+    output_records = json.loads(ctx.view_path("tool_output_record").read_text(encoding="utf-8"))["records"]
+    assert output_records
+    assert all(record["data"]["status"] == "ready" for record in output_records.values())
+    assert all(
+        any(
+            result["tool_id"] == required_tool_id
+            and result["status"] == "executed"
+            and result["result"].get("status_timed_out") is True
             for result in record["data"]["live_tool_results"]
         )
         for record in output_records.values()
@@ -1422,10 +1531,15 @@ def test_execute_workflow_strict_runs_degrade_when_optional_live_probe_fails(tmp
 
     real_execute_live_tool_result = tool_broker_mod._execute_live_tool_result
 
-    def failing_execute_live_tool_result(row: dict[str, Any], *, root: Path | None = None) -> dict[str, Any]:
+    def failing_execute_live_tool_result(
+        row: dict[str, Any],
+        *,
+        root: Path | None = None,
+        allowed_roots: list[Path] | None = None,
+    ) -> dict[str, Any]:
         if str(row.get("kind", "")).strip() == "vcs":
             raise RuntimeError("git executable missing")
-        return real_execute_live_tool_result(row, root=root)
+        return real_execute_live_tool_result(row, root=root, allowed_roots=allowed_roots)
 
     monkeypatch.setattr(tool_broker_mod, "_execute_live_tool_result", failing_execute_live_tool_result)
 
@@ -1565,6 +1679,39 @@ def test_execute_live_tool_result_normalizes_windows_binding_targets() -> None:
     assert workspace_result["binding_target"] == root_posix
     assert vcs_result["status"] == "executed"
     assert vcs_result["binding_target"] == root_posix
+
+
+def test_execute_live_tool_result_rejects_targets_outside_runtime_root(tmp_path) -> None:
+    from opentower_cli import tool_broker as tool_broker_mod
+
+    runtime_root = tmp_path / "materialized-runtime"
+    runtime_root.mkdir()
+    outside_root = tmp_path / "outside-runtime"
+    outside_root.mkdir()
+
+    workspace_result = tool_broker_mod._execute_live_tool_result(
+        {
+            "tool_id": "tool-live-workspace",
+            "kind": "workspace_io",
+            "binding_target": outside_root.as_posix(),
+        },
+        root=runtime_root,
+    )
+    vcs_result = tool_broker_mod._execute_live_tool_result(
+        {
+            "tool_id": "tool-live-vcs",
+            "kind": "vcs",
+            "binding_target": "../outside-runtime",
+        },
+        root=runtime_root,
+    )
+
+    assert workspace_result["status"] == "error"
+    assert workspace_result["reason"] == "binding_target_outside_runtime_root"
+    assert workspace_result["allowed_root"] == runtime_root.resolve().as_posix()
+    assert vcs_result["status"] == "error"
+    assert vcs_result["reason"] == "binding_target_outside_runtime_root"
+    assert vcs_result["binding_target"] == outside_root.resolve().as_posix()
 
 
 def test_execute_live_tool_result_preserves_remote_binding_targets_for_unsupported_kinds() -> None:
@@ -1804,7 +1951,7 @@ def test_execute_workflow_degrades_when_live_workspace_target_is_missing(tmp_pat
     tool_id = workspace_tool["id"]
     definition = next(row for row in instance_company["tooling"]["tool_definitions"] if row["tool_id"] == tool_id)
     binding = next(row for row in instance_company["tooling"]["tool_bindings"] if row["tool_id"] == tool_id)
-    binding["binding_target"] = (tmp_path / "missing-live-workspace").as_posix()
+    binding["binding_target"] = "missing-live-workspace"
     definition["binding"]["binding_target"] = binding["binding_target"]
 
     base_skill = instance_skills["skills"][0]

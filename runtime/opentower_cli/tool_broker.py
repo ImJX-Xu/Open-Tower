@@ -21,6 +21,8 @@ from .runtime_layout import RuntimeLayout
 from .tool_registry import build_tool_registry
 from .tool_resolver import resolve_tooling
 
+_GIT_PROBE_TIMEOUT_SECONDS = 10
+
 
 def _utc_now_iso() -> str:
     return datetime.now(timezone.utc).isoformat()
@@ -111,6 +113,14 @@ def _workspace_probe(path: Path) -> dict[str, Any]:
     }
 
 
+def _is_path_within_root(path: Path, root: Path) -> bool:
+    try:
+        path.relative_to(root)
+        return True
+    except ValueError:
+        return False
+
+
 def _git_probe(path: Path) -> dict[str, Any]:
     if not path.exists():
         return {
@@ -127,7 +137,7 @@ def _git_probe(path: Path) -> dict[str, Any]:
         text=True,
         encoding="utf-8",
         errors="replace",
-        timeout=10,
+        timeout=_GIT_PROBE_TIMEOUT_SECONDS,
         check=False,
     )
     head_proc = subprocess.run(
@@ -137,41 +147,57 @@ def _git_probe(path: Path) -> dict[str, Any]:
         text=True,
         encoding="utf-8",
         errors="replace",
-        timeout=10,
+        timeout=_GIT_PROBE_TIMEOUT_SECONDS,
         check=False,
     )
-    status_proc = subprocess.run(
-        ["git", "status", "--short", "--branch"],
-        cwd=path,
-        capture_output=True,
-        text=True,
-        encoding="utf-8",
-        errors="replace",
-        timeout=10,
-        check=False,
-    )
-    if branch_proc.returncode != 0 or head_proc.returncode != 0 or status_proc.returncode != 0:
+    status_proc: subprocess.CompletedProcess[str] | None = None
+    status_timed_out = False
+    try:
+        status_proc = subprocess.run(
+            ["git", "status", "--short", "--branch"],
+            cwd=path,
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            timeout=_GIT_PROBE_TIMEOUT_SECONDS,
+            check=False,
+        )
+    except subprocess.TimeoutExpired:
+        status_timed_out = True
+    if branch_proc.returncode != 0 or head_proc.returncode != 0 or (status_proc is not None and status_proc.returncode != 0):
         raise RuntimeError(
             "git_probe_failed:"
             f" branch={branch_proc.returncode}"
             f" head={head_proc.returncode}"
-            f" status={status_proc.returncode}"
+            f" status={(status_proc.returncode if status_proc is not None else 'timeout')}"
         )
-    status_lines = [
-        line.strip()
-        for line in str(status_proc.stdout or "").splitlines()
-        if line.strip()
-    ][:12]
-    return {
+    status_lines: list[str] = []
+    if status_proc is not None:
+        status_lines = [
+            line.strip()
+            for line in str(status_proc.stdout or "").splitlines()
+            if line.strip()
+        ][:12]
+    payload = {
         "path": path.as_posix(),
         "exists": True,
         "branch": str(branch_proc.stdout or "").strip() or None,
         "head": str(head_proc.stdout or "").strip() or None,
         "status_lines": status_lines,
     }
+    if status_timed_out:
+        payload["status_timed_out"] = True
+        payload["status_timeout_seconds"] = _GIT_PROBE_TIMEOUT_SECONDS
+    return payload
 
 
-def _execute_live_tool_result(row: dict[str, Any], *, root: Path | None = None) -> dict[str, Any]:
+def _execute_live_tool_result(
+    row: dict[str, Any],
+    *,
+    root: Path | None = None,
+    allowed_roots: list[Path] | None = None,
+) -> dict[str, Any]:
     tool_id = str(row.get("tool_id", "")).strip()
     kind = str(row.get("kind", "")).strip()
     binding_target = str(row.get("binding_target", "")).strip()
@@ -193,8 +219,30 @@ def _execute_live_tool_result(row: dict[str, Any], *, root: Path | None = None) 
             "reason": "binding_target_missing",
             "summary": "Skipped live probe because the binding target is missing.",
         }
+    target_path: Path | None = None
+    resolved_root = root.expanduser().resolve() if root is not None else None
+    resolved_allowed_roots: list[Path] = []
+    for candidate_root in allowed_roots or []:
+        resolved_candidate = candidate_root.expanduser().resolve()
+        if not any(existing == resolved_candidate for existing in resolved_allowed_roots):
+            resolved_allowed_roots.append(resolved_candidate)
+    if not resolved_allowed_roots and resolved_root is not None:
+        resolved_allowed_roots.append(resolved_root)
+    if kind in {"workspace_io", "vcs"}:
+        target_path = path_from_user_input(binding_target, root=resolved_root).expanduser().resolve()
+        if resolved_allowed_roots and not any(_is_path_within_root(target_path, allowed_root) for allowed_root in resolved_allowed_roots):
+            return {
+                "tool_id": tool_id,
+                "kind": kind,
+                "status": "error",
+                "reason": "binding_target_outside_runtime_root",
+                "binding_target": target_path.as_posix(),
+                "allowed_root": resolved_allowed_roots[0].as_posix(),
+                "allowed_roots": [allowed_root.as_posix() for allowed_root in resolved_allowed_roots],
+                "summary": "Live probe failed because the bound local path resolves outside the materialized runtime root.",
+            }
     if kind == "workspace_io":
-        target_path = path_from_user_input(binding_target, root=root).expanduser().resolve()
+        assert target_path is not None
         if not target_path.exists():
             return {
                 "tool_id": tool_id,
@@ -224,7 +272,7 @@ def _execute_live_tool_result(row: dict[str, Any], *, root: Path | None = None) 
             "result": result,
         }
     if kind == "vcs":
-        target_path = path_from_user_input(binding_target, root=root).expanduser().resolve()
+        assert target_path is not None
         if not target_path.exists():
             return {
                 "tool_id": tool_id,
@@ -260,7 +308,11 @@ def _execute_live_tool_result(row: dict[str, Any], *, root: Path | None = None) 
             "status": "executed",
             "execution_kind": "git_probe",
             "binding_target": target_path.as_posix(),
-            "summary": "Captured git branch, head, and status from the bound repository.",
+            "summary": (
+                "Captured git branch and head from the bound repository; skipped status because the live probe timed out."
+                if result.get("status_timed_out")
+                else "Captured git branch, head, and status from the bound repository."
+            ),
             "result": result,
         }
     return {
@@ -273,7 +325,12 @@ def _execute_live_tool_result(row: dict[str, Any], *, root: Path | None = None) 
     }
 
 
-def _live_tool_results(resolution: dict[str, Any], *, root: Path | None = None) -> list[dict[str, Any]]:
+def _live_tool_results(
+    resolution: dict[str, Any],
+    *,
+    root: Path | None = None,
+    allowed_roots: list[Path] | None = None,
+) -> list[dict[str, Any]]:
     rows = resolution.get("allowed_tools", [])
     if not isinstance(rows, list):
         return []
@@ -297,7 +354,7 @@ def _live_tool_results(resolution: dict[str, Any], *, root: Path | None = None) 
             results.append(skipped_result)
             continue
         try:
-            live_result = _execute_live_tool_result(row, root=root)
+            live_result = _execute_live_tool_result(row, root=root, allowed_roots=allowed_roots)
         except Exception as exc:
             live_result = {
                 "tool_id": tool_id,
@@ -591,6 +648,7 @@ class ToolBrokerBlockedError(RuntimeError):
 
 def broker_tooling_turn(
     *,
+    repo_root: Path,
     layout: RuntimeLayout,
     company_cfg: dict[str, Any],
     skill_cfg: dict[str, Any],
@@ -664,9 +722,12 @@ def broker_tooling_turn(
         resolution["quota_reason"] = quota_reason
     live_tool_results: list[dict[str, Any]] = []
     if str(resolution.get("status", "")).strip() != "blocked":
+        live_probe_root = layout.company_root or layout.root
+        allowed_roots = [repo_root, live_probe_root]
         live_tool_results = _live_tool_results(
             resolution,
-            root=layout.company_root or layout.root,
+            root=live_probe_root,
+            allowed_roots=allowed_roots,
         )
     resolution["live_tool_results"] = live_tool_results
     resolution["live_execution_status"] = (
