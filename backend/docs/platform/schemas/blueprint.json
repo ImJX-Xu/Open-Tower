@@ -1,0 +1,537 @@
+{
+  "$id": "opentower.platform.schema.blueprint",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "required": [
+    "blueprint_id",
+    "company_id",
+    "company_name",
+    "selected_family",
+    "source_department_id",
+    "owner",
+    "agents",
+    "skills",
+    "decision_rights",
+    "architecture_rationale",
+    "org_graph",
+    "role_charters",
+    "skill_graph",
+    "operating_cadence",
+    "operating_loops",
+    "operating_loop_templates",
+    "kpi_model",
+    "evidence_contract",
+    "policy_constraints",
+    "review_gates",
+    "skill_catalog",
+    "tool_catalog",
+    "tool_bindings",
+    "tool_readiness"
+  ],
+  "properties": {
+    "blueprint_id": { "type": "string", "minLength": 1 },
+    "company_id": { "type": "string", "minLength": 1 },
+    "company_name": { "type": "string", "minLength": 1 },
+    "selected_family": { "type": "string", "minLength": 1 },
+    "source_department_id": { "type": "string", "minLength": 1 },
+    "owner": { "type": "string", "minLength": 1 },
+    "agents": {
+      "type": "array",
+      "minItems": 1,
+      "items": { "type": "string", "minLength": 1 }
+    },
+    "skills": {
+      "type": "array",
+      "minItems": 1,
+      "items": { "type": "string", "minLength": 1 }
+    },
+    "decision_rights": {
+      "type": "object",
+      "required": ["org_owner", "budget_owner", "evidence_owner", "escalation_path"],
+      "properties": {
+        "org_owner": { "type": "string", "minLength": 1 },
+        "budget_owner": { "type": "string", "minLength": 1 },
+        "evidence_owner": { "type": "string", "minLength": 1 },
+        "escalation_path": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "type": "string", "minLength": 1 }
+        }
+      },
+      "additionalProperties": true
+    },
+    "architecture_rationale": { "type": "object" },
+    "org_graph": {
+      "type": "object",
+      "required": ["company_node", "departments", "reporting_lines"],
+      "properties": {
+        "company_node": {
+          "type": "object",
+          "required": ["id", "type"],
+          "properties": {
+            "id": { "type": "string", "minLength": 1 },
+            "type": { "type": "string", "minLength": 1 }
+          },
+          "additionalProperties": true
+        },
+        "departments": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "required": ["department_id", "name", "owner", "agents"],
+            "properties": {
+              "department_id": { "type": "string", "minLength": 1 },
+              "name": { "type": "string", "minLength": 1 },
+              "owner": { "type": "string", "minLength": 1 },
+              "agents": {
+                "type": "array",
+                "minItems": 1,
+                "items": { "type": "string", "minLength": 1 }
+              }
+            },
+            "additionalProperties": true
+          }
+        },
+        "reporting_lines": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["from", "to"],
+            "properties": {
+              "from": { "type": "string", "minLength": 1 },
+              "to": { "type": "string", "minLength": 1 }
+            },
+            "additionalProperties": true
+          }
+        }
+      },
+      "additionalProperties": true
+    },
+    "role_charters": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": [
+          "role_id",
+          "source_role_id",
+          "display_name",
+          "department_id",
+          "charter",
+          "decision_scope",
+          "primary_kpis"
+        ],
+        "properties": {
+          "role_id": { "type": "string", "minLength": 1 },
+          "source_role_id": { "type": "string", "minLength": 1 },
+          "display_name": { "type": "string", "minLength": 1 },
+          "department_id": { "type": "string", "minLength": 1 },
+          "charter": { "type": "string", "minLength": 1 },
+          "decision_scope": { "type": "string", "minLength": 1 },
+          "primary_kpis": {
+            "type": "array",
+            "minItems": 1,
+            "items": { "type": "string", "minLength": 1 }
+          }
+        },
+        "additionalProperties": true
+      }
+    },
+    "skill_graph": {
+      "type": "object",
+      "required": ["skills", "handoff_edges"],
+      "properties": {
+        "skills": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "required": ["skill_id", "phase", "handoff_chain", "acceptance_checks", "output"],
+            "properties": {
+              "skill_id": { "type": "string", "minLength": 1 },
+              "phase": { "type": "string", "minLength": 1 },
+              "handoff_chain": {
+                "type": "array",
+                "minItems": 1,
+                "items": { "type": "string", "minLength": 1 }
+              },
+              "acceptance_checks": {
+                "type": "array",
+                "minItems": 1,
+                "items": { "type": "string", "minLength": 1 }
+              },
+              "output": {
+                "type": "array",
+                "minItems": 1,
+                "items": { "type": "string", "minLength": 1 }
+              }
+            },
+            "additionalProperties": true
+          }
+        },
+        "handoff_edges": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["skill_id", "from", "to"],
+            "properties": {
+              "skill_id": { "type": "string", "minLength": 1 },
+              "from": { "type": "string", "minLength": 1 },
+              "to": { "type": "string", "minLength": 1 }
+            },
+            "additionalProperties": true
+          }
+        }
+      },
+      "additionalProperties": true
+    },
+    "operating_cadence": { "type": "object" },
+    "operating_loops": {
+      "type": "array",
+      "minItems": 1,
+      "items": { "type": "string", "minLength": 1 }
+    },
+    "operating_loop_templates": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": [
+          "loop_id",
+          "selected_family",
+          "stage_id",
+          "stage_order",
+          "phase_aliases",
+          "required_artifacts",
+          "required_reviews"
+        ],
+        "properties": {
+          "loop_id": { "type": "string", "minLength": 1 },
+          "selected_family": { "type": "string", "minLength": 1 },
+          "stage_id": { "type": "string", "minLength": 1 },
+          "stage_order": { "type": "integer", "minimum": 0 },
+          "phase_aliases": {
+            "type": "array",
+            "minItems": 1,
+            "items": { "type": "string", "minLength": 1 }
+          },
+          "required_artifacts": {
+            "type": "array",
+            "minItems": 1,
+            "items": { "type": "string", "minLength": 1 }
+          },
+          "required_reviews": {
+            "type": "array",
+            "minItems": 1,
+            "items": { "type": "string", "minLength": 1 }
+          }
+        },
+        "additionalProperties": true
+      }
+    },
+    "kpi_model": { "type": "object" },
+    "evidence_contract": { "type": "object" },
+    "policy_constraints": { "type": "object" },
+    "review_gates": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": ["skill_id", "phase", "required_checks", "required_outputs"],
+        "properties": {
+          "skill_id": { "type": "string", "minLength": 1 },
+          "phase": { "type": "string", "minLength": 1 },
+          "required_checks": {
+            "type": "array",
+            "minItems": 1,
+            "items": { "type": "string", "minLength": 1 }
+          },
+          "required_outputs": {
+            "type": "array",
+            "minItems": 1,
+            "items": { "type": "string", "minLength": 1 }
+          }
+        },
+        "additionalProperties": true
+      }
+    },
+    "tool_gates": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": [
+          "tool_gate_id",
+          "skill_id",
+          "phase",
+          "selected_family",
+          "loop_id",
+          "stage_id",
+          "stage_order",
+          "allowed_tool_ids",
+          "preferred_tool_ids",
+          "required_tool_ids",
+          "allow_degraded_tools",
+          "execution_mode"
+        ],
+        "properties": {
+          "tool_gate_id": { "type": "string", "minLength": 1 },
+          "skill_id": { "type": "string", "minLength": 1 },
+          "phase": { "type": "string", "minLength": 1 },
+          "selected_family": { "type": "string", "minLength": 1 },
+          "loop_id": { "type": "string", "minLength": 1 },
+          "stage_id": { "type": "string", "minLength": 1 },
+          "stage_order": { "type": "integer", "minimum": 0 },
+          "stage_required_artifacts": {
+            "type": "array",
+            "items": { "type": "string", "minLength": 1 }
+          },
+          "stage_required_reviews": {
+            "type": "array",
+            "items": { "type": "string", "minLength": 1 }
+          },
+          "allowed_tool_ids": {
+            "type": "array",
+            "items": { "type": "string", "minLength": 1 }
+          },
+          "preferred_tool_ids": {
+            "type": "array",
+            "items": { "type": "string", "minLength": 1 }
+          },
+          "required_tool_ids": {
+            "type": "array",
+            "items": { "type": "string", "minLength": 1 }
+          },
+          "prohibited_tool_ids": {
+            "type": "array",
+            "items": { "type": "string", "minLength": 1 }
+          },
+          "required_capabilities": {
+            "type": "array",
+            "items": { "type": "string", "minLength": 1 }
+          },
+          "prohibited_capabilities": {
+            "type": "array",
+            "items": { "type": "string", "minLength": 1 }
+          },
+          "allow_degraded_tools": { "type": "boolean" },
+          "execution_mode": { "type": "string", "minLength": 1 },
+          "rationale": {
+            "type": "array",
+            "items": { "type": "string", "minLength": 1 }
+          }
+        },
+        "additionalProperties": true
+      }
+    },
+    "skill_catalog": {
+      "type": "object",
+      "required": ["skills"],
+      "properties": {
+        "skills": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "required": [
+              "id",
+              "source_skill_id",
+              "department",
+              "phase",
+              "selected_family",
+              "strategy",
+              "source_type",
+              "source_id",
+              "provenance",
+              "readiness",
+              "validation_status",
+              "last_validated_at",
+              "summary",
+              "command",
+              "default_agents",
+              "handoff_chain",
+              "escalation_path",
+              "acceptance_checks",
+              "output"
+            ],
+            "properties": {
+              "id": { "type": "string", "minLength": 1 },
+              "source_skill_id": { "type": "string", "minLength": 1 },
+              "department": { "type": "string", "minLength": 1 },
+              "phase": { "type": "string", "minLength": 1 },
+              "selected_family": { "type": "string", "minLength": 1 },
+              "strategy": { "type": "string", "minLength": 1 },
+              "source_type": { "type": "string", "minLength": 1 },
+              "source_id": { "type": "string", "minLength": 1 },
+              "provenance": { "type": "object" },
+              "readiness": { "type": "string", "minLength": 1 },
+              "validation_status": { "type": "string", "minLength": 1 },
+              "last_validated_at": { "type": "string", "minLength": 1 },
+              "tool_gate_id": { "type": "string", "minLength": 1 },
+              "tool_policy": { "type": "object" },
+              "summary": { "type": "string", "minLength": 1 },
+              "command": { "type": "string", "minLength": 1 },
+              "default_agents": {
+                "type": "array",
+                "minItems": 1,
+                "items": { "type": "string", "minLength": 1 }
+              },
+              "handoff_chain": {
+                "type": "array",
+                "minItems": 1,
+                "items": { "type": "string", "minLength": 1 }
+              },
+              "escalation_path": {
+                "type": "array",
+                "minItems": 1,
+                "items": { "type": "string", "minLength": 1 }
+              },
+              "acceptance_checks": {
+                "type": "array",
+                "minItems": 1,
+                "items": { "type": "string", "minLength": 1 }
+              },
+              "output": {
+                "type": "array",
+                "minItems": 1,
+                "items": { "type": "string", "minLength": 1 }
+              }
+            },
+            "additionalProperties": true
+          }
+        }
+      },
+      "additionalProperties": true
+    },
+    "tool_catalog": {
+      "type": "object",
+      "required": ["tools"],
+      "properties": {
+        "tools": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "id",
+              "source_tool_id",
+              "selected_family",
+              "kind",
+              "strategy",
+              "source_type",
+              "source_id",
+              "provenance",
+              "summary",
+              "capabilities",
+              "required_runtime",
+              "required_credentials",
+              "readiness",
+              "validation_status",
+              "last_validated_at",
+              "missing_requirements"
+            ],
+            "properties": {
+              "id": { "type": "string", "minLength": 1 },
+              "source_tool_id": { "type": "string", "minLength": 1 },
+              "selected_family": { "type": "string", "minLength": 1 },
+              "kind": { "type": "string", "minLength": 1 },
+              "strategy": { "type": "string", "minLength": 1 },
+              "source_type": { "type": "string", "minLength": 1 },
+              "source_id": { "type": "string", "minLength": 1 },
+              "provenance": { "type": "object" },
+              "summary": { "type": "string", "minLength": 1 },
+              "capabilities": {
+                "type": "array",
+                "minItems": 1,
+                "items": { "type": "string", "minLength": 1 }
+              },
+              "required_runtime": {
+                "type": "array",
+                "minItems": 1,
+                "items": { "type": "string", "minLength": 1 }
+              },
+              "required_credentials": {
+                "type": "array",
+                "items": { "type": "string", "minLength": 1 }
+              },
+              "readiness": { "type": "string", "minLength": 1 },
+              "validation_status": { "type": "string", "minLength": 1 },
+              "last_validated_at": { "type": "string", "minLength": 1 },
+              "missing_requirements": {
+                "type": "array",
+                "items": { "type": "string", "minLength": 1 }
+              }
+            },
+            "additionalProperties": true
+          }
+        }
+      },
+      "additionalProperties": true
+    },
+    "tool_bindings": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "binding_id",
+          "tool_id",
+          "selected_family",
+          "binding_state",
+          "binding_target",
+          "resolution_source",
+          "missing_requirements"
+        ],
+        "properties": {
+          "binding_id": { "type": "string", "minLength": 1 },
+          "tool_id": { "type": "string", "minLength": 1 },
+          "selected_family": { "type": "string", "minLength": 1 },
+          "binding_state": { "type": "string", "minLength": 1 },
+          "binding_target": { "type": "string", "minLength": 1 },
+          "resolution_source": { "type": "string", "minLength": 1 },
+          "last_validated_at": { "type": "string", "minLength": 1 },
+          "notes": {
+            "type": "array",
+            "items": { "type": "string", "minLength": 1 }
+          },
+          "missing_requirements": {
+            "type": "array",
+            "items": { "type": "string", "minLength": 1 }
+          }
+        },
+        "additionalProperties": true
+      }
+    },
+    "tool_readiness": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "tool_id",
+          "selected_family",
+          "status",
+          "validation_status",
+          "missing_requirements",
+          "notes"
+        ],
+        "properties": {
+          "tool_id": { "type": "string", "minLength": 1 },
+          "selected_family": { "type": "string", "minLength": 1 },
+          "status": { "type": "string", "minLength": 1 },
+          "validation_status": { "type": "string", "minLength": 1 },
+          "last_validated_at": { "type": "string", "minLength": 1 },
+          "missing_requirements": {
+            "type": "array",
+            "items": { "type": "string", "minLength": 1 }
+          },
+          "notes": {
+            "type": "array",
+            "minItems": 1,
+            "items": { "type": "string", "minLength": 1 }
+          }
+        },
+        "additionalProperties": true
+      }
+    }
+  },
+  "additionalProperties": true
+}

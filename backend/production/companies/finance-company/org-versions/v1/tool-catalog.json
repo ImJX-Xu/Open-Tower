@@ -1,0 +1,244 @@
+{
+  "tools": [
+    {
+      "binding_target_hint": "",
+      "capabilities": [
+        "quotes",
+        "timeseries",
+        "instrument_lookup"
+      ],
+      "discovery_provider_id": "",
+      "id": "finance-company-market-data",
+      "installation_hints": [],
+      "kind": "data_feed",
+      "last_validated_at": "2026-04-27T05:17:58.817554+00:00",
+      "missing_requirements": [
+        "missing_credential:market_data_api_key"
+      ],
+      "provenance": {
+        "binding_state": "degraded",
+        "binding_target": "external://market-data",
+        "builder": "tool_catalog.build_family_tool_catalog",
+        "catalog_kind": "data_feed",
+        "company_id": "finance-company",
+        "generated_at_utc": "2026-04-27T05:17:58.817172+00:00",
+        "materialization_source": "instance_runtime_probe",
+        "materialized_at_utc": "2026-04-27T05:17:58.817554+00:00",
+        "online_discovery": {},
+        "remote_probe": {},
+        "selected_family": "regulated_analysis_risk",
+        "source_id": "market-data",
+        "source_tool_id": "market-data",
+        "source_type": "platform_seed",
+        "strategy": "search_then_bind",
+        "strategy_inputs": {
+          "family_id": "regulated_analysis_risk",
+          "force_generate": false,
+          "has_local_runtime": false,
+          "needs_network": true,
+          "prefer_online": false,
+          "require_online": false,
+          "required_credentials": [
+            "market_data_api_key"
+          ],
+          "required_runtime": [
+            "network_access"
+          ],
+          "seed_id": "market-data"
+        },
+        "strategy_rationale": [
+          "Use the platform seed as the desired capability profile, then resolve and bind a runtime endpoint during instantiation."
+        ]
+      },
+      "readiness": "degraded",
+      "required_credentials": [
+        "market_data_api_key"
+      ],
+      "required_runtime": [
+        "network_access"
+      ],
+      "selected_family": "regulated_analysis_risk",
+      "source_id": "market-data",
+      "source_tool_id": "market-data",
+      "source_type": "platform_seed",
+      "strategy": "search_then_bind",
+      "summary": "Resolve market prices, series, and instrument snapshots.",
+      "validation_status": "warning"
+    },
+    {
+      "binding_target_hint": "",
+      "capabilities": [
+        "news_search",
+        "document_lookup"
+      ],
+      "discovery_provider_id": "",
+      "id": "finance-company-news-search",
+      "installation_hints": [],
+      "kind": "search",
+      "last_validated_at": "2026-04-27T05:17:58.817554+00:00",
+      "missing_requirements": [],
+      "provenance": {
+        "binding_state": "bound",
+        "binding_target": "external://news-search",
+        "builder": "tool_catalog.build_family_tool_catalog",
+        "catalog_kind": "search",
+        "company_id": "finance-company",
+        "generated_at_utc": "2026-04-27T05:17:58.817172+00:00",
+        "materialization_source": "instance_runtime_probe",
+        "materialized_at_utc": "2026-04-27T05:17:58.817554+00:00",
+        "online_discovery": {},
+        "remote_probe": {},
+        "selected_family": "regulated_analysis_risk",
+        "source_id": "news-search",
+        "source_tool_id": "news-search",
+        "source_type": "platform_seed",
+        "strategy": "search_then_bind",
+        "strategy_inputs": {
+          "family_id": "regulated_analysis_risk",
+          "force_generate": false,
+          "has_local_runtime": false,
+          "needs_network": true,
+          "prefer_online": false,
+          "require_online": false,
+          "required_credentials": [],
+          "required_runtime": [
+            "network_access"
+          ],
+          "seed_id": "news-search"
+        },
+        "strategy_rationale": [
+          "Use the platform seed as the desired capability profile, then resolve and bind a runtime endpoint during instantiation."
+        ]
+      },
+      "readiness": "ready",
+      "required_credentials": [],
+      "required_runtime": [
+        "network_access"
+      ],
+      "selected_family": "regulated_analysis_risk",
+      "source_id": "news-search",
+      "source_tool_id": "news-search",
+      "source_type": "platform_seed",
+      "strategy": "search_then_bind",
+      "summary": "Search recent regulated-analysis news and public filings.",
+      "validation_status": "validated"
+    },
+    {
+      "binding_target_hint": "",
+      "capabilities": [
+        "sql_query",
+        "table_transform",
+        "spreadsheet_export"
+      ],
+      "discovery_provider_id": "",
+      "id": "finance-company-spreadsheet-sql",
+      "installation_hints": [],
+      "kind": "analysis",
+      "last_validated_at": "2026-04-27T05:17:58.817554+00:00",
+      "missing_requirements": [],
+      "provenance": {
+        "binding_state": "bound",
+        "binding_target": "../../..",
+        "builder": "tool_catalog.build_family_tool_catalog",
+        "catalog_kind": "analysis",
+        "company_id": "finance-company",
+        "generated_at_utc": "2026-04-27T05:17:58.817172+00:00",
+        "materialization_source": "instance_runtime_probe",
+        "materialized_at_utc": "2026-04-27T05:17:58.817554+00:00",
+        "online_discovery": {},
+        "remote_probe": {},
+        "selected_family": "regulated_analysis_risk",
+        "source_id": "spreadsheet-sql",
+        "source_tool_id": "spreadsheet-sql",
+        "source_type": "platform_seed",
+        "strategy": "local_search",
+        "strategy_inputs": {
+          "family_id": "regulated_analysis_risk",
+          "force_generate": false,
+          "has_local_runtime": true,
+          "needs_network": false,
+          "prefer_online": false,
+          "require_online": false,
+          "required_credentials": [],
+          "required_runtime": [
+            "local_workspace"
+          ],
+          "seed_id": "spreadsheet-sql"
+        },
+        "strategy_rationale": [
+          "The tool can be satisfied from local runtime capabilities, so local discovery is sufficient before binding."
+        ]
+      },
+      "readiness": "ready",
+      "required_credentials": [],
+      "required_runtime": [
+        "local_workspace"
+      ],
+      "selected_family": "regulated_analysis_risk",
+      "source_id": "spreadsheet-sql",
+      "source_tool_id": "spreadsheet-sql",
+      "source_type": "platform_seed",
+      "strategy": "local_search",
+      "summary": "Query structured research tables and spreadsheet-style models.",
+      "validation_status": "validated"
+    },
+    {
+      "binding_target_hint": "",
+      "capabilities": [
+        "open_pages",
+        "extract_content"
+      ],
+      "discovery_provider_id": "",
+      "id": "finance-company-browser-docs",
+      "installation_hints": [],
+      "kind": "browser",
+      "last_validated_at": "2026-04-27T05:17:58.817554+00:00",
+      "missing_requirements": [],
+      "provenance": {
+        "binding_state": "bound",
+        "binding_target": "external://browser-docs",
+        "builder": "tool_catalog.build_family_tool_catalog",
+        "catalog_kind": "browser",
+        "company_id": "finance-company",
+        "generated_at_utc": "2026-04-27T05:17:58.817172+00:00",
+        "materialization_source": "instance_runtime_probe",
+        "materialized_at_utc": "2026-04-27T05:17:58.817554+00:00",
+        "online_discovery": {},
+        "remote_probe": {},
+        "selected_family": "regulated_analysis_risk",
+        "source_id": "browser-docs",
+        "source_tool_id": "browser-docs",
+        "source_type": "platform_seed",
+        "strategy": "search_then_bind",
+        "strategy_inputs": {
+          "family_id": "regulated_analysis_risk",
+          "force_generate": false,
+          "has_local_runtime": false,
+          "needs_network": true,
+          "prefer_online": false,
+          "require_online": false,
+          "required_credentials": [],
+          "required_runtime": [
+            "network_access"
+          ],
+          "seed_id": "browser-docs"
+        },
+        "strategy_rationale": [
+          "Use the platform seed as the desired capability profile, then resolve and bind a runtime endpoint during instantiation."
+        ]
+      },
+      "readiness": "ready",
+      "required_credentials": [],
+      "required_runtime": [
+        "network_access"
+      ],
+      "selected_family": "regulated_analysis_risk",
+      "source_id": "browser-docs",
+      "source_tool_id": "browser-docs",
+      "source_type": "platform_seed",
+      "strategy": "search_then_bind",
+      "summary": "Open documentation, references, and external operating context.",
+      "validation_status": "validated"
+    }
+  ]
+}

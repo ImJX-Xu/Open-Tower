@@ -1,0 +1,30 @@
+{
+  "$id": "opentower.platform.schema.artifact",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "required": [
+    "artifact_id",
+    "artifact_type",
+    "company_id",
+    "org_version_id",
+    "content_fingerprint",
+    "storage_path",
+    "lineage",
+    "review_records"
+  ],
+  "properties": {
+    "artifact_id": { "type": "string" },
+    "artifact_type": { "type": "string" },
+    "company_id": { "type": "string" },
+    "org_version_id": { "type": "string" },
+    "content_fingerprint": { "type": "string" },
+    "storage_path": { "type": "string" },
+    "lineage": { "type": "array", "items": { "type": "object" }, "minItems": 1 },
+    "review_records": { "type": "array", "items": { "type": "object" } },
+    "feedback_records": { "type": "array", "items": { "type": "object" } },
+    "correction_queue": { "type": "array", "items": { "type": "object" } },
+    "lifecycle_events": { "type": "array", "items": { "type": "object" } },
+    "lifecycle_state": { "type": "string" }
+  },
+  "additionalProperties": true
+}

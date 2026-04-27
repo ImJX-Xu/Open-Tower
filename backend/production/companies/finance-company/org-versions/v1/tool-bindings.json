@@ -1,0 +1,74 @@
+{
+  "tool_bindings": [
+    {
+      "binding_id": "finance-company-market-data-binding",
+      "binding_state": "degraded",
+      "binding_target": "external://market-data",
+      "discovery_candidate_id": "",
+      "installation_hints": [],
+      "last_validated_at": "2026-04-27T05:17:58.817554+00:00",
+      "missing_requirements": [
+        "missing_credential:market_data_api_key"
+      ],
+      "notes": [
+        "network_access=enabled"
+      ],
+      "provider_id": "",
+      "remote_probe_status": "",
+      "resolution_source": "instance_runtime_probe",
+      "selected_family": "regulated_analysis_risk",
+      "tool_id": "finance-company-market-data"
+    },
+    {
+      "binding_id": "finance-company-news-search-binding",
+      "binding_state": "bound",
+      "binding_target": "external://news-search",
+      "discovery_candidate_id": "",
+      "installation_hints": [],
+      "last_validated_at": "2026-04-27T05:17:58.817554+00:00",
+      "missing_requirements": [],
+      "notes": [
+        "network_access=enabled"
+      ],
+      "provider_id": "",
+      "remote_probe_status": "",
+      "resolution_source": "instance_runtime_probe",
+      "selected_family": "regulated_analysis_risk",
+      "tool_id": "finance-company-news-search"
+    },
+    {
+      "binding_id": "finance-company-spreadsheet-sql-binding",
+      "binding_state": "bound",
+      "binding_target": "../../..",
+      "discovery_candidate_id": "",
+      "installation_hints": [],
+      "last_validated_at": "2026-04-27T05:17:58.817554+00:00",
+      "missing_requirements": [],
+      "notes": [
+        "local_workspace=."
+      ],
+      "provider_id": "",
+      "remote_probe_status": "",
+      "resolution_source": "instance_runtime_probe",
+      "selected_family": "regulated_analysis_risk",
+      "tool_id": "finance-company-spreadsheet-sql"
+    },
+    {
+      "binding_id": "finance-company-browser-docs-binding",
+      "binding_state": "bound",
+      "binding_target": "external://browser-docs",
+      "discovery_candidate_id": "",
+      "installation_hints": [],
+      "last_validated_at": "2026-04-27T05:17:58.817554+00:00",
+      "missing_requirements": [],
+      "notes": [
+        "network_access=enabled"
+      ],
+      "provider_id": "",
+      "remote_probe_status": "",
+      "resolution_source": "instance_runtime_probe",
+      "selected_family": "regulated_analysis_risk",
+      "tool_id": "finance-company-browser-docs"
+    }
+  ]
+}

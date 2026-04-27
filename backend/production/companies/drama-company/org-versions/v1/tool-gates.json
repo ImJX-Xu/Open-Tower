@@ -1,0 +1,261 @@
+{
+  "tool_gates": [
+    {
+      "allow_degraded_tools": true,
+      "allowed_tool_ids": [
+        "drama-company-browser-docs"
+      ],
+      "execution_mode": "best_effort",
+      "loop_id": "drama-company-studio-core-loop",
+      "phase": "discover",
+      "preferred_tool_ids": [
+        "drama-company-browser-docs"
+      ],
+      "prohibited_capabilities": [],
+      "prohibited_tool_ids": [],
+      "rationale": [
+        "This stage allows degraded progress, so tool enforcement stays best-effort unless the operator overrides policy.",
+        "Allowed tools are narrowed to kinds that fit the current workflow phase."
+      ],
+      "required_capabilities": [],
+      "required_tool_ids": [],
+      "selected_family": "narrative_content_studio",
+      "skill_id": "drama-ip-positioning",
+      "stage_id": "development",
+      "stage_order": 0,
+      "stage_required_artifacts": [
+        "season_arc_map"
+      ],
+      "stage_required_reviews": [
+        "greenlight_review"
+      ],
+      "tool_gate_id": "drama-ip-positioning-tool-gate"
+    },
+    {
+      "allow_degraded_tools": true,
+      "allowed_tool_ids": [
+        "drama-company-browser-docs"
+      ],
+      "execution_mode": "best_effort",
+      "loop_id": "drama-company-studio-core-loop",
+      "phase": "design",
+      "preferred_tool_ids": [
+        "drama-company-browser-docs"
+      ],
+      "prohibited_capabilities": [],
+      "prohibited_tool_ids": [],
+      "rationale": [
+        "This stage allows degraded progress, so tool enforcement stays best-effort unless the operator overrides policy.",
+        "Allowed tools are narrowed to kinds that fit the current workflow phase."
+      ],
+      "required_capabilities": [],
+      "required_tool_ids": [],
+      "selected_family": "narrative_content_studio",
+      "skill_id": "drama-season-arc",
+      "stage_id": "greenlight",
+      "stage_order": 1,
+      "stage_required_artifacts": [
+        "season_arc_map",
+        "production_board"
+      ],
+      "stage_required_reviews": [
+        "greenlight_review"
+      ],
+      "tool_gate_id": "drama-season-arc-tool-gate"
+    },
+    {
+      "allow_degraded_tools": false,
+      "allowed_tool_ids": [
+        "drama-company-asset-registry"
+      ],
+      "execution_mode": "best_effort",
+      "loop_id": "drama-company-studio-core-loop",
+      "phase": "build",
+      "preferred_tool_ids": [
+        "drama-company-asset-registry"
+      ],
+      "prohibited_capabilities": [],
+      "prohibited_tool_ids": [],
+      "rationale": [
+        "This stage narrows execution to deterministic local tools, but no mandatory live-gated tool is available by default.",
+        "Execution remains best-effort until the operator pins a required live tool through an explicit policy override.",
+        "Allowed tools are narrowed to kinds that fit the current workflow phase."
+      ],
+      "required_capabilities": [],
+      "required_tool_ids": [],
+      "selected_family": "narrative_content_studio",
+      "skill_id": "drama-episode-room",
+      "stage_id": "production",
+      "stage_order": 2,
+      "stage_required_artifacts": [
+        "production_board"
+      ],
+      "stage_required_reviews": [
+        "greenlight_review"
+      ],
+      "tool_gate_id": "drama-episode-room-tool-gate"
+    },
+    {
+      "allow_degraded_tools": false,
+      "allowed_tool_ids": [
+        "drama-company-asset-registry"
+      ],
+      "execution_mode": "best_effort",
+      "loop_id": "drama-company-studio-core-loop",
+      "phase": "build",
+      "preferred_tool_ids": [
+        "drama-company-asset-registry"
+      ],
+      "prohibited_capabilities": [],
+      "prohibited_tool_ids": [],
+      "rationale": [
+        "This stage narrows execution to deterministic local tools, but no mandatory live-gated tool is available by default.",
+        "Execution remains best-effort until the operator pins a required live tool through an explicit policy override.",
+        "Allowed tools are narrowed to kinds that fit the current workflow phase."
+      ],
+      "required_capabilities": [],
+      "required_tool_ids": [],
+      "selected_family": "narrative_content_studio",
+      "skill_id": "drama-dialogue-polish",
+      "stage_id": "production",
+      "stage_order": 2,
+      "stage_required_artifacts": [
+        "production_board"
+      ],
+      "stage_required_reviews": [
+        "greenlight_review"
+      ],
+      "tool_gate_id": "drama-dialogue-polish-tool-gate"
+    },
+    {
+      "allow_degraded_tools": false,
+      "allowed_tool_ids": [],
+      "execution_mode": "best_effort",
+      "loop_id": "drama-company-studio-core-loop",
+      "phase": "operate",
+      "preferred_tool_ids": [
+        "drama-company-browser-docs"
+      ],
+      "prohibited_capabilities": [],
+      "prohibited_tool_ids": [],
+      "rationale": [
+        "This stage does not authorize preferred external or credential-bound tools by default when no deterministic local tool is available.",
+        "Operators must explicitly override policy before using network-backed or credential-bound tooling in this strict phase.",
+        "Allowed tools are narrowed to kinds that fit the current workflow phase."
+      ],
+      "required_capabilities": [],
+      "required_tool_ids": [],
+      "selected_family": "narrative_content_studio",
+      "skill_id": "drama-production-board",
+      "stage_id": "release",
+      "stage_order": 4,
+      "stage_required_artifacts": [
+        "production_board",
+        "qc_report"
+      ],
+      "stage_required_reviews": [
+        "editing_qc"
+      ],
+      "tool_gate_id": "drama-production-board-tool-gate"
+    },
+    {
+      "allow_degraded_tools": false,
+      "allowed_tool_ids": [
+        "drama-company-editorial-review"
+      ],
+      "execution_mode": "best_effort",
+      "loop_id": "drama-company-studio-core-loop",
+      "phase": "validate",
+      "preferred_tool_ids": [
+        "drama-company-browser-docs",
+        "drama-company-editorial-review"
+      ],
+      "prohibited_capabilities": [],
+      "prohibited_tool_ids": [],
+      "rationale": [
+        "This stage narrows execution to deterministic local tools, but no mandatory live-gated tool is available by default.",
+        "Execution remains best-effort until the operator pins a required live tool through an explicit policy override.",
+        "Allowed tools are narrowed to kinds that fit the current workflow phase."
+      ],
+      "required_capabilities": [],
+      "required_tool_ids": [],
+      "selected_family": "narrative_content_studio",
+      "skill_id": "drama-editing-qc",
+      "stage_id": "post",
+      "stage_order": 3,
+      "stage_required_artifacts": [
+        "qc_report"
+      ],
+      "stage_required_reviews": [
+        "editing_qc"
+      ],
+      "tool_gate_id": "drama-editing-qc-tool-gate"
+    },
+    {
+      "allow_degraded_tools": false,
+      "allowed_tool_ids": [],
+      "execution_mode": "best_effort",
+      "loop_id": "drama-company-studio-core-loop",
+      "phase": "operate",
+      "preferred_tool_ids": [
+        "drama-company-browser-docs"
+      ],
+      "prohibited_capabilities": [],
+      "prohibited_tool_ids": [],
+      "rationale": [
+        "This stage does not authorize preferred external or credential-bound tools by default when no deterministic local tool is available.",
+        "Operators must explicitly override policy before using network-backed or credential-bound tooling in this strict phase.",
+        "Allowed tools are narrowed to kinds that fit the current workflow phase."
+      ],
+      "required_capabilities": [],
+      "required_tool_ids": [],
+      "selected_family": "narrative_content_studio",
+      "skill_id": "drama-growth-experiment",
+      "stage_id": "release",
+      "stage_order": 4,
+      "stage_required_artifacts": [
+        "production_board",
+        "qc_report"
+      ],
+      "stage_required_reviews": [
+        "editing_qc"
+      ],
+      "tool_gate_id": "drama-growth-experiment-tool-gate"
+    },
+    {
+      "allow_degraded_tools": true,
+      "allowed_tool_ids": [
+        "drama-company-browser-docs",
+        "drama-company-editorial-review"
+      ],
+      "execution_mode": "best_effort",
+      "loop_id": "drama-company-studio-core-loop",
+      "phase": "improve",
+      "preferred_tool_ids": [
+        "drama-company-browser-docs",
+        "drama-company-editorial-review"
+      ],
+      "prohibited_capabilities": [],
+      "prohibited_tool_ids": [],
+      "rationale": [
+        "This stage allows degraded progress, so tool enforcement stays best-effort unless the operator overrides policy.",
+        "Allowed tools are narrowed to kinds that fit the current workflow phase."
+      ],
+      "required_capabilities": [],
+      "required_tool_ids": [],
+      "selected_family": "narrative_content_studio",
+      "skill_id": "drama-revenue-retention-review",
+      "stage_id": "recap",
+      "stage_order": 5,
+      "stage_required_artifacts": [
+        "season_arc_map",
+        "qc_report"
+      ],
+      "stage_required_reviews": [
+        "greenlight_review",
+        "editing_qc"
+      ],
+      "tool_gate_id": "drama-revenue-retention-review-tool-gate"
+    }
+  ]
+}

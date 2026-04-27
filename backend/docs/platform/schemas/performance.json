@@ -1,0 +1,26 @@
+{
+  "$id": "opentower.platform.schema.performance",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "required": [
+    "scope_id",
+    "scope_type",
+    "time_window",
+    "throughput",
+    "evidence_completion_rate",
+    "quality_pass_rate",
+    "budget_burn",
+    "kpi_contribution"
+  ],
+  "properties": {
+    "scope_id": { "type": "string" },
+    "scope_type": { "type": "string" },
+    "time_window": { "type": "object" },
+    "throughput": { "type": "number" },
+    "evidence_completion_rate": { "type": "number" },
+    "quality_pass_rate": { "type": "number" },
+    "budget_burn": { "type": "number" },
+    "kpi_contribution": { "type": "object" }
+  },
+  "additionalProperties": true
+}

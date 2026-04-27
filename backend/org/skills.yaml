@@ -1,0 +1,275 @@
+skills:
+  - id: game-concept-lab
+    department: game
+    phase: discover
+    summary: Validate game concept, player fantasy, and scope envelope.
+    command: /game-concept-lab
+    default_agents: [game-lead, game-design-analyst, game-producer]
+    handoff_chain: [game-design-analyst, game-lead, game-producer]
+    escalation_path: [game-lead, operations-producer, ceo]
+    acceptance_checks: [concept_clarity, scope_bounds, prototype_hypothesis]
+    output: [concept_brief, scope_tiers, prototype_hypothesis]
+
+  - id: game-core-loop-spec
+    department: game
+    phase: design
+    summary: Specify micro and macro gameplay loops and measurable outcomes.
+    command: /game-core-loop-spec
+    default_agents: [game-lead, game-systems-architect, gameplay-programmer]
+    handoff_chain: [game-systems-architect, gameplay-programmer, game-qa-lead]
+    escalation_path: [game-lead, operations-producer, ceo]
+    acceptance_checks: [loop_clarity, implementation_feasibility, qa_coverage]
+    output: [loop_spec, event_contracts, test_scenarios]
+
+  - id: game-system-balance
+    department: game
+    phase: design
+    summary: Build balance model and tuning knobs for core systems.
+    command: /game-system-balance
+    default_agents: [game-economy-designer, game-design-analyst, game-lead]
+    handoff_chain: [game-economy-designer, game-telemetry-analyst, game-lead]
+    escalation_path: [game-lead, operations-producer, ceo]
+    acceptance_checks: [tuning_knobs_defined, edge_cases_documented, telemetry_plan]
+    output: [balance_sheet, tuning_ranges, exploitation_risks]
+
+  - id: game-content-pipeline
+    department: game
+    phase: build
+    summary: Plan asset and feature production flow for sprint delivery.
+    command: /game-content-pipeline
+    default_agents: [game-producer, game-content-designer, gameplay-programmer]
+    handoff_chain: [game-content-designer, gameplay-programmer, game-qa-lead]
+    escalation_path: [game-lead, operations-producer, ceo]
+    acceptance_checks: [pipeline_dependencies, ownership_split, delivery_dates]
+    output: [pipeline_board, dependency_graph, risk_register]
+
+  - id: game-code-implementation
+    department: game
+    phase: build
+    summary: Implement repository code changes and verify them with targeted tests.
+    command: /game-code-implementation
+    default_agents: [gameplay-programmer, game-qa-lead, game-systems-architect]
+    handoff_chain: [gameplay-programmer, game-qa-lead, game-systems-architect]
+    escalation_path: [game-lead, operations-producer, ceo]
+    acceptance_checks: [workspace_scope_respected, code_diff_created, validation_command_run, handoff_evidence]
+    output: [code_diff_summary, validation_results, implementation_notes]
+
+  - id: game-economy-tuning
+    department: game
+    phase: validate
+    summary: Tune sinks and faucets with telemetry checkpoints.
+    command: /game-economy-tuning
+    default_agents: [game-economy-designer, game-telemetry-analyst, game-lead]
+    handoff_chain: [game-telemetry-analyst, game-economy-designer, game-lead]
+    escalation_path: [game-lead, operations-producer, ceo]
+    acceptance_checks: [economy_health, retention_impact, exploit_controls]
+    output: [economy_report, tuning_actions, rollback_plan]
+
+  - id: game-release-readiness
+    department: game
+    phase: validate
+    summary: Execute release gate with defect and performance criteria.
+    command: /game-release-readiness
+    default_agents: [game-qa-lead, gameplay-programmer, game-producer, game-lead]
+    handoff_chain: [game-qa-lead, game-producer, game-lead]
+    escalation_path: [game-lead, operations-producer, ceo]
+    acceptance_checks: [critical_bug_count, perf_budget, rollback_prepared]
+    output: [release_gate_report, blocking_defects, launch_decision]
+
+  - id: game-liveops-cycle
+    department: game
+    phase: operate
+    summary: Run liveops planning with telemetry and content cadence.
+    command: /game-liveops-cycle
+    default_agents: [game-producer, game-telemetry-analyst, game-content-designer]
+    handoff_chain: [game-telemetry-analyst, game-content-designer, game-producer]
+    escalation_path: [game-lead, operations-producer, ceo]
+    acceptance_checks: [event_plan, kpi_targets, incident_response]
+    output: [liveops_calendar, kpi_targets, response_playbook]
+
+  - id: game-postmortem
+    department: game
+    phase: improve
+    summary: Run post-release review and improvement backlog.
+    command: /game-postmortem
+    default_agents: [game-lead, game-producer, game-qa-lead, game-telemetry-analyst]
+    handoff_chain: [game-qa-lead, game-telemetry-analyst, game-lead]
+    escalation_path: [game-lead, operations-producer, ceo]
+    acceptance_checks: [root_cause_analysis, action_items, owner_assignment]
+    output: [postmortem_report, action_backlog, priority_changes]
+
+  - id: finance-macro-brief
+    department: finance
+    phase: discover
+    summary: Produce macro regime view and scenario map.
+    command: /finance-macro-brief
+    default_agents: [finance-lead, macro-researcher, sector-analyst]
+    handoff_chain: [macro-researcher, sector-analyst, finance-lead]
+    escalation_path: [finance-lead, operations-producer, ceo]
+    acceptance_checks: [macro_scenarios, assumptions_explicit, invalidation_points]
+    output: [macro_brief, scenario_matrix, invalidation_signals]
+
+  - id: finance-thesis-lab
+    department: finance
+    phase: design
+    summary: Turn market observations into tradeable theses.
+    command: /finance-thesis-lab
+    default_agents: [finance-lead, sector-analyst, portfolio-manager]
+    handoff_chain: [sector-analyst, portfolio-manager, model-validator]
+    escalation_path: [finance-lead, operations-producer, ceo]
+    acceptance_checks: [thesis_clarity, catalyst_definition, risk_reward_ratio]
+    output: [thesis_cards, catalyst_timeline, stop_conditions]
+
+  - id: finance-factor-research
+    department: finance
+    phase: design
+    summary: Evaluate factor signal quality and robustness.
+    command: /finance-factor-research
+    default_agents: [quant-analyst, model-validator, finance-lead]
+    handoff_chain: [quant-analyst, model-validator, finance-lead]
+    escalation_path: [finance-lead, operations-producer, ceo]
+    acceptance_checks: [signal_stability, overfit_controls, out_of_sample_results]
+    output: [factor_report, robustness_tests, implementation_notes]
+
+  - id: finance-portfolio-construction
+    department: finance
+    phase: build
+    summary: Build portfolio under risk and liquidity constraints.
+    command: /finance-portfolio-construction
+    default_agents: [portfolio-manager, quant-analyst, risk-controller]
+    handoff_chain: [quant-analyst, risk-controller, portfolio-manager]
+    escalation_path: [finance-lead, operations-producer, ceo]
+    acceptance_checks: [position_limits, liquidity_checks, diversification_targets]
+    output: [portfolio_blueprint, constraint_matrix, sizing_rules]
+
+  - id: finance-risk-war-room
+    department: finance
+    phase: validate
+    summary: Run stress scenarios and emergency response drills.
+    command: /finance-risk-war-room
+    default_agents: [risk-controller, portfolio-manager, execution-trader]
+    handoff_chain: [risk-controller, execution-trader, finance-lead]
+    escalation_path: [finance-lead, operations-producer, ceo]
+    acceptance_checks: [stress_loss_bounds, kill_switch_readiness, communication_plan]
+    output: [stress_report, trigger_thresholds, emergency_protocol]
+
+  - id: finance-compliance-check
+    department: finance
+    phase: validate
+    summary: Verify strategy and execution against compliance controls.
+    command: /finance-compliance-check
+    default_agents: [compliance-officer, finance-lead, model-validator]
+    handoff_chain: [compliance-officer, model-validator, finance-lead]
+    escalation_path: [finance-lead, operations-producer, ceo]
+    acceptance_checks: [policy_alignment, audit_trail, exception_register]
+    output: [compliance_report, exception_log, remediation_plan]
+
+  - id: finance-execution-plan
+    department: finance
+    phase: operate
+    summary: Translate strategy into execution schedule and routing.
+    command: /finance-execution-plan
+    default_agents: [execution-trader, portfolio-manager, risk-controller]
+    handoff_chain: [portfolio-manager, execution-trader, risk-controller]
+    escalation_path: [finance-lead, operations-producer, ceo]
+    acceptance_checks: [slippage_limits, venue_rules, contingency_paths]
+    output: [execution_plan, routing_rules, contingency_actions]
+
+  - id: finance-performance-attribution
+    department: finance
+    phase: improve
+    summary: Attribute pnl and identify repeatable edge drivers.
+    command: /finance-performance-attribution
+    default_agents: [finance-lead, quant-analyst, model-validator]
+    handoff_chain: [quant-analyst, model-validator, finance-lead]
+    escalation_path: [finance-lead, operations-producer, ceo]
+    acceptance_checks: [attribution_breakdown, error_budget, process_updates]
+    output: [attribution_report, edge_drivers, process_changes]
+
+  - id: drama-ip-positioning
+    department: drama
+    phase: discover
+    summary: Position target audience, tone, and IP angle.
+    command: /drama-ip-positioning
+    default_agents: [drama-lead, drama-showrunner, audience-analyst]
+    handoff_chain: [audience-analyst, drama-showrunner, drama-lead]
+    escalation_path: [drama-lead, operations-producer, ceo]
+    acceptance_checks: [audience_fit, hook_strength, scope_bounds]
+    output: [ip_positioning_brief, audience_segments, risk_notes]
+
+  - id: drama-season-arc
+    department: drama
+    phase: design
+    summary: Design season arc, pacing, and payoff structure.
+    command: /drama-season-arc
+    default_agents: [drama-showrunner, story-architect, drama-lead]
+    handoff_chain: [story-architect, drama-showrunner, drama-lead]
+    escalation_path: [drama-lead, operations-producer, ceo]
+    acceptance_checks: [arc_coherence, episode_hooks, production_feasibility]
+    output: [season_arc_map, episode_objectives, dependency_notes]
+
+  - id: drama-episode-room
+    department: drama
+    phase: build
+    summary: Generate and iterate episode-level drafts.
+    command: /drama-episode-room
+    default_agents: [scriptwriter, story-architect, episode-director]
+    handoff_chain: [scriptwriter, dialogue-editor, episode-director]
+    escalation_path: [drama-lead, operations-producer, ceo]
+    acceptance_checks: [scene_purpose, conflict_progression, production_ready]
+    output: [episode_draft, rewrite_notes, shot_requirements]
+
+  - id: drama-dialogue-polish
+    department: drama
+    phase: build
+    summary: Polish dialogue for character voice and pacing.
+    command: /drama-dialogue-polish
+    default_agents: [dialogue-editor, scriptwriter, drama-showrunner]
+    handoff_chain: [dialogue-editor, scriptwriter, drama-showrunner]
+    escalation_path: [drama-lead, operations-producer, ceo]
+    acceptance_checks: [voice_consistency, pacing_quality, hook_density]
+    output: [dialogue_revision, character_voice_sheet, pacing_report]
+
+  - id: drama-production-board
+    department: drama
+    phase: operate
+    summary: Align script, production, and post schedules.
+    command: /drama-production-board
+    default_agents: [episode-director, post-production-editor, drama-lead]
+    handoff_chain: [episode-director, post-production-editor, drama-lead]
+    escalation_path: [drama-lead, operations-producer, ceo]
+    acceptance_checks: [schedule_alignment, resource_constraints, risk_response]
+    output: [production_board, schedule_plan, blocker_actions]
+
+  - id: drama-editing-qc
+    department: drama
+    phase: validate
+    summary: Perform final edit quality gate before release.
+    command: /drama-editing-qc
+    default_agents: [post-production-editor, episode-director, drama-lead]
+    handoff_chain: [post-production-editor, audience-analyst, drama-lead]
+    escalation_path: [drama-lead, operations-producer, ceo]
+    acceptance_checks: [edit_quality, continuity_checks, release_readiness]
+    output: [qc_report, fix_list, release_recommendation]
+
+  - id: drama-growth-experiment
+    department: drama
+    phase: operate
+    summary: Run growth experiments on packaging and distribution.
+    command: /drama-growth-experiment
+    default_agents: [growth-editor, audience-analyst, drama-lead]
+    handoff_chain: [audience-analyst, growth-editor, drama-lead]
+    escalation_path: [drama-lead, operations-producer, ceo]
+    acceptance_checks: [experiment_design, metric_tracking, rollback_conditions]
+    output: [experiment_plan, kpi_dashboard, iteration_decision]
+
+  - id: drama-revenue-retention-review
+    department: drama
+    phase: improve
+    summary: Review retention and revenue drivers, then reprioritize.
+    command: /drama-revenue-retention-review
+    default_agents: [drama-lead, growth-editor, audience-analyst]
+    handoff_chain: [audience-analyst, growth-editor, drama-lead]
+    escalation_path: [drama-lead, operations-producer, ceo]
+    acceptance_checks: [retention_analysis, revenue_drivers, action_ownership]
+    output: [review_report, optimization_backlog, next_cycle_priorities]

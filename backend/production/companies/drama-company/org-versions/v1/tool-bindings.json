@@ -1,0 +1,55 @@
+{
+  "tool_bindings": [
+    {
+      "binding_id": "drama-company-browser-docs-binding",
+      "binding_state": "bound",
+      "binding_target": "external://browser-docs",
+      "discovery_candidate_id": "",
+      "installation_hints": [],
+      "last_validated_at": "2026-04-27T05:17:58.924916+00:00",
+      "missing_requirements": [],
+      "notes": [
+        "network_access=enabled"
+      ],
+      "provider_id": "",
+      "remote_probe_status": "",
+      "resolution_source": "instance_runtime_probe",
+      "selected_family": "narrative_content_studio",
+      "tool_id": "drama-company-browser-docs"
+    },
+    {
+      "binding_id": "drama-company-asset-registry-binding",
+      "binding_state": "bound",
+      "binding_target": "../../..",
+      "discovery_candidate_id": "",
+      "installation_hints": [],
+      "last_validated_at": "2026-04-27T05:17:58.924916+00:00",
+      "missing_requirements": [],
+      "notes": [
+        "local_workspace=."
+      ],
+      "provider_id": "",
+      "remote_probe_status": "",
+      "resolution_source": "instance_runtime_probe",
+      "selected_family": "narrative_content_studio",
+      "tool_id": "drama-company-asset-registry"
+    },
+    {
+      "binding_id": "drama-company-editorial-review-binding",
+      "binding_state": "bound",
+      "binding_target": "../../..",
+      "discovery_candidate_id": "",
+      "installation_hints": [],
+      "last_validated_at": "2026-04-27T05:17:58.924916+00:00",
+      "missing_requirements": [],
+      "notes": [
+        "local_workspace=."
+      ],
+      "provider_id": "",
+      "remote_probe_status": "",
+      "resolution_source": "instance_runtime_probe",
+      "selected_family": "narrative_content_studio",
+      "tool_id": "drama-company-editorial-review"
+    }
+  ]
+}

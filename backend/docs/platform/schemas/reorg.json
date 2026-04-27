@@ -1,0 +1,28 @@
+{
+  "$id": "opentower.platform.schema.reorg",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "required": [
+    "proposal_id",
+    "company_id",
+    "current_org_version_id",
+    "proposed_org_version_id",
+    "change_type",
+    "rationale",
+    "expected_kpi_impact",
+    "rollback_plan",
+    "approval_state"
+  ],
+  "properties": {
+    "proposal_id": { "type": "string" },
+    "company_id": { "type": "string" },
+    "current_org_version_id": { "type": "string" },
+    "proposed_org_version_id": { "type": "string" },
+    "change_type": { "type": "string" },
+    "rationale": { "type": "string" },
+    "expected_kpi_impact": { "type": "object" },
+    "rollback_plan": { "type": "object" },
+    "approval_state": { "type": "string" }
+  },
+  "additionalProperties": true
+}

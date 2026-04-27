@@ -1,0 +1,22 @@
+{
+  "active_provider": "deepseek",
+  "providers": {
+    "deepseek": {
+      "type": "openai-compatible",
+      "base_url": "https://api.deepseek.com/v1",
+      "api_key": "your_key",
+      "model": "deepseek-chat"
+    },
+    "ollama-local": {
+      "type": "ollama",
+      "base_url": "http://localhost:11434",
+      "model": "qwen3:8b",
+      "think": false
+    },
+    "anthropic": {
+      "type": "anthropic",
+      "api_key": "your_key",
+      "model": "claude-sonnet-4-20250514"
+    }
+  }
+}

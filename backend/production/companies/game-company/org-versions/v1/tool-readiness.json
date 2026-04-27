@@ -1,0 +1,74 @@
+{
+  "tool_readiness": [
+    {
+      "discovery_candidate_id": "",
+      "last_validated_at": "2026-04-27T05:17:58.812314+00:00",
+      "missing_requirements": [],
+      "notes": [
+        "local_workspace=."
+      ],
+      "provider_id": "",
+      "remote_probe_status": "",
+      "selected_family": "interactive_product_studio",
+      "status": "ready",
+      "tool_id": "game-company-filesystem",
+      "validation_status": "validated"
+    },
+    {
+      "discovery_candidate_id": "",
+      "last_validated_at": "2026-04-27T05:17:58.812314+00:00",
+      "missing_requirements": [],
+      "notes": [
+        "local_workspace=."
+      ],
+      "provider_id": "",
+      "remote_probe_status": "",
+      "selected_family": "interactive_product_studio",
+      "status": "ready",
+      "tool_id": "game-company-edit",
+      "validation_status": "validated"
+    },
+    {
+      "discovery_candidate_id": "",
+      "last_validated_at": "2026-04-27T05:17:58.812314+00:00",
+      "missing_requirements": [],
+      "notes": [
+        "local_workspace=."
+      ],
+      "provider_id": "",
+      "remote_probe_status": "",
+      "selected_family": "interactive_product_studio",
+      "status": "ready",
+      "tool_id": "game-company-grep",
+      "validation_status": "validated"
+    },
+    {
+      "discovery_candidate_id": "",
+      "last_validated_at": "2026-04-27T05:17:58.812314+00:00",
+      "missing_requirements": [],
+      "notes": [
+        "shell_access=available"
+      ],
+      "provider_id": "",
+      "remote_probe_status": "",
+      "selected_family": "interactive_product_studio",
+      "status": "ready",
+      "tool_id": "game-company-shell-test-build",
+      "validation_status": "validated"
+    },
+    {
+      "discovery_candidate_id": "",
+      "last_validated_at": "2026-04-27T05:17:58.812314+00:00",
+      "missing_requirements": [],
+      "notes": [
+        "git_repository=../../.."
+      ],
+      "provider_id": "",
+      "remote_probe_status": "",
+      "selected_family": "interactive_product_studio",
+      "status": "ready",
+      "tool_id": "game-company-git",
+      "validation_status": "validated"
+    }
+  ]
+}

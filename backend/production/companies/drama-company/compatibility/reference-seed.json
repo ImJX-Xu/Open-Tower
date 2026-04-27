@@ -1,0 +1,574 @@
+{
+  "agents": [
+    "drama-lead",
+    "drama-showrunner",
+    "story-architect",
+    "scriptwriter",
+    "dialogue-editor",
+    "episode-director",
+    "post-production-editor",
+    "growth-editor",
+    "audience-analyst"
+  ],
+  "applicability_boundaries": [
+    "Current repo label is drama, but the long-term family target is broader narrative or content studio operations.",
+    "Use as a seed for scripted content or narrative studio workflows, not as a universal media topology."
+  ],
+  "evidence_status": {
+    "completed_cycles": 0,
+    "evidence_completion_rate": 0.0,
+    "human_signoff": null,
+    "note": "Bootstrap seed extracted from repo-global demo config.",
+    "promotion_ready": false
+  },
+  "goals": [
+    "Build a high-velocity script to production to growth loop.",
+    "Improve completion, retention, and monetization per episode cycle."
+  ],
+  "interfaces": [
+    {
+      "game": "cross-IP event and world-building tie-ins"
+    },
+    {
+      "finance": "campaign cost control and ROI metrics"
+    }
+  ],
+  "owner": "drama-lead",
+  "phase_counts": {
+    "build": 2,
+    "design": 1,
+    "discover": 1,
+    "improve": 1,
+    "operate": 2,
+    "validate": 1
+  },
+  "proposed_family": "narrative_content_studio",
+  "reference_id": "drama-provisional-seed",
+  "reference_level": "provisional_reference",
+  "skill_catalog": {
+    "skills": [
+      {
+        "acceptance_checks": [
+          "audience_fit",
+          "hook_strength",
+          "scope_bounds"
+        ],
+        "command": "/drama-ip-positioning",
+        "default_agents": [
+          "drama-lead",
+          "drama-showrunner",
+          "audience-analyst"
+        ],
+        "department": "drama",
+        "escalation_path": [
+          "drama-lead",
+          "operations-producer",
+          "ceo"
+        ],
+        "handoff_chain": [
+          "audience-analyst",
+          "drama-showrunner",
+          "drama-lead"
+        ],
+        "id": "drama-ip-positioning",
+        "output": [
+          "ip_positioning_brief",
+          "audience_segments",
+          "risk_notes"
+        ],
+        "phase": "discover",
+        "summary": "Position target audience, tone, and IP angle."
+      },
+      {
+        "acceptance_checks": [
+          "arc_coherence",
+          "episode_hooks",
+          "production_feasibility"
+        ],
+        "command": "/drama-season-arc",
+        "default_agents": [
+          "drama-showrunner",
+          "story-architect",
+          "drama-lead"
+        ],
+        "department": "drama",
+        "escalation_path": [
+          "drama-lead",
+          "operations-producer",
+          "ceo"
+        ],
+        "handoff_chain": [
+          "story-architect",
+          "drama-showrunner",
+          "drama-lead"
+        ],
+        "id": "drama-season-arc",
+        "output": [
+          "season_arc_map",
+          "episode_objectives",
+          "dependency_notes"
+        ],
+        "phase": "design",
+        "summary": "Design season arc, pacing, and payoff structure."
+      },
+      {
+        "acceptance_checks": [
+          "scene_purpose",
+          "conflict_progression",
+          "production_ready"
+        ],
+        "command": "/drama-episode-room",
+        "default_agents": [
+          "scriptwriter",
+          "story-architect",
+          "episode-director"
+        ],
+        "department": "drama",
+        "escalation_path": [
+          "drama-lead",
+          "operations-producer",
+          "ceo"
+        ],
+        "handoff_chain": [
+          "scriptwriter",
+          "dialogue-editor",
+          "episode-director"
+        ],
+        "id": "drama-episode-room",
+        "output": [
+          "episode_draft",
+          "rewrite_notes",
+          "shot_requirements"
+        ],
+        "phase": "build",
+        "summary": "Generate and iterate episode-level drafts."
+      },
+      {
+        "acceptance_checks": [
+          "voice_consistency",
+          "pacing_quality",
+          "hook_density"
+        ],
+        "command": "/drama-dialogue-polish",
+        "default_agents": [
+          "dialogue-editor",
+          "scriptwriter",
+          "drama-showrunner"
+        ],
+        "department": "drama",
+        "escalation_path": [
+          "drama-lead",
+          "operations-producer",
+          "ceo"
+        ],
+        "handoff_chain": [
+          "dialogue-editor",
+          "scriptwriter",
+          "drama-showrunner"
+        ],
+        "id": "drama-dialogue-polish",
+        "output": [
+          "dialogue_revision",
+          "character_voice_sheet",
+          "pacing_report"
+        ],
+        "phase": "build",
+        "summary": "Polish dialogue for character voice and pacing."
+      },
+      {
+        "acceptance_checks": [
+          "schedule_alignment",
+          "resource_constraints",
+          "risk_response"
+        ],
+        "command": "/drama-production-board",
+        "default_agents": [
+          "episode-director",
+          "post-production-editor",
+          "drama-lead"
+        ],
+        "department": "drama",
+        "escalation_path": [
+          "drama-lead",
+          "operations-producer",
+          "ceo"
+        ],
+        "handoff_chain": [
+          "episode-director",
+          "post-production-editor",
+          "drama-lead"
+        ],
+        "id": "drama-production-board",
+        "output": [
+          "production_board",
+          "schedule_plan",
+          "blocker_actions"
+        ],
+        "phase": "operate",
+        "summary": "Align script, production, and post schedules."
+      },
+      {
+        "acceptance_checks": [
+          "edit_quality",
+          "continuity_checks",
+          "release_readiness"
+        ],
+        "command": "/drama-editing-qc",
+        "default_agents": [
+          "post-production-editor",
+          "episode-director",
+          "drama-lead"
+        ],
+        "department": "drama",
+        "escalation_path": [
+          "drama-lead",
+          "operations-producer",
+          "ceo"
+        ],
+        "handoff_chain": [
+          "post-production-editor",
+          "audience-analyst",
+          "drama-lead"
+        ],
+        "id": "drama-editing-qc",
+        "output": [
+          "qc_report",
+          "fix_list",
+          "release_recommendation"
+        ],
+        "phase": "validate",
+        "summary": "Perform final edit quality gate before release."
+      },
+      {
+        "acceptance_checks": [
+          "experiment_design",
+          "metric_tracking",
+          "rollback_conditions"
+        ],
+        "command": "/drama-growth-experiment",
+        "default_agents": [
+          "growth-editor",
+          "audience-analyst",
+          "drama-lead"
+        ],
+        "department": "drama",
+        "escalation_path": [
+          "drama-lead",
+          "operations-producer",
+          "ceo"
+        ],
+        "handoff_chain": [
+          "audience-analyst",
+          "growth-editor",
+          "drama-lead"
+        ],
+        "id": "drama-growth-experiment",
+        "output": [
+          "experiment_plan",
+          "kpi_dashboard",
+          "iteration_decision"
+        ],
+        "phase": "operate",
+        "summary": "Run growth experiments on packaging and distribution."
+      },
+      {
+        "acceptance_checks": [
+          "retention_analysis",
+          "revenue_drivers",
+          "action_ownership"
+        ],
+        "command": "/drama-revenue-retention-review",
+        "default_agents": [
+          "drama-lead",
+          "growth-editor",
+          "audience-analyst"
+        ],
+        "department": "drama",
+        "escalation_path": [
+          "drama-lead",
+          "operations-producer",
+          "ceo"
+        ],
+        "handoff_chain": [
+          "audience-analyst",
+          "growth-editor",
+          "drama-lead"
+        ],
+        "id": "drama-revenue-retention-review",
+        "output": [
+          "review_report",
+          "optimization_backlog",
+          "next_cycle_priorities"
+        ],
+        "phase": "improve",
+        "summary": "Review retention and revenue drivers, then reprioritize."
+      }
+    ]
+  },
+  "skills": [
+    {
+      "acceptance_checks": [
+        "audience_fit",
+        "hook_strength",
+        "scope_bounds"
+      ],
+      "command": "/drama-ip-positioning",
+      "default_agents": [
+        "drama-lead",
+        "drama-showrunner",
+        "audience-analyst"
+      ],
+      "department": "drama",
+      "escalation_path": [
+        "drama-lead",
+        "operations-producer",
+        "ceo"
+      ],
+      "handoff_chain": [
+        "audience-analyst",
+        "drama-showrunner",
+        "drama-lead"
+      ],
+      "id": "drama-ip-positioning",
+      "output": [
+        "ip_positioning_brief",
+        "audience_segments",
+        "risk_notes"
+      ],
+      "phase": "discover",
+      "summary": "Position target audience, tone, and IP angle."
+    },
+    {
+      "acceptance_checks": [
+        "arc_coherence",
+        "episode_hooks",
+        "production_feasibility"
+      ],
+      "command": "/drama-season-arc",
+      "default_agents": [
+        "drama-showrunner",
+        "story-architect",
+        "drama-lead"
+      ],
+      "department": "drama",
+      "escalation_path": [
+        "drama-lead",
+        "operations-producer",
+        "ceo"
+      ],
+      "handoff_chain": [
+        "story-architect",
+        "drama-showrunner",
+        "drama-lead"
+      ],
+      "id": "drama-season-arc",
+      "output": [
+        "season_arc_map",
+        "episode_objectives",
+        "dependency_notes"
+      ],
+      "phase": "design",
+      "summary": "Design season arc, pacing, and payoff structure."
+    },
+    {
+      "acceptance_checks": [
+        "scene_purpose",
+        "conflict_progression",
+        "production_ready"
+      ],
+      "command": "/drama-episode-room",
+      "default_agents": [
+        "scriptwriter",
+        "story-architect",
+        "episode-director"
+      ],
+      "department": "drama",
+      "escalation_path": [
+        "drama-lead",
+        "operations-producer",
+        "ceo"
+      ],
+      "handoff_chain": [
+        "scriptwriter",
+        "dialogue-editor",
+        "episode-director"
+      ],
+      "id": "drama-episode-room",
+      "output": [
+        "episode_draft",
+        "rewrite_notes",
+        "shot_requirements"
+      ],
+      "phase": "build",
+      "summary": "Generate and iterate episode-level drafts."
+    },
+    {
+      "acceptance_checks": [
+        "voice_consistency",
+        "pacing_quality",
+        "hook_density"
+      ],
+      "command": "/drama-dialogue-polish",
+      "default_agents": [
+        "dialogue-editor",
+        "scriptwriter",
+        "drama-showrunner"
+      ],
+      "department": "drama",
+      "escalation_path": [
+        "drama-lead",
+        "operations-producer",
+        "ceo"
+      ],
+      "handoff_chain": [
+        "dialogue-editor",
+        "scriptwriter",
+        "drama-showrunner"
+      ],
+      "id": "drama-dialogue-polish",
+      "output": [
+        "dialogue_revision",
+        "character_voice_sheet",
+        "pacing_report"
+      ],
+      "phase": "build",
+      "summary": "Polish dialogue for character voice and pacing."
+    },
+    {
+      "acceptance_checks": [
+        "schedule_alignment",
+        "resource_constraints",
+        "risk_response"
+      ],
+      "command": "/drama-production-board",
+      "default_agents": [
+        "episode-director",
+        "post-production-editor",
+        "drama-lead"
+      ],
+      "department": "drama",
+      "escalation_path": [
+        "drama-lead",
+        "operations-producer",
+        "ceo"
+      ],
+      "handoff_chain": [
+        "episode-director",
+        "post-production-editor",
+        "drama-lead"
+      ],
+      "id": "drama-production-board",
+      "output": [
+        "production_board",
+        "schedule_plan",
+        "blocker_actions"
+      ],
+      "phase": "operate",
+      "summary": "Align script, production, and post schedules."
+    },
+    {
+      "acceptance_checks": [
+        "edit_quality",
+        "continuity_checks",
+        "release_readiness"
+      ],
+      "command": "/drama-editing-qc",
+      "default_agents": [
+        "post-production-editor",
+        "episode-director",
+        "drama-lead"
+      ],
+      "department": "drama",
+      "escalation_path": [
+        "drama-lead",
+        "operations-producer",
+        "ceo"
+      ],
+      "handoff_chain": [
+        "post-production-editor",
+        "audience-analyst",
+        "drama-lead"
+      ],
+      "id": "drama-editing-qc",
+      "output": [
+        "qc_report",
+        "fix_list",
+        "release_recommendation"
+      ],
+      "phase": "validate",
+      "summary": "Perform final edit quality gate before release."
+    },
+    {
+      "acceptance_checks": [
+        "experiment_design",
+        "metric_tracking",
+        "rollback_conditions"
+      ],
+      "command": "/drama-growth-experiment",
+      "default_agents": [
+        "growth-editor",
+        "audience-analyst",
+        "drama-lead"
+      ],
+      "department": "drama",
+      "escalation_path": [
+        "drama-lead",
+        "operations-producer",
+        "ceo"
+      ],
+      "handoff_chain": [
+        "audience-analyst",
+        "growth-editor",
+        "drama-lead"
+      ],
+      "id": "drama-growth-experiment",
+      "output": [
+        "experiment_plan",
+        "kpi_dashboard",
+        "iteration_decision"
+      ],
+      "phase": "operate",
+      "summary": "Run growth experiments on packaging and distribution."
+    },
+    {
+      "acceptance_checks": [
+        "retention_analysis",
+        "revenue_drivers",
+        "action_ownership"
+      ],
+      "command": "/drama-revenue-retention-review",
+      "default_agents": [
+        "drama-lead",
+        "growth-editor",
+        "audience-analyst"
+      ],
+      "department": "drama",
+      "escalation_path": [
+        "drama-lead",
+        "operations-producer",
+        "ceo"
+      ],
+      "handoff_chain": [
+        "audience-analyst",
+        "growth-editor",
+        "drama-lead"
+      ],
+      "id": "drama-revenue-retention-review",
+      "output": [
+        "review_report",
+        "optimization_backlog",
+        "next_cycle_priorities"
+      ],
+      "phase": "improve",
+      "summary": "Review retention and revenue drivers, then reprioritize."
+    }
+  ],
+  "source_department_id": "drama",
+  "source_department_name": "Drama Division",
+  "source_snapshot": {
+    "company_config": "org/company.yaml",
+    "generated_at_utc": "2026-01-01T00:00:00+00:00",
+    "repo_root": ".",
+    "skills_config": "org/skills.yaml"
+  }
+}

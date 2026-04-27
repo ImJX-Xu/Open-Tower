@@ -1,0 +1,815 @@
+{
+  "skills": [
+    {
+      "acceptance_checks": [
+        "macro_scenarios",
+        "assumptions_explicit",
+        "invalidation_points"
+      ],
+      "command": "/finance-macro-brief",
+      "default_agents": [
+        "finance-lead",
+        "macro-researcher",
+        "sector-analyst"
+      ],
+      "department": "finance",
+      "escalation_path": [
+        "finance-lead",
+        "operations-producer",
+        "ceo"
+      ],
+      "handoff_chain": [
+        "macro-researcher",
+        "sector-analyst",
+        "finance-lead"
+      ],
+      "id": "finance-macro-brief",
+      "last_validated_at": "2026-04-27T05:17:58.817172+00:00",
+      "loop_id": "finance-company-risk-core-loop",
+      "operating_loops": [
+        "planning",
+        "analysis",
+        "risk_review",
+        "approval",
+        "audit",
+        "discover"
+      ],
+      "output": [
+        "macro_brief",
+        "scenario_matrix",
+        "invalidation_signals"
+      ],
+      "phase": "discover",
+      "provenance": {
+        "builder": "migration_adapter._legacy_seed_blueprint",
+        "company_id": "finance-company",
+        "compatibility_mode": "legacy_department_seed",
+        "generated_at_utc": "2026-04-27T05:17:58.817172+00:00",
+        "selected_family": "regulated_analysis_risk",
+        "source_department_id": "finance",
+        "source_id": "finance-provisional-seed",
+        "source_type": "local_reference_library",
+        "strategy": "search_then_adapt",
+        "strategy_inputs": {
+          "force_generate": false,
+          "local_reference_ids": [
+            "finance-provisional-seed"
+          ],
+          "prefer_online": false,
+          "reference_ids": [
+            "finance-provisional-seed"
+          ],
+          "remote_reference_ids": [],
+          "require_online": false,
+          "selected_family": "regulated_analysis_risk"
+        },
+        "strategy_rationale": [
+          "A compatible local reference seed exists, so reuse it first and adapt it into company-scoped skills."
+        ]
+      },
+      "readiness": "ready",
+      "selected_family": "regulated_analysis_risk",
+      "source_id": "finance-provisional-seed",
+      "source_skill_id": "finance-macro-brief",
+      "source_type": "local_reference_library",
+      "stage_id": "planning",
+      "stage_order": 0,
+      "stage_required_artifacts": [
+        "thesis_cards"
+      ],
+      "stage_required_reviews": [
+        "model_validation"
+      ],
+      "strategy": "search_then_adapt",
+      "summary": "Produce macro regime view and scenario map.",
+      "tool_gate_id": "finance-macro-brief-tool-gate",
+      "tool_policy": {
+        "allow_degraded_tools": true,
+        "allowed_tool_ids": [
+          "finance-company-market-data",
+          "finance-company-news-search",
+          "finance-company-spreadsheet-sql",
+          "finance-company-browser-docs"
+        ],
+        "execution_mode": "best_effort",
+        "prohibited_tool_capabilities": [],
+        "prohibited_tool_ids": [],
+        "required_tool_capabilities": [],
+        "required_tool_ids": []
+      },
+      "validation_status": "validated"
+    },
+    {
+      "acceptance_checks": [
+        "thesis_clarity",
+        "catalyst_definition",
+        "risk_reward_ratio"
+      ],
+      "command": "/finance-thesis-lab",
+      "default_agents": [
+        "finance-lead",
+        "sector-analyst",
+        "portfolio-manager"
+      ],
+      "department": "finance",
+      "escalation_path": [
+        "finance-lead",
+        "operations-producer",
+        "ceo"
+      ],
+      "handoff_chain": [
+        "sector-analyst",
+        "portfolio-manager",
+        "model-validator"
+      ],
+      "id": "finance-thesis-lab",
+      "last_validated_at": "2026-04-27T05:17:58.817172+00:00",
+      "loop_id": "finance-company-risk-core-loop",
+      "operating_loops": [
+        "planning",
+        "analysis",
+        "risk_review",
+        "approval",
+        "audit",
+        "discover",
+        "design"
+      ],
+      "output": [
+        "thesis_cards",
+        "catalyst_timeline",
+        "stop_conditions"
+      ],
+      "phase": "design",
+      "provenance": {
+        "builder": "migration_adapter._legacy_seed_blueprint",
+        "company_id": "finance-company",
+        "compatibility_mode": "legacy_department_seed",
+        "generated_at_utc": "2026-04-27T05:17:58.817172+00:00",
+        "selected_family": "regulated_analysis_risk",
+        "source_department_id": "finance",
+        "source_id": "finance-provisional-seed",
+        "source_type": "local_reference_library",
+        "strategy": "search_then_adapt",
+        "strategy_inputs": {
+          "force_generate": false,
+          "local_reference_ids": [
+            "finance-provisional-seed"
+          ],
+          "prefer_online": false,
+          "reference_ids": [
+            "finance-provisional-seed"
+          ],
+          "remote_reference_ids": [],
+          "require_online": false,
+          "selected_family": "regulated_analysis_risk"
+        },
+        "strategy_rationale": [
+          "A compatible local reference seed exists, so reuse it first and adapt it into company-scoped skills."
+        ]
+      },
+      "readiness": "ready",
+      "selected_family": "regulated_analysis_risk",
+      "source_id": "finance-provisional-seed",
+      "source_skill_id": "finance-thesis-lab",
+      "source_type": "local_reference_library",
+      "stage_id": "analysis",
+      "stage_order": 1,
+      "stage_required_artifacts": [
+        "thesis_cards",
+        "stress_report"
+      ],
+      "stage_required_reviews": [
+        "model_validation",
+        "risk_review"
+      ],
+      "strategy": "search_then_adapt",
+      "summary": "Turn market observations into tradeable theses.",
+      "tool_gate_id": "finance-thesis-lab-tool-gate",
+      "tool_policy": {
+        "allow_degraded_tools": true,
+        "allowed_tool_ids": [
+          "finance-company-market-data",
+          "finance-company-news-search",
+          "finance-company-spreadsheet-sql",
+          "finance-company-browser-docs"
+        ],
+        "execution_mode": "best_effort",
+        "prohibited_tool_capabilities": [],
+        "prohibited_tool_ids": [],
+        "required_tool_capabilities": [],
+        "required_tool_ids": []
+      },
+      "validation_status": "validated"
+    },
+    {
+      "acceptance_checks": [
+        "signal_stability",
+        "overfit_controls",
+        "out_of_sample_results"
+      ],
+      "command": "/finance-factor-research",
+      "default_agents": [
+        "quant-analyst",
+        "model-validator",
+        "finance-lead"
+      ],
+      "department": "finance",
+      "escalation_path": [
+        "finance-lead",
+        "operations-producer",
+        "ceo"
+      ],
+      "handoff_chain": [
+        "quant-analyst",
+        "model-validator",
+        "finance-lead"
+      ],
+      "id": "finance-factor-research",
+      "last_validated_at": "2026-04-27T05:17:58.817172+00:00",
+      "loop_id": "finance-company-risk-core-loop",
+      "operating_loops": [
+        "planning",
+        "analysis",
+        "risk_review",
+        "approval",
+        "audit",
+        "discover",
+        "design"
+      ],
+      "output": [
+        "factor_report",
+        "robustness_tests",
+        "implementation_notes"
+      ],
+      "phase": "design",
+      "provenance": {
+        "builder": "migration_adapter._legacy_seed_blueprint",
+        "company_id": "finance-company",
+        "compatibility_mode": "legacy_department_seed",
+        "generated_at_utc": "2026-04-27T05:17:58.817172+00:00",
+        "selected_family": "regulated_analysis_risk",
+        "source_department_id": "finance",
+        "source_id": "finance-provisional-seed",
+        "source_type": "local_reference_library",
+        "strategy": "search_then_adapt",
+        "strategy_inputs": {
+          "force_generate": false,
+          "local_reference_ids": [
+            "finance-provisional-seed"
+          ],
+          "prefer_online": false,
+          "reference_ids": [
+            "finance-provisional-seed"
+          ],
+          "remote_reference_ids": [],
+          "require_online": false,
+          "selected_family": "regulated_analysis_risk"
+        },
+        "strategy_rationale": [
+          "A compatible local reference seed exists, so reuse it first and adapt it into company-scoped skills."
+        ]
+      },
+      "readiness": "ready",
+      "selected_family": "regulated_analysis_risk",
+      "source_id": "finance-provisional-seed",
+      "source_skill_id": "finance-factor-research",
+      "source_type": "local_reference_library",
+      "stage_id": "analysis",
+      "stage_order": 1,
+      "stage_required_artifacts": [
+        "thesis_cards",
+        "stress_report"
+      ],
+      "stage_required_reviews": [
+        "model_validation",
+        "risk_review"
+      ],
+      "strategy": "search_then_adapt",
+      "summary": "Evaluate factor signal quality and robustness.",
+      "tool_gate_id": "finance-factor-research-tool-gate",
+      "tool_policy": {
+        "allow_degraded_tools": true,
+        "allowed_tool_ids": [
+          "finance-company-market-data",
+          "finance-company-news-search",
+          "finance-company-spreadsheet-sql",
+          "finance-company-browser-docs"
+        ],
+        "execution_mode": "best_effort",
+        "prohibited_tool_capabilities": [],
+        "prohibited_tool_ids": [],
+        "required_tool_capabilities": [],
+        "required_tool_ids": []
+      },
+      "validation_status": "validated"
+    },
+    {
+      "acceptance_checks": [
+        "position_limits",
+        "liquidity_checks",
+        "diversification_targets"
+      ],
+      "command": "/finance-portfolio-construction",
+      "default_agents": [
+        "portfolio-manager",
+        "quant-analyst",
+        "risk-controller"
+      ],
+      "department": "finance",
+      "escalation_path": [
+        "finance-lead",
+        "operations-producer",
+        "ceo"
+      ],
+      "handoff_chain": [
+        "quant-analyst",
+        "risk-controller",
+        "portfolio-manager"
+      ],
+      "id": "finance-portfolio-construction",
+      "last_validated_at": "2026-04-27T05:17:58.817172+00:00",
+      "loop_id": "finance-company-risk-core-loop",
+      "operating_loops": [
+        "planning",
+        "analysis",
+        "risk_review",
+        "approval",
+        "audit",
+        "discover",
+        "design",
+        "build"
+      ],
+      "output": [
+        "portfolio_blueprint",
+        "constraint_matrix",
+        "sizing_rules"
+      ],
+      "phase": "build",
+      "provenance": {
+        "builder": "migration_adapter._legacy_seed_blueprint",
+        "company_id": "finance-company",
+        "compatibility_mode": "legacy_department_seed",
+        "generated_at_utc": "2026-04-27T05:17:58.817172+00:00",
+        "selected_family": "regulated_analysis_risk",
+        "source_department_id": "finance",
+        "source_id": "finance-provisional-seed",
+        "source_type": "local_reference_library",
+        "strategy": "search_then_adapt",
+        "strategy_inputs": {
+          "force_generate": false,
+          "local_reference_ids": [
+            "finance-provisional-seed"
+          ],
+          "prefer_online": false,
+          "reference_ids": [
+            "finance-provisional-seed"
+          ],
+          "remote_reference_ids": [],
+          "require_online": false,
+          "selected_family": "regulated_analysis_risk"
+        },
+        "strategy_rationale": [
+          "A compatible local reference seed exists, so reuse it first and adapt it into company-scoped skills."
+        ]
+      },
+      "readiness": "ready",
+      "selected_family": "regulated_analysis_risk",
+      "source_id": "finance-provisional-seed",
+      "source_skill_id": "finance-portfolio-construction",
+      "source_type": "local_reference_library",
+      "stage_id": "analysis",
+      "stage_order": 1,
+      "stage_required_artifacts": [
+        "thesis_cards",
+        "stress_report"
+      ],
+      "stage_required_reviews": [
+        "model_validation",
+        "risk_review"
+      ],
+      "strategy": "search_then_adapt",
+      "summary": "Build portfolio under risk and liquidity constraints.",
+      "tool_gate_id": "finance-portfolio-construction-tool-gate",
+      "tool_policy": {
+        "allow_degraded_tools": false,
+        "allowed_tool_ids": [
+          "finance-company-spreadsheet-sql"
+        ],
+        "execution_mode": "best_effort",
+        "prohibited_tool_capabilities": [],
+        "prohibited_tool_ids": [],
+        "required_tool_capabilities": [],
+        "required_tool_ids": []
+      },
+      "validation_status": "validated"
+    },
+    {
+      "acceptance_checks": [
+        "stress_loss_bounds",
+        "kill_switch_readiness",
+        "communication_plan"
+      ],
+      "command": "/finance-risk-war-room",
+      "default_agents": [
+        "risk-controller",
+        "portfolio-manager",
+        "execution-trader"
+      ],
+      "department": "finance",
+      "escalation_path": [
+        "finance-lead",
+        "operations-producer",
+        "ceo"
+      ],
+      "handoff_chain": [
+        "risk-controller",
+        "execution-trader",
+        "finance-lead"
+      ],
+      "id": "finance-risk-war-room",
+      "last_validated_at": "2026-04-27T05:17:58.817172+00:00",
+      "loop_id": "finance-company-risk-core-loop",
+      "operating_loops": [
+        "planning",
+        "analysis",
+        "risk_review",
+        "approval",
+        "audit",
+        "discover",
+        "design",
+        "build",
+        "validate"
+      ],
+      "output": [
+        "stress_report",
+        "trigger_thresholds",
+        "emergency_protocol"
+      ],
+      "phase": "validate",
+      "provenance": {
+        "builder": "migration_adapter._legacy_seed_blueprint",
+        "company_id": "finance-company",
+        "compatibility_mode": "legacy_department_seed",
+        "generated_at_utc": "2026-04-27T05:17:58.817172+00:00",
+        "selected_family": "regulated_analysis_risk",
+        "source_department_id": "finance",
+        "source_id": "finance-provisional-seed",
+        "source_type": "local_reference_library",
+        "strategy": "search_then_adapt",
+        "strategy_inputs": {
+          "force_generate": false,
+          "local_reference_ids": [
+            "finance-provisional-seed"
+          ],
+          "prefer_online": false,
+          "reference_ids": [
+            "finance-provisional-seed"
+          ],
+          "remote_reference_ids": [],
+          "require_online": false,
+          "selected_family": "regulated_analysis_risk"
+        },
+        "strategy_rationale": [
+          "A compatible local reference seed exists, so reuse it first and adapt it into company-scoped skills."
+        ]
+      },
+      "readiness": "ready",
+      "selected_family": "regulated_analysis_risk",
+      "source_id": "finance-provisional-seed",
+      "source_skill_id": "finance-risk-war-room",
+      "source_type": "local_reference_library",
+      "stage_id": "risk_review",
+      "stage_order": 2,
+      "stage_required_artifacts": [
+        "stress_report",
+        "compliance_report"
+      ],
+      "stage_required_reviews": [
+        "risk_review",
+        "compliance_review"
+      ],
+      "strategy": "search_then_adapt",
+      "summary": "Run stress scenarios and emergency response drills.",
+      "tool_gate_id": "finance-risk-war-room-tool-gate",
+      "tool_policy": {
+        "allow_degraded_tools": false,
+        "allowed_tool_ids": [
+          "finance-company-spreadsheet-sql"
+        ],
+        "execution_mode": "best_effort",
+        "prohibited_tool_capabilities": [],
+        "prohibited_tool_ids": [],
+        "required_tool_capabilities": [],
+        "required_tool_ids": []
+      },
+      "validation_status": "validated"
+    },
+    {
+      "acceptance_checks": [
+        "policy_alignment",
+        "audit_trail",
+        "exception_register"
+      ],
+      "command": "/finance-compliance-check",
+      "default_agents": [
+        "compliance-officer",
+        "finance-lead",
+        "model-validator"
+      ],
+      "department": "finance",
+      "escalation_path": [
+        "finance-lead",
+        "operations-producer",
+        "ceo"
+      ],
+      "handoff_chain": [
+        "compliance-officer",
+        "model-validator",
+        "finance-lead"
+      ],
+      "id": "finance-compliance-check",
+      "last_validated_at": "2026-04-27T05:17:58.817172+00:00",
+      "loop_id": "finance-company-risk-core-loop",
+      "operating_loops": [
+        "planning",
+        "analysis",
+        "risk_review",
+        "approval",
+        "audit",
+        "discover",
+        "design",
+        "build",
+        "validate"
+      ],
+      "output": [
+        "compliance_report",
+        "exception_log",
+        "remediation_plan"
+      ],
+      "phase": "validate",
+      "provenance": {
+        "builder": "migration_adapter._legacy_seed_blueprint",
+        "company_id": "finance-company",
+        "compatibility_mode": "legacy_department_seed",
+        "generated_at_utc": "2026-04-27T05:17:58.817172+00:00",
+        "selected_family": "regulated_analysis_risk",
+        "source_department_id": "finance",
+        "source_id": "finance-provisional-seed",
+        "source_type": "local_reference_library",
+        "strategy": "search_then_adapt",
+        "strategy_inputs": {
+          "force_generate": false,
+          "local_reference_ids": [
+            "finance-provisional-seed"
+          ],
+          "prefer_online": false,
+          "reference_ids": [
+            "finance-provisional-seed"
+          ],
+          "remote_reference_ids": [],
+          "require_online": false,
+          "selected_family": "regulated_analysis_risk"
+        },
+        "strategy_rationale": [
+          "A compatible local reference seed exists, so reuse it first and adapt it into company-scoped skills."
+        ]
+      },
+      "readiness": "ready",
+      "selected_family": "regulated_analysis_risk",
+      "source_id": "finance-provisional-seed",
+      "source_skill_id": "finance-compliance-check",
+      "source_type": "local_reference_library",
+      "stage_id": "risk_review",
+      "stage_order": 2,
+      "stage_required_artifacts": [
+        "stress_report",
+        "compliance_report"
+      ],
+      "stage_required_reviews": [
+        "risk_review",
+        "compliance_review"
+      ],
+      "strategy": "search_then_adapt",
+      "summary": "Verify strategy and execution against compliance controls.",
+      "tool_gate_id": "finance-compliance-check-tool-gate",
+      "tool_policy": {
+        "allow_degraded_tools": false,
+        "allowed_tool_ids": [
+          "finance-company-spreadsheet-sql"
+        ],
+        "execution_mode": "best_effort",
+        "prohibited_tool_capabilities": [],
+        "prohibited_tool_ids": [],
+        "required_tool_capabilities": [],
+        "required_tool_ids": []
+      },
+      "validation_status": "validated"
+    },
+    {
+      "acceptance_checks": [
+        "slippage_limits",
+        "venue_rules",
+        "contingency_paths"
+      ],
+      "command": "/finance-execution-plan",
+      "default_agents": [
+        "execution-trader",
+        "portfolio-manager",
+        "risk-controller"
+      ],
+      "department": "finance",
+      "escalation_path": [
+        "finance-lead",
+        "operations-producer",
+        "ceo"
+      ],
+      "handoff_chain": [
+        "portfolio-manager",
+        "execution-trader",
+        "risk-controller"
+      ],
+      "id": "finance-execution-plan",
+      "last_validated_at": "2026-04-27T05:17:58.817172+00:00",
+      "loop_id": "finance-company-risk-core-loop",
+      "operating_loops": [
+        "planning",
+        "analysis",
+        "risk_review",
+        "approval",
+        "audit",
+        "discover",
+        "design",
+        "build",
+        "validate",
+        "operate"
+      ],
+      "output": [
+        "execution_plan",
+        "routing_rules",
+        "contingency_actions"
+      ],
+      "phase": "operate",
+      "provenance": {
+        "builder": "migration_adapter._legacy_seed_blueprint",
+        "company_id": "finance-company",
+        "compatibility_mode": "legacy_department_seed",
+        "generated_at_utc": "2026-04-27T05:17:58.817172+00:00",
+        "selected_family": "regulated_analysis_risk",
+        "source_department_id": "finance",
+        "source_id": "finance-provisional-seed",
+        "source_type": "local_reference_library",
+        "strategy": "search_then_adapt",
+        "strategy_inputs": {
+          "force_generate": false,
+          "local_reference_ids": [
+            "finance-provisional-seed"
+          ],
+          "prefer_online": false,
+          "reference_ids": [
+            "finance-provisional-seed"
+          ],
+          "remote_reference_ids": [],
+          "require_online": false,
+          "selected_family": "regulated_analysis_risk"
+        },
+        "strategy_rationale": [
+          "A compatible local reference seed exists, so reuse it first and adapt it into company-scoped skills."
+        ]
+      },
+      "readiness": "ready",
+      "selected_family": "regulated_analysis_risk",
+      "source_id": "finance-provisional-seed",
+      "source_skill_id": "finance-execution-plan",
+      "source_type": "local_reference_library",
+      "stage_id": "approval",
+      "stage_order": 3,
+      "stage_required_artifacts": [
+        "compliance_report"
+      ],
+      "stage_required_reviews": [
+        "compliance_review"
+      ],
+      "strategy": "search_then_adapt",
+      "summary": "Translate strategy into execution schedule and routing.",
+      "tool_gate_id": "finance-execution-plan-tool-gate",
+      "tool_policy": {
+        "allow_degraded_tools": false,
+        "allowed_tool_ids": [
+          "finance-company-spreadsheet-sql"
+        ],
+        "execution_mode": "best_effort",
+        "prohibited_tool_capabilities": [],
+        "prohibited_tool_ids": [],
+        "required_tool_capabilities": [],
+        "required_tool_ids": []
+      },
+      "validation_status": "validated"
+    },
+    {
+      "acceptance_checks": [
+        "attribution_breakdown",
+        "error_budget",
+        "process_updates"
+      ],
+      "command": "/finance-performance-attribution",
+      "default_agents": [
+        "finance-lead",
+        "quant-analyst",
+        "model-validator"
+      ],
+      "department": "finance",
+      "escalation_path": [
+        "finance-lead",
+        "operations-producer",
+        "ceo"
+      ],
+      "handoff_chain": [
+        "quant-analyst",
+        "model-validator",
+        "finance-lead"
+      ],
+      "id": "finance-performance-attribution",
+      "last_validated_at": "2026-04-27T05:17:58.817172+00:00",
+      "loop_id": "finance-company-risk-core-loop",
+      "operating_loops": [
+        "planning",
+        "analysis",
+        "risk_review",
+        "approval",
+        "audit",
+        "discover",
+        "design",
+        "build",
+        "validate",
+        "operate",
+        "improve"
+      ],
+      "output": [
+        "attribution_report",
+        "edge_drivers",
+        "process_changes"
+      ],
+      "phase": "improve",
+      "provenance": {
+        "builder": "migration_adapter._legacy_seed_blueprint",
+        "company_id": "finance-company",
+        "compatibility_mode": "legacy_department_seed",
+        "generated_at_utc": "2026-04-27T05:17:58.817172+00:00",
+        "selected_family": "regulated_analysis_risk",
+        "source_department_id": "finance",
+        "source_id": "finance-provisional-seed",
+        "source_type": "local_reference_library",
+        "strategy": "search_then_adapt",
+        "strategy_inputs": {
+          "force_generate": false,
+          "local_reference_ids": [
+            "finance-provisional-seed"
+          ],
+          "prefer_online": false,
+          "reference_ids": [
+            "finance-provisional-seed"
+          ],
+          "remote_reference_ids": [],
+          "require_online": false,
+          "selected_family": "regulated_analysis_risk"
+        },
+        "strategy_rationale": [
+          "A compatible local reference seed exists, so reuse it first and adapt it into company-scoped skills."
+        ]
+      },
+      "readiness": "ready",
+      "selected_family": "regulated_analysis_risk",
+      "source_id": "finance-provisional-seed",
+      "source_skill_id": "finance-performance-attribution",
+      "source_type": "local_reference_library",
+      "stage_id": "audit",
+      "stage_order": 4,
+      "stage_required_artifacts": [
+        "thesis_cards",
+        "compliance_report"
+      ],
+      "stage_required_reviews": [
+        "risk_review",
+        "compliance_review",
+        "model_validation"
+      ],
+      "strategy": "search_then_adapt",
+      "summary": "Attribute pnl and identify repeatable edge drivers.",
+      "tool_gate_id": "finance-performance-attribution-tool-gate",
+      "tool_policy": {
+        "allow_degraded_tools": true,
+        "allowed_tool_ids": [
+          "finance-company-news-search",
+          "finance-company-spreadsheet-sql",
+          "finance-company-browser-docs"
+        ],
+        "execution_mode": "best_effort",
+        "prohibited_tool_capabilities": [],
+        "prohibited_tool_ids": [],
+        "required_tool_capabilities": [],
+        "required_tool_ids": []
+      },
+      "validation_status": "validated"
+    }
+  ]
+}

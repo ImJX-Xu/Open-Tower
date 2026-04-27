@@ -1,0 +1,825 @@
+{
+  "skills": [
+    {
+      "acceptance_checks": [
+        "concept_clarity",
+        "scope_bounds",
+        "prototype_hypothesis"
+      ],
+      "command": "/game-concept-lab",
+      "default_agents": [
+        "game-lead",
+        "game-design-analyst",
+        "game-producer"
+      ],
+      "department": "game",
+      "escalation_path": [
+        "game-lead",
+        "operations-producer",
+        "ceo"
+      ],
+      "handoff_chain": [
+        "game-design-analyst",
+        "game-lead",
+        "game-producer"
+      ],
+      "id": "game-concept-lab",
+      "last_validated_at": "2026-04-27T05:17:58.811233+00:00",
+      "loop_id": "game-company-product-core-loop",
+      "operating_loops": [
+        "backlog",
+        "build",
+        "qa",
+        "telemetry",
+        "polish",
+        "discover"
+      ],
+      "output": [
+        "concept_brief",
+        "scope_tiers",
+        "prototype_hypothesis"
+      ],
+      "phase": "discover",
+      "provenance": {
+        "builder": "migration_adapter._legacy_seed_blueprint",
+        "company_id": "game-company",
+        "compatibility_mode": "legacy_department_seed",
+        "generated_at_utc": "2026-04-27T05:17:58.811233+00:00",
+        "selected_family": "interactive_product_studio",
+        "source_department_id": "game",
+        "source_id": "game-provisional-seed",
+        "source_type": "local_reference_library",
+        "strategy": "search_then_adapt",
+        "strategy_inputs": {
+          "force_generate": false,
+          "local_reference_ids": [
+            "game-provisional-seed"
+          ],
+          "prefer_online": false,
+          "reference_ids": [
+            "game-provisional-seed"
+          ],
+          "remote_reference_ids": [],
+          "require_online": false,
+          "selected_family": "interactive_product_studio"
+        },
+        "strategy_rationale": [
+          "A compatible local reference seed exists, so reuse it first and adapt it into company-scoped skills."
+        ]
+      },
+      "readiness": "ready",
+      "selected_family": "interactive_product_studio",
+      "source_id": "game-provisional-seed",
+      "source_skill_id": "game-concept-lab",
+      "source_type": "local_reference_library",
+      "stage_id": "backlog",
+      "stage_order": 0,
+      "stage_required_artifacts": [
+        "loop_spec",
+        "qa_report",
+        "telemetry_plan"
+      ],
+      "stage_required_reviews": [
+        "design_review",
+        "qa_review"
+      ],
+      "strategy": "search_then_adapt",
+      "summary": "Validate game concept, player fantasy, and scope envelope.",
+      "tool_gate_id": "game-concept-lab-tool-gate",
+      "tool_policy": {
+        "allow_degraded_tools": true,
+        "allowed_tool_ids": [
+          "game-company-filesystem",
+          "game-company-grep",
+          "game-company-git"
+        ],
+        "execution_mode": "best_effort",
+        "prohibited_tool_capabilities": [],
+        "prohibited_tool_ids": [],
+        "required_tool_capabilities": [],
+        "required_tool_ids": []
+      },
+      "validation_status": "validated"
+    },
+    {
+      "acceptance_checks": [
+        "loop_clarity",
+        "implementation_feasibility",
+        "qa_coverage"
+      ],
+      "command": "/game-core-loop-spec",
+      "default_agents": [
+        "game-lead",
+        "game-systems-architect",
+        "gameplay-programmer"
+      ],
+      "department": "game",
+      "escalation_path": [
+        "game-lead",
+        "operations-producer",
+        "ceo"
+      ],
+      "handoff_chain": [
+        "game-systems-architect",
+        "gameplay-programmer",
+        "game-qa-lead"
+      ],
+      "id": "game-core-loop-spec",
+      "last_validated_at": "2026-04-27T05:17:58.811233+00:00",
+      "loop_id": "game-company-product-core-loop",
+      "operating_loops": [
+        "backlog",
+        "build",
+        "qa",
+        "telemetry",
+        "polish",
+        "discover",
+        "design"
+      ],
+      "output": [
+        "loop_spec",
+        "event_contracts",
+        "test_scenarios"
+      ],
+      "phase": "design",
+      "provenance": {
+        "builder": "migration_adapter._legacy_seed_blueprint",
+        "company_id": "game-company",
+        "compatibility_mode": "legacy_department_seed",
+        "generated_at_utc": "2026-04-27T05:17:58.811233+00:00",
+        "selected_family": "interactive_product_studio",
+        "source_department_id": "game",
+        "source_id": "game-provisional-seed",
+        "source_type": "local_reference_library",
+        "strategy": "search_then_adapt",
+        "strategy_inputs": {
+          "force_generate": false,
+          "local_reference_ids": [
+            "game-provisional-seed"
+          ],
+          "prefer_online": false,
+          "reference_ids": [
+            "game-provisional-seed"
+          ],
+          "remote_reference_ids": [],
+          "require_online": false,
+          "selected_family": "interactive_product_studio"
+        },
+        "strategy_rationale": [
+          "A compatible local reference seed exists, so reuse it first and adapt it into company-scoped skills."
+        ]
+      },
+      "readiness": "ready",
+      "selected_family": "interactive_product_studio",
+      "source_id": "game-provisional-seed",
+      "source_skill_id": "game-core-loop-spec",
+      "source_type": "local_reference_library",
+      "stage_id": "backlog",
+      "stage_order": 0,
+      "stage_required_artifacts": [
+        "loop_spec",
+        "qa_report",
+        "telemetry_plan"
+      ],
+      "stage_required_reviews": [
+        "design_review",
+        "qa_review"
+      ],
+      "strategy": "search_then_adapt",
+      "summary": "Specify micro and macro gameplay loops and measurable outcomes.",
+      "tool_gate_id": "game-core-loop-spec-tool-gate",
+      "tool_policy": {
+        "allow_degraded_tools": true,
+        "allowed_tool_ids": [
+          "game-company-filesystem",
+          "game-company-edit",
+          "game-company-grep",
+          "game-company-git"
+        ],
+        "execution_mode": "best_effort",
+        "prohibited_tool_capabilities": [],
+        "prohibited_tool_ids": [],
+        "required_tool_capabilities": [],
+        "required_tool_ids": []
+      },
+      "validation_status": "validated"
+    },
+    {
+      "acceptance_checks": [
+        "tuning_knobs_defined",
+        "edge_cases_documented",
+        "telemetry_plan"
+      ],
+      "command": "/game-system-balance",
+      "default_agents": [
+        "game-economy-designer",
+        "game-design-analyst",
+        "game-lead"
+      ],
+      "department": "game",
+      "escalation_path": [
+        "game-lead",
+        "operations-producer",
+        "ceo"
+      ],
+      "handoff_chain": [
+        "game-economy-designer",
+        "game-telemetry-analyst",
+        "game-lead"
+      ],
+      "id": "game-system-balance",
+      "last_validated_at": "2026-04-27T05:17:58.811233+00:00",
+      "loop_id": "game-company-product-core-loop",
+      "operating_loops": [
+        "backlog",
+        "build",
+        "qa",
+        "telemetry",
+        "polish",
+        "discover",
+        "design"
+      ],
+      "output": [
+        "balance_sheet",
+        "tuning_ranges",
+        "exploitation_risks"
+      ],
+      "phase": "design",
+      "provenance": {
+        "builder": "migration_adapter._legacy_seed_blueprint",
+        "company_id": "game-company",
+        "compatibility_mode": "legacy_department_seed",
+        "generated_at_utc": "2026-04-27T05:17:58.811233+00:00",
+        "selected_family": "interactive_product_studio",
+        "source_department_id": "game",
+        "source_id": "game-provisional-seed",
+        "source_type": "local_reference_library",
+        "strategy": "search_then_adapt",
+        "strategy_inputs": {
+          "force_generate": false,
+          "local_reference_ids": [
+            "game-provisional-seed"
+          ],
+          "prefer_online": false,
+          "reference_ids": [
+            "game-provisional-seed"
+          ],
+          "remote_reference_ids": [],
+          "require_online": false,
+          "selected_family": "interactive_product_studio"
+        },
+        "strategy_rationale": [
+          "A compatible local reference seed exists, so reuse it first and adapt it into company-scoped skills."
+        ]
+      },
+      "readiness": "ready",
+      "selected_family": "interactive_product_studio",
+      "source_id": "game-provisional-seed",
+      "source_skill_id": "game-system-balance",
+      "source_type": "local_reference_library",
+      "stage_id": "backlog",
+      "stage_order": 0,
+      "stage_required_artifacts": [
+        "loop_spec",
+        "qa_report",
+        "telemetry_plan"
+      ],
+      "stage_required_reviews": [
+        "design_review",
+        "qa_review"
+      ],
+      "strategy": "search_then_adapt",
+      "summary": "Build balance model and tuning knobs for core systems.",
+      "tool_gate_id": "game-system-balance-tool-gate",
+      "tool_policy": {
+        "allow_degraded_tools": true,
+        "allowed_tool_ids": [
+          "game-company-filesystem",
+          "game-company-edit",
+          "game-company-grep",
+          "game-company-git"
+        ],
+        "execution_mode": "best_effort",
+        "prohibited_tool_capabilities": [],
+        "prohibited_tool_ids": [],
+        "required_tool_capabilities": [],
+        "required_tool_ids": []
+      },
+      "validation_status": "validated"
+    },
+    {
+      "acceptance_checks": [
+        "pipeline_dependencies",
+        "ownership_split",
+        "delivery_dates"
+      ],
+      "command": "/game-content-pipeline",
+      "default_agents": [
+        "game-producer",
+        "game-content-designer",
+        "gameplay-programmer"
+      ],
+      "department": "game",
+      "escalation_path": [
+        "game-lead",
+        "operations-producer",
+        "ceo"
+      ],
+      "handoff_chain": [
+        "game-content-designer",
+        "gameplay-programmer",
+        "game-qa-lead"
+      ],
+      "id": "game-content-pipeline",
+      "last_validated_at": "2026-04-27T05:17:58.811233+00:00",
+      "loop_id": "game-company-product-core-loop",
+      "operating_loops": [
+        "backlog",
+        "build",
+        "qa",
+        "telemetry",
+        "polish",
+        "discover",
+        "design"
+      ],
+      "output": [
+        "pipeline_board",
+        "dependency_graph",
+        "risk_register"
+      ],
+      "phase": "build",
+      "provenance": {
+        "builder": "migration_adapter._legacy_seed_blueprint",
+        "company_id": "game-company",
+        "compatibility_mode": "legacy_department_seed",
+        "generated_at_utc": "2026-04-27T05:17:58.811233+00:00",
+        "selected_family": "interactive_product_studio",
+        "source_department_id": "game",
+        "source_id": "game-provisional-seed",
+        "source_type": "local_reference_library",
+        "strategy": "search_then_adapt",
+        "strategy_inputs": {
+          "force_generate": false,
+          "local_reference_ids": [
+            "game-provisional-seed"
+          ],
+          "prefer_online": false,
+          "reference_ids": [
+            "game-provisional-seed"
+          ],
+          "remote_reference_ids": [],
+          "require_online": false,
+          "selected_family": "interactive_product_studio"
+        },
+        "strategy_rationale": [
+          "A compatible local reference seed exists, so reuse it first and adapt it into company-scoped skills."
+        ]
+      },
+      "readiness": "ready",
+      "selected_family": "interactive_product_studio",
+      "source_id": "game-provisional-seed",
+      "source_skill_id": "game-content-pipeline",
+      "source_type": "local_reference_library",
+      "stage_id": "build",
+      "stage_order": 1,
+      "stage_required_artifacts": [
+        "loop_spec",
+        "qa_report"
+      ],
+      "stage_required_reviews": [
+        "design_review"
+      ],
+      "strategy": "search_then_adapt",
+      "summary": "Plan asset and feature production flow for sprint delivery.",
+      "tool_gate_id": "game-content-pipeline-tool-gate",
+      "tool_policy": {
+        "allow_degraded_tools": false,
+        "allowed_tool_ids": [
+          "game-company-filesystem",
+          "game-company-edit",
+          "game-company-shell-test-build",
+          "game-company-git"
+        ],
+        "execution_mode": "required",
+        "prohibited_tool_capabilities": [],
+        "prohibited_tool_ids": [],
+        "required_tool_capabilities": [],
+        "required_tool_ids": [
+          "game-company-filesystem",
+          "game-company-git"
+        ]
+      },
+      "validation_status": "validated"
+    },
+    {
+      "acceptance_checks": [
+        "economy_health",
+        "retention_impact",
+        "exploit_controls"
+      ],
+      "command": "/game-economy-tuning",
+      "default_agents": [
+        "game-economy-designer",
+        "game-telemetry-analyst",
+        "game-lead"
+      ],
+      "department": "game",
+      "escalation_path": [
+        "game-lead",
+        "operations-producer",
+        "ceo"
+      ],
+      "handoff_chain": [
+        "game-telemetry-analyst",
+        "game-economy-designer",
+        "game-lead"
+      ],
+      "id": "game-economy-tuning",
+      "last_validated_at": "2026-04-27T05:17:58.811233+00:00",
+      "loop_id": "game-company-product-core-loop",
+      "operating_loops": [
+        "backlog",
+        "build",
+        "qa",
+        "telemetry",
+        "polish",
+        "discover",
+        "design",
+        "validate"
+      ],
+      "output": [
+        "economy_report",
+        "tuning_actions",
+        "rollback_plan"
+      ],
+      "phase": "validate",
+      "provenance": {
+        "builder": "migration_adapter._legacy_seed_blueprint",
+        "company_id": "game-company",
+        "compatibility_mode": "legacy_department_seed",
+        "generated_at_utc": "2026-04-27T05:17:58.811233+00:00",
+        "selected_family": "interactive_product_studio",
+        "source_department_id": "game",
+        "source_id": "game-provisional-seed",
+        "source_type": "local_reference_library",
+        "strategy": "search_then_adapt",
+        "strategy_inputs": {
+          "force_generate": false,
+          "local_reference_ids": [
+            "game-provisional-seed"
+          ],
+          "prefer_online": false,
+          "reference_ids": [
+            "game-provisional-seed"
+          ],
+          "remote_reference_ids": [],
+          "require_online": false,
+          "selected_family": "interactive_product_studio"
+        },
+        "strategy_rationale": [
+          "A compatible local reference seed exists, so reuse it first and adapt it into company-scoped skills."
+        ]
+      },
+      "readiness": "ready",
+      "selected_family": "interactive_product_studio",
+      "source_id": "game-provisional-seed",
+      "source_skill_id": "game-economy-tuning",
+      "source_type": "local_reference_library",
+      "stage_id": "qa",
+      "stage_order": 2,
+      "stage_required_artifacts": [
+        "qa_report"
+      ],
+      "stage_required_reviews": [
+        "qa_review"
+      ],
+      "strategy": "search_then_adapt",
+      "summary": "Tune sinks and faucets with telemetry checkpoints.",
+      "tool_gate_id": "game-economy-tuning-tool-gate",
+      "tool_policy": {
+        "allow_degraded_tools": false,
+        "allowed_tool_ids": [
+          "game-company-shell-test-build",
+          "game-company-git"
+        ],
+        "execution_mode": "required",
+        "prohibited_tool_capabilities": [],
+        "prohibited_tool_ids": [],
+        "required_tool_capabilities": [],
+        "required_tool_ids": [
+          "game-company-git"
+        ]
+      },
+      "validation_status": "validated"
+    },
+    {
+      "acceptance_checks": [
+        "critical_bug_count",
+        "perf_budget",
+        "rollback_prepared"
+      ],
+      "command": "/game-release-readiness",
+      "default_agents": [
+        "game-qa-lead",
+        "gameplay-programmer",
+        "game-producer",
+        "game-lead"
+      ],
+      "department": "game",
+      "escalation_path": [
+        "game-lead",
+        "operations-producer",
+        "ceo"
+      ],
+      "handoff_chain": [
+        "game-qa-lead",
+        "game-producer",
+        "game-lead"
+      ],
+      "id": "game-release-readiness",
+      "last_validated_at": "2026-04-27T05:17:58.811233+00:00",
+      "loop_id": "game-company-product-core-loop",
+      "operating_loops": [
+        "backlog",
+        "build",
+        "qa",
+        "telemetry",
+        "polish",
+        "discover",
+        "design",
+        "validate"
+      ],
+      "output": [
+        "release_gate_report",
+        "blocking_defects",
+        "launch_decision"
+      ],
+      "phase": "validate",
+      "provenance": {
+        "builder": "migration_adapter._legacy_seed_blueprint",
+        "company_id": "game-company",
+        "compatibility_mode": "legacy_department_seed",
+        "generated_at_utc": "2026-04-27T05:17:58.811233+00:00",
+        "selected_family": "interactive_product_studio",
+        "source_department_id": "game",
+        "source_id": "game-provisional-seed",
+        "source_type": "local_reference_library",
+        "strategy": "search_then_adapt",
+        "strategy_inputs": {
+          "force_generate": false,
+          "local_reference_ids": [
+            "game-provisional-seed"
+          ],
+          "prefer_online": false,
+          "reference_ids": [
+            "game-provisional-seed"
+          ],
+          "remote_reference_ids": [],
+          "require_online": false,
+          "selected_family": "interactive_product_studio"
+        },
+        "strategy_rationale": [
+          "A compatible local reference seed exists, so reuse it first and adapt it into company-scoped skills."
+        ]
+      },
+      "readiness": "ready",
+      "selected_family": "interactive_product_studio",
+      "source_id": "game-provisional-seed",
+      "source_skill_id": "game-release-readiness",
+      "source_type": "local_reference_library",
+      "stage_id": "qa",
+      "stage_order": 2,
+      "stage_required_artifacts": [
+        "qa_report"
+      ],
+      "stage_required_reviews": [
+        "qa_review"
+      ],
+      "strategy": "search_then_adapt",
+      "summary": "Execute release gate with defect and performance criteria.",
+      "tool_gate_id": "game-release-readiness-tool-gate",
+      "tool_policy": {
+        "allow_degraded_tools": false,
+        "allowed_tool_ids": [
+          "game-company-shell-test-build",
+          "game-company-git"
+        ],
+        "execution_mode": "required",
+        "prohibited_tool_capabilities": [],
+        "prohibited_tool_ids": [],
+        "required_tool_capabilities": [],
+        "required_tool_ids": [
+          "game-company-git"
+        ]
+      },
+      "validation_status": "validated"
+    },
+    {
+      "acceptance_checks": [
+        "event_plan",
+        "kpi_targets",
+        "incident_response"
+      ],
+      "command": "/game-liveops-cycle",
+      "default_agents": [
+        "game-producer",
+        "game-telemetry-analyst",
+        "game-content-designer"
+      ],
+      "department": "game",
+      "escalation_path": [
+        "game-lead",
+        "operations-producer",
+        "ceo"
+      ],
+      "handoff_chain": [
+        "game-telemetry-analyst",
+        "game-content-designer",
+        "game-producer"
+      ],
+      "id": "game-liveops-cycle",
+      "last_validated_at": "2026-04-27T05:17:58.811233+00:00",
+      "loop_id": "game-company-product-core-loop",
+      "operating_loops": [
+        "backlog",
+        "build",
+        "qa",
+        "telemetry",
+        "polish",
+        "discover",
+        "design",
+        "validate",
+        "operate"
+      ],
+      "output": [
+        "liveops_calendar",
+        "kpi_targets",
+        "response_playbook"
+      ],
+      "phase": "operate",
+      "provenance": {
+        "builder": "migration_adapter._legacy_seed_blueprint",
+        "company_id": "game-company",
+        "compatibility_mode": "legacy_department_seed",
+        "generated_at_utc": "2026-04-27T05:17:58.811233+00:00",
+        "selected_family": "interactive_product_studio",
+        "source_department_id": "game",
+        "source_id": "game-provisional-seed",
+        "source_type": "local_reference_library",
+        "strategy": "search_then_adapt",
+        "strategy_inputs": {
+          "force_generate": false,
+          "local_reference_ids": [
+            "game-provisional-seed"
+          ],
+          "prefer_online": false,
+          "reference_ids": [
+            "game-provisional-seed"
+          ],
+          "remote_reference_ids": [],
+          "require_online": false,
+          "selected_family": "interactive_product_studio"
+        },
+        "strategy_rationale": [
+          "A compatible local reference seed exists, so reuse it first and adapt it into company-scoped skills."
+        ]
+      },
+      "readiness": "ready",
+      "selected_family": "interactive_product_studio",
+      "source_id": "game-provisional-seed",
+      "source_skill_id": "game-liveops-cycle",
+      "source_type": "local_reference_library",
+      "stage_id": "telemetry",
+      "stage_order": 3,
+      "stage_required_artifacts": [
+        "telemetry_plan"
+      ],
+      "stage_required_reviews": [
+        "qa_review"
+      ],
+      "strategy": "search_then_adapt",
+      "summary": "Run liveops planning with telemetry and content cadence.",
+      "tool_gate_id": "game-liveops-cycle-tool-gate",
+      "tool_policy": {
+        "allow_degraded_tools": false,
+        "allowed_tool_ids": [
+          "game-company-filesystem",
+          "game-company-shell-test-build"
+        ],
+        "execution_mode": "required",
+        "prohibited_tool_capabilities": [],
+        "prohibited_tool_ids": [],
+        "required_tool_capabilities": [],
+        "required_tool_ids": [
+          "game-company-filesystem"
+        ]
+      },
+      "validation_status": "validated"
+    },
+    {
+      "acceptance_checks": [
+        "root_cause_analysis",
+        "action_items",
+        "owner_assignment"
+      ],
+      "command": "/game-postmortem",
+      "default_agents": [
+        "game-lead",
+        "game-producer",
+        "game-qa-lead",
+        "game-telemetry-analyst"
+      ],
+      "department": "game",
+      "escalation_path": [
+        "game-lead",
+        "operations-producer",
+        "ceo"
+      ],
+      "handoff_chain": [
+        "game-qa-lead",
+        "game-telemetry-analyst",
+        "game-lead"
+      ],
+      "id": "game-postmortem",
+      "last_validated_at": "2026-04-27T05:17:58.811233+00:00",
+      "loop_id": "game-company-product-core-loop",
+      "operating_loops": [
+        "backlog",
+        "build",
+        "qa",
+        "telemetry",
+        "polish",
+        "discover",
+        "design",
+        "validate",
+        "operate",
+        "improve"
+      ],
+      "output": [
+        "postmortem_report",
+        "action_backlog",
+        "priority_changes"
+      ],
+      "phase": "improve",
+      "provenance": {
+        "builder": "migration_adapter._legacy_seed_blueprint",
+        "company_id": "game-company",
+        "compatibility_mode": "legacy_department_seed",
+        "generated_at_utc": "2026-04-27T05:17:58.811233+00:00",
+        "selected_family": "interactive_product_studio",
+        "source_department_id": "game",
+        "source_id": "game-provisional-seed",
+        "source_type": "local_reference_library",
+        "strategy": "search_then_adapt",
+        "strategy_inputs": {
+          "force_generate": false,
+          "local_reference_ids": [
+            "game-provisional-seed"
+          ],
+          "prefer_online": false,
+          "reference_ids": [
+            "game-provisional-seed"
+          ],
+          "remote_reference_ids": [],
+          "require_online": false,
+          "selected_family": "interactive_product_studio"
+        },
+        "strategy_rationale": [
+          "A compatible local reference seed exists, so reuse it first and adapt it into company-scoped skills."
+        ]
+      },
+      "readiness": "ready",
+      "selected_family": "interactive_product_studio",
+      "source_id": "game-provisional-seed",
+      "source_skill_id": "game-postmortem",
+      "source_type": "local_reference_library",
+      "stage_id": "polish",
+      "stage_order": 4,
+      "stage_required_artifacts": [
+        "qa_report",
+        "telemetry_plan"
+      ],
+      "stage_required_reviews": [
+        "design_review",
+        "qa_review"
+      ],
+      "strategy": "search_then_adapt",
+      "summary": "Run post-release review and improvement backlog.",
+      "tool_gate_id": "game-postmortem-tool-gate",
+      "tool_policy": {
+        "allow_degraded_tools": true,
+        "allowed_tool_ids": [
+          "game-company-filesystem",
+          "game-company-grep",
+          "game-company-git"
+        ],
+        "execution_mode": "best_effort",
+        "prohibited_tool_capabilities": [],
+        "prohibited_tool_ids": [],
+        "required_tool_capabilities": [],
+        "required_tool_ids": []
+      },
+      "validation_status": "validated"
+    }
+  ]
+}

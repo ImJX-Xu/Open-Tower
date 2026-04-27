@@ -1,0 +1,62 @@
+{
+  "tool_readiness": [
+    {
+      "discovery_candidate_id": "",
+      "last_validated_at": "2026-04-27T05:17:58.817554+00:00",
+      "missing_requirements": [
+        "missing_credential:market_data_api_key"
+      ],
+      "notes": [
+        "network_access=enabled"
+      ],
+      "provider_id": "",
+      "remote_probe_status": "",
+      "selected_family": "regulated_analysis_risk",
+      "status": "degraded",
+      "tool_id": "finance-company-market-data",
+      "validation_status": "warning"
+    },
+    {
+      "discovery_candidate_id": "",
+      "last_validated_at": "2026-04-27T05:17:58.817554+00:00",
+      "missing_requirements": [],
+      "notes": [
+        "network_access=enabled"
+      ],
+      "provider_id": "",
+      "remote_probe_status": "",
+      "selected_family": "regulated_analysis_risk",
+      "status": "ready",
+      "tool_id": "finance-company-news-search",
+      "validation_status": "validated"
+    },
+    {
+      "discovery_candidate_id": "",
+      "last_validated_at": "2026-04-27T05:17:58.817554+00:00",
+      "missing_requirements": [],
+      "notes": [
+        "local_workspace=."
+      ],
+      "provider_id": "",
+      "remote_probe_status": "",
+      "selected_family": "regulated_analysis_risk",
+      "status": "ready",
+      "tool_id": "finance-company-spreadsheet-sql",
+      "validation_status": "validated"
+    },
+    {
+      "discovery_candidate_id": "",
+      "last_validated_at": "2026-04-27T05:17:58.817554+00:00",
+      "missing_requirements": [],
+      "notes": [
+        "network_access=enabled"
+      ],
+      "provider_id": "",
+      "remote_probe_status": "",
+      "selected_family": "regulated_analysis_risk",
+      "status": "ready",
+      "tool_id": "finance-company-browser-docs",
+      "validation_status": "validated"
+    }
+  ]
+}

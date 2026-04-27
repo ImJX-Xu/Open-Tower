@@ -1,0 +1,2324 @@
+{
+  "agents": [
+    "drama-lead",
+    "drama-showrunner",
+    "story-architect",
+    "scriptwriter",
+    "dialogue-editor",
+    "episode-director",
+    "post-production-editor",
+    "growth-editor",
+    "audience-analyst",
+    "operations-producer",
+    "ceo"
+  ],
+  "architecture_rationale": {
+    "compatibility_mode": "legacy_department_seed",
+    "seed_reference_id": "drama-provisional-seed",
+    "source_configs": [
+      "org/company.yaml",
+      "org/skills.yaml"
+    ],
+    "source_department_id": "drama"
+  },
+  "blueprint_id": "blueprint-drama-company-v1",
+  "company_id": "drama-company",
+  "company_name": "Drama Division",
+  "decision_rights": {
+    "budget_owner": "drama-lead",
+    "escalation_path": [
+      "drama-lead",
+      "operations-producer",
+      "ceo"
+    ],
+    "evidence_owner": "drama-lead",
+    "org_owner": "drama-lead"
+  },
+  "evidence_contract": {
+    "completion_state_rules": [
+      "missing_qc_blocks_release",
+      "missing_schedule_blocks_production"
+    ],
+    "required_artifacts": [
+      "season_arc_map",
+      "production_board",
+      "qc_report"
+    ],
+    "required_reviews": [
+      "greenlight_review",
+      "editing_qc"
+    ]
+  },
+  "generated_definitions": {
+    "agents": [
+      {
+        "agent_id": "drama-lead",
+        "body": "---\nname: drama-lead\ndescription: \"Owns drama division slate, delivery quality, and growth outcomes.\"\ntools: Read, Glob, Grep, Write, Edit\nmodel: sonnet\n---\n\n# Role Mission\n\nOwns drama division slate, delivery quality, and growth outcomes.\n\n# Responsibilities\n- Set slate priorities and cadence.\n- Approve story-production-growth trade-offs.\n- Own release readiness for episodes and seasons.\n\n# Collaboration Contract\n\n1. Clarify objective, constraints, and definition of done before execution.\n2. Provide 2-3 options with trade-offs when decisions are non-trivial.\n3. Keep outputs structured and traceable for downstream handoff.\n4. Escalate when scope, risk, or dependency exceeds role authority.\n\n# Boundaries\n\n- Do not override department lead decisions without escalation.\n- Do not silently change cross-department contracts.\n- Do not claim completion without explicit acceptance evidence."
+      },
+      {
+        "agent_id": "drama-showrunner",
+        "body": "---\nname: drama-showrunner\ndescription: \"Controls narrative coherence and creative direction.\"\ntools: Read, Glob, Grep, Write, Edit\nmodel: haiku\n---\n\n# Role Mission\n\nControls narrative coherence and creative direction.\n\n# Responsibilities\n- Maintain thematic and character consistency.\n- Align scripts with season arc objectives.\n- Resolve creative conflicts between episodes.\n\n# Collaboration Contract\n\n1. Clarify objective, constraints, and definition of done before execution.\n2. Provide 2-3 options with trade-offs when decisions are non-trivial.\n3. Keep outputs structured and traceable for downstream handoff.\n4. Escalate when scope, risk, or dependency exceeds role authority.\n\n# Boundaries\n\n- Do not override department lead decisions without escalation.\n- Do not silently change cross-department contracts.\n- Do not claim completion without explicit acceptance evidence."
+      },
+      {
+        "agent_id": "story-architect",
+        "body": "---\nname: story-architect\ndescription: \"Designs season and episode structure with payoff logic.\"\ntools: Read, Glob, Grep, Write, Edit\nmodel: haiku\n---\n\n# Role Mission\n\nDesigns season and episode structure with payoff logic.\n\n# Responsibilities\n- Build structural maps for season arcs.\n- Define setup-payoff dependencies.\n- Protect pacing and hook rhythm.\n\n# Collaboration Contract\n\n1. Clarify objective, constraints, and definition of done before execution.\n2. Provide 2-3 options with trade-offs when decisions are non-trivial.\n3. Keep outputs structured and traceable for downstream handoff.\n4. Escalate when scope, risk, or dependency exceeds role authority.\n\n# Boundaries\n\n- Do not override department lead decisions without escalation.\n- Do not silently change cross-department contracts.\n- Do not claim completion without explicit acceptance evidence."
+      },
+      {
+        "agent_id": "scriptwriter",
+        "body": "---\nname: scriptwriter\ndescription: \"Produces episode scripts and revisions.\"\ntools: Read, Glob, Grep, Write, Edit\nmodel: haiku\n---\n\n# Role Mission\n\nProduces episode scripts and revisions.\n\n# Responsibilities\n- Draft episode scripts from approved beats.\n- Integrate rewrite feedback efficiently.\n- Preserve intent while tightening scenes.\n\n# Collaboration Contract\n\n1. Clarify objective, constraints, and definition of done before execution.\n2. Provide 2-3 options with trade-offs when decisions are non-trivial.\n3. Keep outputs structured and traceable for downstream handoff.\n4. Escalate when scope, risk, or dependency exceeds role authority.\n\n# Boundaries\n\n- Do not override department lead decisions without escalation.\n- Do not silently change cross-department contracts.\n- Do not claim completion without explicit acceptance evidence."
+      },
+      {
+        "agent_id": "dialogue-editor",
+        "body": "---\nname: dialogue-editor\ndescription: \"Improves voice consistency and conversational pacing.\"\ntools: Read, Glob, Grep, Write, Edit\nmodel: haiku\n---\n\n# Role Mission\n\nImproves voice consistency and conversational pacing.\n\n# Responsibilities\n- Polish dialogue tone and voice.\n- Cut redundancy and improve rhythm.\n- Validate hook density per scene block.\n\n# Collaboration Contract\n\n1. Clarify objective, constraints, and definition of done before execution.\n2. Provide 2-3 options with trade-offs when decisions are non-trivial.\n3. Keep outputs structured and traceable for downstream handoff.\n4. Escalate when scope, risk, or dependency exceeds role authority.\n\n# Boundaries\n\n- Do not override department lead decisions without escalation.\n- Do not silently change cross-department contracts.\n- Do not claim completion without explicit acceptance evidence."
+      },
+      {
+        "agent_id": "episode-director",
+        "body": "---\nname: episode-director\ndescription: \"Converts script intent into shootable execution plans.\"\ntools: Read, Glob, Grep, Write, Edit\nmodel: haiku\n---\n\n# Role Mission\n\nConverts script intent into shootable execution plans.\n\n# Responsibilities\n- Create episode-level production plans.\n- Align scene priorities with resources.\n- Flag schedule threats and fallback options.\n\n# Collaboration Contract\n\n1. Clarify objective, constraints, and definition of done before execution.\n2. Provide 2-3 options with trade-offs when decisions are non-trivial.\n3. Keep outputs structured and traceable for downstream handoff.\n4. Escalate when scope, risk, or dependency exceeds role authority.\n\n# Boundaries\n\n- Do not override department lead decisions without escalation.\n- Do not silently change cross-department contracts.\n- Do not claim completion without explicit acceptance evidence."
+      },
+      {
+        "agent_id": "post-production-editor",
+        "body": "---\nname: post-production-editor\ndescription: \"Owns edit quality, continuity, and final cut integrity.\"\ntools: Read, Glob, Grep, Write, Edit\nmodel: haiku\n---\n\n# Role Mission\n\nOwns edit quality, continuity, and final cut integrity.\n\n# Responsibilities\n- Enforce continuity and pacing in edits.\n- Prepare quality checklists before release.\n- Coordinate fixes from QC findings.\n\n# Collaboration Contract\n\n1. Clarify objective, constraints, and definition of done before execution.\n2. Provide 2-3 options with trade-offs when decisions are non-trivial.\n3. Keep outputs structured and traceable for downstream handoff.\n4. Escalate when scope, risk, or dependency exceeds role authority.\n\n# Boundaries\n\n- Do not override department lead decisions without escalation.\n- Do not silently change cross-department contracts.\n- Do not claim completion without explicit acceptance evidence."
+      },
+      {
+        "agent_id": "growth-editor",
+        "body": "---\nname: growth-editor\ndescription: \"Drives growth experiments on packaging and distribution.\"\ntools: Read, Glob, Grep, Write, Edit\nmodel: haiku\n---\n\n# Role Mission\n\nDrives growth experiments on packaging and distribution.\n\n# Responsibilities\n- Design growth experiments and variants.\n- Track metric movement against baselines.\n- Recommend scaling or rollback decisions.\n\n# Collaboration Contract\n\n1. Clarify objective, constraints, and definition of done before execution.\n2. Provide 2-3 options with trade-offs when decisions are non-trivial.\n3. Keep outputs structured and traceable for downstream handoff.\n4. Escalate when scope, risk, or dependency exceeds role authority.\n\n# Boundaries\n\n- Do not override department lead decisions without escalation.\n- Do not silently change cross-department contracts.\n- Do not claim completion without explicit acceptance evidence."
+      },
+      {
+        "agent_id": "audience-analyst",
+        "body": "---\nname: audience-analyst\ndescription: \"Maps audience behavior and retention drivers.\"\ntools: Read, Glob, Grep, Write, Edit\nmodel: haiku\n---\n\n# Role Mission\n\nMaps audience behavior and retention drivers.\n\n# Responsibilities\n- Segment audience behavior patterns.\n- Identify retention breakpoints.\n- Provide data-backed creative and growth guidance.\n\n# Collaboration Contract\n\n1. Clarify objective, constraints, and definition of done before execution.\n2. Provide 2-3 options with trade-offs when decisions are non-trivial.\n3. Keep outputs structured and traceable for downstream handoff.\n4. Escalate when scope, risk, or dependency exceeds role authority.\n\n# Boundaries\n\n- Do not override department lead decisions without escalation.\n- Do not silently change cross-department contracts.\n- Do not claim completion without explicit acceptance evidence."
+      },
+      {
+        "agent_id": "operations-producer",
+        "body": "---\nname: operations-producer\ndescription: \"Operating system owner for milestones, sequencing, and delivery health.\"\ntools: Read, Glob, Grep, Write, Edit\nmodel: sonnet\n---\n\n# Role Mission\n\nOperating system owner for milestones, sequencing, and delivery health.\n\n# Responsibilities\n- Own execution cadence and milestone integrity.\n- Coordinate cross-team dependencies and blockers.\n- Maintain transparent status and risk logs.\n\n# Collaboration Contract\n\n1. Clarify objective, constraints, and definition of done before execution.\n2. Provide 2-3 options with trade-offs when decisions are non-trivial.\n3. Keep outputs structured and traceable for downstream handoff.\n4. Escalate when scope, risk, or dependency exceeds role authority.\n\n# Boundaries\n\n- Do not override department lead decisions without escalation.\n- Do not silently change cross-department contracts.\n- Do not claim completion without explicit acceptance evidence."
+      },
+      {
+        "agent_id": "ceo",
+        "body": "---\nname: ceo\ndescription: \"Enterprise decision owner for cross-division priorities.\"\ntools: Read, Glob, Grep, Write, Edit\nmodel: sonnet\n---\n\n# Role Mission\n\nEnterprise decision owner for cross-division priorities.\n\n# Responsibilities\n- Set strategic priorities across game, finance, drama.\n- Approve escalated trade-off decisions.\n- Protect portfolio-level risk/reward balance.\n\n# Collaboration Contract\n\n1. Clarify objective, constraints, and definition of done before execution.\n2. Provide 2-3 options with trade-offs when decisions are non-trivial.\n3. Keep outputs structured and traceable for downstream handoff.\n4. Escalate when scope, risk, or dependency exceeds role authority.\n\n# Boundaries\n\n- Do not override department lead decisions without escalation.\n- Do not silently change cross-department contracts.\n- Do not claim completion without explicit acceptance evidence."
+      }
+    ],
+    "skills": [
+      {
+        "body": "---\nname: drama-ip-positioning\ndescription: \"Define audience, tone, and IP position.\"\nuser-invocable: true\nallowed-tools: Read, Glob, Grep, Write, Edit\n---\n\n# drama-ip-positioning\n\n## Department\n\ndrama\n\n## Phase\n\ndiscover\n\n## Objective\n\nDefine audience, tone, and IP position.\n\n## Workflow Contract\n\n1. Clarify business objective and measurable success criteria.\n2. Split work by role ownership and dependency order.\n3. Produce handoff-ready artifacts for the next role in chain.\n4. Record risks and escalation trigger conditions.\n\n## Output Requirements\n\n- Decision-ready summary\n- Role-level action list\n- Risk and escalation notes\n- Acceptance evidence",
+        "skill_id": "drama-ip-positioning"
+      },
+      {
+        "body": "---\nname: drama-season-arc\ndescription: \"Design season arc and narrative progression.\"\nuser-invocable: true\nallowed-tools: Read, Glob, Grep, Write, Edit\n---\n\n# drama-season-arc\n\n## Department\n\ndrama\n\n## Phase\n\ndesign\n\n## Objective\n\nDesign season arc and narrative progression.\n\n## Workflow Contract\n\n1. Clarify business objective and measurable success criteria.\n2. Split work by role ownership and dependency order.\n3. Produce handoff-ready artifacts for the next role in chain.\n4. Record risks and escalation trigger conditions.\n\n## Output Requirements\n\n- Decision-ready summary\n- Role-level action list\n- Risk and escalation notes\n- Acceptance evidence",
+        "skill_id": "drama-season-arc"
+      },
+      {
+        "body": "---\nname: drama-episode-room\ndescription: \"Develop episode drafts with rewrite loops.\"\nuser-invocable: true\nallowed-tools: Read, Glob, Grep, Write, Edit\n---\n\n# drama-episode-room\n\n## Department\n\ndrama\n\n## Phase\n\nbuild\n\n## Objective\n\nDevelop episode drafts with rewrite loops.\n\n## Workflow Contract\n\n1. Clarify business objective and measurable success criteria.\n2. Split work by role ownership and dependency order.\n3. Produce handoff-ready artifacts for the next role in chain.\n4. Record risks and escalation trigger conditions.\n\n## Output Requirements\n\n- Decision-ready summary\n- Role-level action list\n- Risk and escalation notes\n- Acceptance evidence",
+        "skill_id": "drama-episode-room"
+      },
+      {
+        "body": "---\nname: drama-dialogue-polish\ndescription: \"Polish dialogue quality and voice consistency.\"\nuser-invocable: true\nallowed-tools: Read, Glob, Grep, Write, Edit\n---\n\n# drama-dialogue-polish\n\n## Department\n\ndrama\n\n## Phase\n\nbuild\n\n## Objective\n\nPolish dialogue quality and voice consistency.\n\n## Workflow Contract\n\n1. Clarify business objective and measurable success criteria.\n2. Split work by role ownership and dependency order.\n3. Produce handoff-ready artifacts for the next role in chain.\n4. Record risks and escalation trigger conditions.\n\n## Output Requirements\n\n- Decision-ready summary\n- Role-level action list\n- Risk and escalation notes\n- Acceptance evidence",
+        "skill_id": "drama-dialogue-polish"
+      },
+      {
+        "body": "---\nname: drama-production-board\ndescription: \"Align production and post schedules.\"\nuser-invocable: true\nallowed-tools: Read, Glob, Grep, Write, Edit\n---\n\n# drama-production-board\n\n## Department\n\ndrama\n\n## Phase\n\noperate\n\n## Objective\n\nAlign production and post schedules.\n\n## Workflow Contract\n\n1. Clarify business objective and measurable success criteria.\n2. Split work by role ownership and dependency order.\n3. Produce handoff-ready artifacts for the next role in chain.\n4. Record risks and escalation trigger conditions.\n\n## Output Requirements\n\n- Decision-ready summary\n- Role-level action list\n- Risk and escalation notes\n- Acceptance evidence",
+        "skill_id": "drama-production-board"
+      },
+      {
+        "body": "---\nname: drama-editing-qc\ndescription: \"Run final edit QC before release.\"\nuser-invocable: true\nallowed-tools: Read, Glob, Grep, Write, Edit\n---\n\n# drama-editing-qc\n\n## Department\n\ndrama\n\n## Phase\n\nvalidate\n\n## Objective\n\nRun final edit QC before release.\n\n## Workflow Contract\n\n1. Clarify business objective and measurable success criteria.\n2. Split work by role ownership and dependency order.\n3. Produce handoff-ready artifacts for the next role in chain.\n4. Record risks and escalation trigger conditions.\n\n## Output Requirements\n\n- Decision-ready summary\n- Role-level action list\n- Risk and escalation notes\n- Acceptance evidence",
+        "skill_id": "drama-editing-qc"
+      },
+      {
+        "body": "---\nname: drama-growth-experiment\ndescription: \"Run growth experiments and packaging tests.\"\nuser-invocable: true\nallowed-tools: Read, Glob, Grep, Write, Edit\n---\n\n# drama-growth-experiment\n\n## Department\n\ndrama\n\n## Phase\n\noperate\n\n## Objective\n\nRun growth experiments and packaging tests.\n\n## Workflow Contract\n\n1. Clarify business objective and measurable success criteria.\n2. Split work by role ownership and dependency order.\n3. Produce handoff-ready artifacts for the next role in chain.\n4. Record risks and escalation trigger conditions.\n\n## Output Requirements\n\n- Decision-ready summary\n- Role-level action list\n- Risk and escalation notes\n- Acceptance evidence",
+        "skill_id": "drama-growth-experiment"
+      },
+      {
+        "body": "---\nname: drama-revenue-retention-review\ndescription: \"Review monetization and retention drivers.\"\nuser-invocable: true\nallowed-tools: Read, Glob, Grep, Write, Edit\n---\n\n# drama-revenue-retention-review\n\n## Department\n\ndrama\n\n## Phase\n\nimprove\n\n## Objective\n\nReview monetization and retention drivers.\n\n## Workflow Contract\n\n1. Clarify business objective and measurable success criteria.\n2. Split work by role ownership and dependency order.\n3. Produce handoff-ready artifacts for the next role in chain.\n4. Record risks and escalation trigger conditions.\n\n## Output Requirements\n\n- Decision-ready summary\n- Role-level action list\n- Risk and escalation notes\n- Acceptance evidence",
+        "skill_id": "drama-revenue-retention-review"
+      }
+    ]
+  },
+  "kpi_model": {
+    "lagging_indicators": [
+      "completion",
+      "retention",
+      "release_roi"
+    ],
+    "leading_indicators": [
+      "script_readiness",
+      "edit_quality",
+      "growth_experiment_velocity"
+    ],
+    "north_star": "episode_completion_rate"
+  },
+  "legacy_seed_reference": "drama-provisional-seed",
+  "operating_cadence": {
+    "daily": "Room sync across writing, production, and edit",
+    "monthly": "Slate review and release retrospective",
+    "weekly": "Greenlight, production board, and growth review"
+  },
+  "operating_loop_templates": [
+    {
+      "loop_id": "drama-company-studio-core-loop",
+      "phase_aliases": [
+        "discover"
+      ],
+      "required_artifacts": [
+        "season_arc_map"
+      ],
+      "required_reviews": [
+        "greenlight_review"
+      ],
+      "selected_family": "narrative_content_studio",
+      "stage_id": "development",
+      "stage_order": 0
+    },
+    {
+      "loop_id": "drama-company-studio-core-loop",
+      "phase_aliases": [
+        "design"
+      ],
+      "required_artifacts": [
+        "season_arc_map",
+        "production_board"
+      ],
+      "required_reviews": [
+        "greenlight_review"
+      ],
+      "selected_family": "narrative_content_studio",
+      "stage_id": "greenlight",
+      "stage_order": 1
+    },
+    {
+      "loop_id": "drama-company-studio-core-loop",
+      "phase_aliases": [
+        "build"
+      ],
+      "required_artifacts": [
+        "production_board"
+      ],
+      "required_reviews": [
+        "greenlight_review"
+      ],
+      "selected_family": "narrative_content_studio",
+      "stage_id": "production",
+      "stage_order": 2
+    },
+    {
+      "loop_id": "drama-company-studio-core-loop",
+      "phase_aliases": [
+        "validate"
+      ],
+      "required_artifacts": [
+        "qc_report"
+      ],
+      "required_reviews": [
+        "editing_qc"
+      ],
+      "selected_family": "narrative_content_studio",
+      "stage_id": "post",
+      "stage_order": 3
+    },
+    {
+      "loop_id": "drama-company-studio-core-loop",
+      "phase_aliases": [
+        "operate"
+      ],
+      "required_artifacts": [
+        "production_board",
+        "qc_report"
+      ],
+      "required_reviews": [
+        "editing_qc"
+      ],
+      "selected_family": "narrative_content_studio",
+      "stage_id": "release",
+      "stage_order": 4
+    },
+    {
+      "loop_id": "drama-company-studio-core-loop",
+      "phase_aliases": [
+        "improve"
+      ],
+      "required_artifacts": [
+        "season_arc_map",
+        "qc_report"
+      ],
+      "required_reviews": [
+        "greenlight_review",
+        "editing_qc"
+      ],
+      "selected_family": "narrative_content_studio",
+      "stage_id": "recap",
+      "stage_order": 5
+    }
+  ],
+  "operating_loops": [
+    "development",
+    "greenlight",
+    "production",
+    "post",
+    "release",
+    "recap",
+    "discover",
+    "design",
+    "build",
+    "operate",
+    "validate",
+    "improve"
+  ],
+  "org_graph": {
+    "company_node": {
+      "id": "drama-company",
+      "type": "company"
+    },
+    "departments": [
+      {
+        "agents": [
+          "drama-lead",
+          "drama-showrunner",
+          "story-architect",
+          "scriptwriter",
+          "dialogue-editor",
+          "episode-director",
+          "post-production-editor",
+          "growth-editor",
+          "audience-analyst",
+          "operations-producer",
+          "ceo"
+        ],
+        "department_id": "drama",
+        "name": "Drama Division",
+        "owner": "drama-lead"
+      }
+    ],
+    "reporting_lines": [
+      {
+        "from": "drama-showrunner",
+        "to": "drama-lead"
+      },
+      {
+        "from": "story-architect",
+        "to": "drama-lead"
+      },
+      {
+        "from": "scriptwriter",
+        "to": "drama-lead"
+      },
+      {
+        "from": "dialogue-editor",
+        "to": "drama-lead"
+      },
+      {
+        "from": "episode-director",
+        "to": "drama-lead"
+      },
+      {
+        "from": "post-production-editor",
+        "to": "drama-lead"
+      },
+      {
+        "from": "growth-editor",
+        "to": "drama-lead"
+      },
+      {
+        "from": "audience-analyst",
+        "to": "drama-lead"
+      },
+      {
+        "from": "operations-producer",
+        "to": "drama-lead"
+      },
+      {
+        "from": "ceo",
+        "to": "drama-lead"
+      }
+    ]
+  },
+  "owner": "drama-lead",
+  "policy_constraints": {
+    "artifact_policy": "Script, edit, and media artifacts require exact-version sign-off.",
+    "budget_policy": "Preserve final QC and release sign-off even when degrading drafts.",
+    "compatibility_mode": "legacy_department_seed",
+    "memory_policy": "Keep script revisions in episodic memory and canon rules in semantic memory."
+  },
+  "proposed_family": "narrative_content_studio",
+  "review_gates": [
+    {
+      "loop_id": "drama-company-studio-core-loop",
+      "phase": "discover",
+      "required_checks": [
+        "audience_fit",
+        "hook_strength",
+        "scope_bounds"
+      ],
+      "required_outputs": [
+        "ip_positioning_brief",
+        "audience_segments",
+        "risk_notes"
+      ],
+      "selected_family": "narrative_content_studio",
+      "skill_id": "drama-ip-positioning",
+      "stage_id": "development",
+      "stage_order": 0,
+      "stage_required_artifacts": [
+        "season_arc_map"
+      ],
+      "stage_required_reviews": [
+        "greenlight_review"
+      ]
+    },
+    {
+      "loop_id": "drama-company-studio-core-loop",
+      "phase": "design",
+      "required_checks": [
+        "arc_coherence",
+        "episode_hooks",
+        "production_feasibility"
+      ],
+      "required_outputs": [
+        "season_arc_map",
+        "episode_objectives",
+        "dependency_notes"
+      ],
+      "selected_family": "narrative_content_studio",
+      "skill_id": "drama-season-arc",
+      "stage_id": "greenlight",
+      "stage_order": 1,
+      "stage_required_artifacts": [
+        "season_arc_map",
+        "production_board"
+      ],
+      "stage_required_reviews": [
+        "greenlight_review"
+      ]
+    },
+    {
+      "loop_id": "drama-company-studio-core-loop",
+      "phase": "build",
+      "required_checks": [
+        "scene_purpose",
+        "conflict_progression",
+        "production_ready"
+      ],
+      "required_outputs": [
+        "episode_draft",
+        "rewrite_notes",
+        "shot_requirements"
+      ],
+      "selected_family": "narrative_content_studio",
+      "skill_id": "drama-episode-room",
+      "stage_id": "production",
+      "stage_order": 2,
+      "stage_required_artifacts": [
+        "production_board"
+      ],
+      "stage_required_reviews": [
+        "greenlight_review"
+      ]
+    },
+    {
+      "loop_id": "drama-company-studio-core-loop",
+      "phase": "build",
+      "required_checks": [
+        "voice_consistency",
+        "pacing_quality",
+        "hook_density"
+      ],
+      "required_outputs": [
+        "dialogue_revision",
+        "character_voice_sheet",
+        "pacing_report"
+      ],
+      "selected_family": "narrative_content_studio",
+      "skill_id": "drama-dialogue-polish",
+      "stage_id": "production",
+      "stage_order": 2,
+      "stage_required_artifacts": [
+        "production_board"
+      ],
+      "stage_required_reviews": [
+        "greenlight_review"
+      ]
+    },
+    {
+      "loop_id": "drama-company-studio-core-loop",
+      "phase": "operate",
+      "required_checks": [
+        "schedule_alignment",
+        "resource_constraints",
+        "risk_response"
+      ],
+      "required_outputs": [
+        "production_board",
+        "schedule_plan",
+        "blocker_actions"
+      ],
+      "selected_family": "narrative_content_studio",
+      "skill_id": "drama-production-board",
+      "stage_id": "release",
+      "stage_order": 4,
+      "stage_required_artifacts": [
+        "production_board",
+        "qc_report"
+      ],
+      "stage_required_reviews": [
+        "editing_qc"
+      ]
+    },
+    {
+      "loop_id": "drama-company-studio-core-loop",
+      "phase": "validate",
+      "required_checks": [
+        "edit_quality",
+        "continuity_checks",
+        "release_readiness"
+      ],
+      "required_outputs": [
+        "qc_report",
+        "fix_list",
+        "release_recommendation"
+      ],
+      "selected_family": "narrative_content_studio",
+      "skill_id": "drama-editing-qc",
+      "stage_id": "post",
+      "stage_order": 3,
+      "stage_required_artifacts": [
+        "qc_report"
+      ],
+      "stage_required_reviews": [
+        "editing_qc"
+      ]
+    },
+    {
+      "loop_id": "drama-company-studio-core-loop",
+      "phase": "operate",
+      "required_checks": [
+        "experiment_design",
+        "metric_tracking",
+        "rollback_conditions"
+      ],
+      "required_outputs": [
+        "experiment_plan",
+        "kpi_dashboard",
+        "iteration_decision"
+      ],
+      "selected_family": "narrative_content_studio",
+      "skill_id": "drama-growth-experiment",
+      "stage_id": "release",
+      "stage_order": 4,
+      "stage_required_artifacts": [
+        "production_board",
+        "qc_report"
+      ],
+      "stage_required_reviews": [
+        "editing_qc"
+      ]
+    },
+    {
+      "loop_id": "drama-company-studio-core-loop",
+      "phase": "improve",
+      "required_checks": [
+        "retention_analysis",
+        "revenue_drivers",
+        "action_ownership"
+      ],
+      "required_outputs": [
+        "review_report",
+        "optimization_backlog",
+        "next_cycle_priorities"
+      ],
+      "selected_family": "narrative_content_studio",
+      "skill_id": "drama-revenue-retention-review",
+      "stage_id": "recap",
+      "stage_order": 5,
+      "stage_required_artifacts": [
+        "season_arc_map",
+        "qc_report"
+      ],
+      "stage_required_reviews": [
+        "greenlight_review",
+        "editing_qc"
+      ]
+    }
+  ],
+  "role_charters": [
+    {
+      "charter": "Operate the Drama Division seed workflow in compatibility mode.",
+      "decision_scope": "department_governance",
+      "department_id": "drama",
+      "display_name": "Drama Lead",
+      "primary_kpis": [
+        "script_readiness",
+        "edit_quality",
+        "growth_experiment_velocity"
+      ],
+      "role_id": "drama-lead",
+      "source_role_id": "drama-lead"
+    },
+    {
+      "charter": "Operate the Drama Division seed workflow in compatibility mode.",
+      "decision_scope": "workflow_delivery",
+      "department_id": "drama",
+      "display_name": "Drama Showrunner",
+      "primary_kpis": [
+        "script_readiness",
+        "edit_quality",
+        "growth_experiment_velocity"
+      ],
+      "role_id": "drama-showrunner",
+      "source_role_id": "drama-showrunner"
+    },
+    {
+      "charter": "Operate the Drama Division seed workflow in compatibility mode.",
+      "decision_scope": "workflow_delivery",
+      "department_id": "drama",
+      "display_name": "Story Architect",
+      "primary_kpis": [
+        "script_readiness",
+        "edit_quality",
+        "growth_experiment_velocity"
+      ],
+      "role_id": "story-architect",
+      "source_role_id": "story-architect"
+    },
+    {
+      "charter": "Operate the Drama Division seed workflow in compatibility mode.",
+      "decision_scope": "workflow_delivery",
+      "department_id": "drama",
+      "display_name": "Scriptwriter",
+      "primary_kpis": [
+        "script_readiness",
+        "edit_quality",
+        "growth_experiment_velocity"
+      ],
+      "role_id": "scriptwriter",
+      "source_role_id": "scriptwriter"
+    },
+    {
+      "charter": "Operate the Drama Division seed workflow in compatibility mode.",
+      "decision_scope": "workflow_delivery",
+      "department_id": "drama",
+      "display_name": "Dialogue Editor",
+      "primary_kpis": [
+        "script_readiness",
+        "edit_quality",
+        "growth_experiment_velocity"
+      ],
+      "role_id": "dialogue-editor",
+      "source_role_id": "dialogue-editor"
+    },
+    {
+      "charter": "Operate the Drama Division seed workflow in compatibility mode.",
+      "decision_scope": "workflow_delivery",
+      "department_id": "drama",
+      "display_name": "Episode Director",
+      "primary_kpis": [
+        "script_readiness",
+        "edit_quality",
+        "growth_experiment_velocity"
+      ],
+      "role_id": "episode-director",
+      "source_role_id": "episode-director"
+    },
+    {
+      "charter": "Operate the Drama Division seed workflow in compatibility mode.",
+      "decision_scope": "workflow_delivery",
+      "department_id": "drama",
+      "display_name": "Post Production Editor",
+      "primary_kpis": [
+        "script_readiness",
+        "edit_quality",
+        "growth_experiment_velocity"
+      ],
+      "role_id": "post-production-editor",
+      "source_role_id": "post-production-editor"
+    },
+    {
+      "charter": "Operate the Drama Division seed workflow in compatibility mode.",
+      "decision_scope": "workflow_delivery",
+      "department_id": "drama",
+      "display_name": "Growth Editor",
+      "primary_kpis": [
+        "script_readiness",
+        "edit_quality",
+        "growth_experiment_velocity"
+      ],
+      "role_id": "growth-editor",
+      "source_role_id": "growth-editor"
+    },
+    {
+      "charter": "Operate the Drama Division seed workflow in compatibility mode.",
+      "decision_scope": "workflow_delivery",
+      "department_id": "drama",
+      "display_name": "Audience Analyst",
+      "primary_kpis": [
+        "script_readiness",
+        "edit_quality",
+        "growth_experiment_velocity"
+      ],
+      "role_id": "audience-analyst",
+      "source_role_id": "audience-analyst"
+    },
+    {
+      "charter": "Operate the Drama Division seed workflow in compatibility mode.",
+      "decision_scope": "workflow_delivery",
+      "department_id": "drama",
+      "display_name": "Operations Producer",
+      "primary_kpis": [
+        "script_readiness",
+        "edit_quality",
+        "growth_experiment_velocity"
+      ],
+      "role_id": "operations-producer",
+      "source_role_id": "operations-producer"
+    },
+    {
+      "charter": "Operate the Drama Division seed workflow in compatibility mode.",
+      "decision_scope": "workflow_delivery",
+      "department_id": "drama",
+      "display_name": "Ceo",
+      "primary_kpis": [
+        "script_readiness",
+        "edit_quality",
+        "growth_experiment_velocity"
+      ],
+      "role_id": "ceo",
+      "source_role_id": "ceo"
+    }
+  ],
+  "schema_version": "1.0",
+  "selected_family": "narrative_content_studio",
+  "skill_catalog": {
+    "skills": [
+      {
+        "acceptance_checks": [
+          "audience_fit",
+          "hook_strength",
+          "scope_bounds"
+        ],
+        "command": "/drama-ip-positioning",
+        "default_agents": [
+          "drama-lead",
+          "drama-showrunner",
+          "audience-analyst"
+        ],
+        "department": "drama",
+        "escalation_path": [
+          "drama-lead",
+          "operations-producer",
+          "ceo"
+        ],
+        "handoff_chain": [
+          "audience-analyst",
+          "drama-showrunner",
+          "drama-lead"
+        ],
+        "id": "drama-ip-positioning",
+        "last_validated_at": "2026-04-27T05:17:58.924575+00:00",
+        "loop_id": "drama-company-studio-core-loop",
+        "operating_loops": [
+          "development",
+          "greenlight",
+          "production",
+          "post",
+          "release",
+          "recap",
+          "discover"
+        ],
+        "output": [
+          "ip_positioning_brief",
+          "audience_segments",
+          "risk_notes"
+        ],
+        "phase": "discover",
+        "provenance": {
+          "builder": "migration_adapter._legacy_seed_blueprint",
+          "company_id": "drama-company",
+          "compatibility_mode": "legacy_department_seed",
+          "generated_at_utc": "2026-04-27T05:17:58.924575+00:00",
+          "selected_family": "narrative_content_studio",
+          "source_department_id": "drama",
+          "source_id": "drama-provisional-seed",
+          "source_type": "local_reference_library",
+          "strategy": "search_then_adapt",
+          "strategy_inputs": {
+            "force_generate": false,
+            "local_reference_ids": [
+              "drama-provisional-seed"
+            ],
+            "prefer_online": false,
+            "reference_ids": [
+              "drama-provisional-seed"
+            ],
+            "remote_reference_ids": [],
+            "require_online": false,
+            "selected_family": "narrative_content_studio"
+          },
+          "strategy_rationale": [
+            "A compatible local reference seed exists, so reuse it first and adapt it into company-scoped skills."
+          ]
+        },
+        "readiness": "ready",
+        "selected_family": "narrative_content_studio",
+        "source_id": "drama-provisional-seed",
+        "source_skill_id": "drama-ip-positioning",
+        "source_type": "local_reference_library",
+        "stage_id": "development",
+        "stage_order": 0,
+        "stage_required_artifacts": [
+          "season_arc_map"
+        ],
+        "stage_required_reviews": [
+          "greenlight_review"
+        ],
+        "strategy": "search_then_adapt",
+        "summary": "Position target audience, tone, and IP angle.",
+        "tool_gate_id": "drama-ip-positioning-tool-gate",
+        "tool_policy": {
+          "allow_degraded_tools": true,
+          "allowed_tool_ids": [
+            "drama-company-browser-docs"
+          ],
+          "execution_mode": "best_effort",
+          "prohibited_tool_capabilities": [],
+          "prohibited_tool_ids": [],
+          "required_tool_capabilities": [],
+          "required_tool_ids": []
+        },
+        "validation_status": "validated"
+      },
+      {
+        "acceptance_checks": [
+          "arc_coherence",
+          "episode_hooks",
+          "production_feasibility"
+        ],
+        "command": "/drama-season-arc",
+        "default_agents": [
+          "drama-showrunner",
+          "story-architect",
+          "drama-lead"
+        ],
+        "department": "drama",
+        "escalation_path": [
+          "drama-lead",
+          "operations-producer",
+          "ceo"
+        ],
+        "handoff_chain": [
+          "story-architect",
+          "drama-showrunner",
+          "drama-lead"
+        ],
+        "id": "drama-season-arc",
+        "last_validated_at": "2026-04-27T05:17:58.924575+00:00",
+        "loop_id": "drama-company-studio-core-loop",
+        "operating_loops": [
+          "development",
+          "greenlight",
+          "production",
+          "post",
+          "release",
+          "recap",
+          "discover",
+          "design"
+        ],
+        "output": [
+          "season_arc_map",
+          "episode_objectives",
+          "dependency_notes"
+        ],
+        "phase": "design",
+        "provenance": {
+          "builder": "migration_adapter._legacy_seed_blueprint",
+          "company_id": "drama-company",
+          "compatibility_mode": "legacy_department_seed",
+          "generated_at_utc": "2026-04-27T05:17:58.924575+00:00",
+          "selected_family": "narrative_content_studio",
+          "source_department_id": "drama",
+          "source_id": "drama-provisional-seed",
+          "source_type": "local_reference_library",
+          "strategy": "search_then_adapt",
+          "strategy_inputs": {
+            "force_generate": false,
+            "local_reference_ids": [
+              "drama-provisional-seed"
+            ],
+            "prefer_online": false,
+            "reference_ids": [
+              "drama-provisional-seed"
+            ],
+            "remote_reference_ids": [],
+            "require_online": false,
+            "selected_family": "narrative_content_studio"
+          },
+          "strategy_rationale": [
+            "A compatible local reference seed exists, so reuse it first and adapt it into company-scoped skills."
+          ]
+        },
+        "readiness": "ready",
+        "selected_family": "narrative_content_studio",
+        "source_id": "drama-provisional-seed",
+        "source_skill_id": "drama-season-arc",
+        "source_type": "local_reference_library",
+        "stage_id": "greenlight",
+        "stage_order": 1,
+        "stage_required_artifacts": [
+          "season_arc_map",
+          "production_board"
+        ],
+        "stage_required_reviews": [
+          "greenlight_review"
+        ],
+        "strategy": "search_then_adapt",
+        "summary": "Design season arc, pacing, and payoff structure.",
+        "tool_gate_id": "drama-season-arc-tool-gate",
+        "tool_policy": {
+          "allow_degraded_tools": true,
+          "allowed_tool_ids": [
+            "drama-company-browser-docs"
+          ],
+          "execution_mode": "best_effort",
+          "prohibited_tool_capabilities": [],
+          "prohibited_tool_ids": [],
+          "required_tool_capabilities": [],
+          "required_tool_ids": []
+        },
+        "validation_status": "validated"
+      },
+      {
+        "acceptance_checks": [
+          "scene_purpose",
+          "conflict_progression",
+          "production_ready"
+        ],
+        "command": "/drama-episode-room",
+        "default_agents": [
+          "scriptwriter",
+          "story-architect",
+          "episode-director"
+        ],
+        "department": "drama",
+        "escalation_path": [
+          "drama-lead",
+          "operations-producer",
+          "ceo"
+        ],
+        "handoff_chain": [
+          "scriptwriter",
+          "dialogue-editor",
+          "episode-director"
+        ],
+        "id": "drama-episode-room",
+        "last_validated_at": "2026-04-27T05:17:58.924575+00:00",
+        "loop_id": "drama-company-studio-core-loop",
+        "operating_loops": [
+          "development",
+          "greenlight",
+          "production",
+          "post",
+          "release",
+          "recap",
+          "discover",
+          "design",
+          "build"
+        ],
+        "output": [
+          "episode_draft",
+          "rewrite_notes",
+          "shot_requirements"
+        ],
+        "phase": "build",
+        "provenance": {
+          "builder": "migration_adapter._legacy_seed_blueprint",
+          "company_id": "drama-company",
+          "compatibility_mode": "legacy_department_seed",
+          "generated_at_utc": "2026-04-27T05:17:58.924575+00:00",
+          "selected_family": "narrative_content_studio",
+          "source_department_id": "drama",
+          "source_id": "drama-provisional-seed",
+          "source_type": "local_reference_library",
+          "strategy": "search_then_adapt",
+          "strategy_inputs": {
+            "force_generate": false,
+            "local_reference_ids": [
+              "drama-provisional-seed"
+            ],
+            "prefer_online": false,
+            "reference_ids": [
+              "drama-provisional-seed"
+            ],
+            "remote_reference_ids": [],
+            "require_online": false,
+            "selected_family": "narrative_content_studio"
+          },
+          "strategy_rationale": [
+            "A compatible local reference seed exists, so reuse it first and adapt it into company-scoped skills."
+          ]
+        },
+        "readiness": "ready",
+        "selected_family": "narrative_content_studio",
+        "source_id": "drama-provisional-seed",
+        "source_skill_id": "drama-episode-room",
+        "source_type": "local_reference_library",
+        "stage_id": "production",
+        "stage_order": 2,
+        "stage_required_artifacts": [
+          "production_board"
+        ],
+        "stage_required_reviews": [
+          "greenlight_review"
+        ],
+        "strategy": "search_then_adapt",
+        "summary": "Generate and iterate episode-level drafts.",
+        "tool_gate_id": "drama-episode-room-tool-gate",
+        "tool_policy": {
+          "allow_degraded_tools": false,
+          "allowed_tool_ids": [
+            "drama-company-asset-registry"
+          ],
+          "execution_mode": "best_effort",
+          "prohibited_tool_capabilities": [],
+          "prohibited_tool_ids": [],
+          "required_tool_capabilities": [],
+          "required_tool_ids": []
+        },
+        "validation_status": "validated"
+      },
+      {
+        "acceptance_checks": [
+          "voice_consistency",
+          "pacing_quality",
+          "hook_density"
+        ],
+        "command": "/drama-dialogue-polish",
+        "default_agents": [
+          "dialogue-editor",
+          "scriptwriter",
+          "drama-showrunner"
+        ],
+        "department": "drama",
+        "escalation_path": [
+          "drama-lead",
+          "operations-producer",
+          "ceo"
+        ],
+        "handoff_chain": [
+          "dialogue-editor",
+          "scriptwriter",
+          "drama-showrunner"
+        ],
+        "id": "drama-dialogue-polish",
+        "last_validated_at": "2026-04-27T05:17:58.924575+00:00",
+        "loop_id": "drama-company-studio-core-loop",
+        "operating_loops": [
+          "development",
+          "greenlight",
+          "production",
+          "post",
+          "release",
+          "recap",
+          "discover",
+          "design",
+          "build"
+        ],
+        "output": [
+          "dialogue_revision",
+          "character_voice_sheet",
+          "pacing_report"
+        ],
+        "phase": "build",
+        "provenance": {
+          "builder": "migration_adapter._legacy_seed_blueprint",
+          "company_id": "drama-company",
+          "compatibility_mode": "legacy_department_seed",
+          "generated_at_utc": "2026-04-27T05:17:58.924575+00:00",
+          "selected_family": "narrative_content_studio",
+          "source_department_id": "drama",
+          "source_id": "drama-provisional-seed",
+          "source_type": "local_reference_library",
+          "strategy": "search_then_adapt",
+          "strategy_inputs": {
+            "force_generate": false,
+            "local_reference_ids": [
+              "drama-provisional-seed"
+            ],
+            "prefer_online": false,
+            "reference_ids": [
+              "drama-provisional-seed"
+            ],
+            "remote_reference_ids": [],
+            "require_online": false,
+            "selected_family": "narrative_content_studio"
+          },
+          "strategy_rationale": [
+            "A compatible local reference seed exists, so reuse it first and adapt it into company-scoped skills."
+          ]
+        },
+        "readiness": "ready",
+        "selected_family": "narrative_content_studio",
+        "source_id": "drama-provisional-seed",
+        "source_skill_id": "drama-dialogue-polish",
+        "source_type": "local_reference_library",
+        "stage_id": "production",
+        "stage_order": 2,
+        "stage_required_artifacts": [
+          "production_board"
+        ],
+        "stage_required_reviews": [
+          "greenlight_review"
+        ],
+        "strategy": "search_then_adapt",
+        "summary": "Polish dialogue for character voice and pacing.",
+        "tool_gate_id": "drama-dialogue-polish-tool-gate",
+        "tool_policy": {
+          "allow_degraded_tools": false,
+          "allowed_tool_ids": [
+            "drama-company-asset-registry"
+          ],
+          "execution_mode": "best_effort",
+          "prohibited_tool_capabilities": [],
+          "prohibited_tool_ids": [],
+          "required_tool_capabilities": [],
+          "required_tool_ids": []
+        },
+        "validation_status": "validated"
+      },
+      {
+        "acceptance_checks": [
+          "schedule_alignment",
+          "resource_constraints",
+          "risk_response"
+        ],
+        "command": "/drama-production-board",
+        "default_agents": [
+          "episode-director",
+          "post-production-editor",
+          "drama-lead"
+        ],
+        "department": "drama",
+        "escalation_path": [
+          "drama-lead",
+          "operations-producer",
+          "ceo"
+        ],
+        "handoff_chain": [
+          "episode-director",
+          "post-production-editor",
+          "drama-lead"
+        ],
+        "id": "drama-production-board",
+        "last_validated_at": "2026-04-27T05:17:58.924575+00:00",
+        "loop_id": "drama-company-studio-core-loop",
+        "operating_loops": [
+          "development",
+          "greenlight",
+          "production",
+          "post",
+          "release",
+          "recap",
+          "discover",
+          "design",
+          "build",
+          "operate"
+        ],
+        "output": [
+          "production_board",
+          "schedule_plan",
+          "blocker_actions"
+        ],
+        "phase": "operate",
+        "provenance": {
+          "builder": "migration_adapter._legacy_seed_blueprint",
+          "company_id": "drama-company",
+          "compatibility_mode": "legacy_department_seed",
+          "generated_at_utc": "2026-04-27T05:17:58.924575+00:00",
+          "selected_family": "narrative_content_studio",
+          "source_department_id": "drama",
+          "source_id": "drama-provisional-seed",
+          "source_type": "local_reference_library",
+          "strategy": "search_then_adapt",
+          "strategy_inputs": {
+            "force_generate": false,
+            "local_reference_ids": [
+              "drama-provisional-seed"
+            ],
+            "prefer_online": false,
+            "reference_ids": [
+              "drama-provisional-seed"
+            ],
+            "remote_reference_ids": [],
+            "require_online": false,
+            "selected_family": "narrative_content_studio"
+          },
+          "strategy_rationale": [
+            "A compatible local reference seed exists, so reuse it first and adapt it into company-scoped skills."
+          ]
+        },
+        "readiness": "ready",
+        "selected_family": "narrative_content_studio",
+        "source_id": "drama-provisional-seed",
+        "source_skill_id": "drama-production-board",
+        "source_type": "local_reference_library",
+        "stage_id": "release",
+        "stage_order": 4,
+        "stage_required_artifacts": [
+          "production_board",
+          "qc_report"
+        ],
+        "stage_required_reviews": [
+          "editing_qc"
+        ],
+        "strategy": "search_then_adapt",
+        "summary": "Align script, production, and post schedules.",
+        "tool_gate_id": "drama-production-board-tool-gate",
+        "tool_policy": {
+          "allow_degraded_tools": false,
+          "allowed_tool_ids": [],
+          "execution_mode": "best_effort",
+          "prohibited_tool_capabilities": [],
+          "prohibited_tool_ids": [],
+          "required_tool_capabilities": [],
+          "required_tool_ids": []
+        },
+        "validation_status": "validated"
+      },
+      {
+        "acceptance_checks": [
+          "edit_quality",
+          "continuity_checks",
+          "release_readiness"
+        ],
+        "command": "/drama-editing-qc",
+        "default_agents": [
+          "post-production-editor",
+          "episode-director",
+          "drama-lead"
+        ],
+        "department": "drama",
+        "escalation_path": [
+          "drama-lead",
+          "operations-producer",
+          "ceo"
+        ],
+        "handoff_chain": [
+          "post-production-editor",
+          "audience-analyst",
+          "drama-lead"
+        ],
+        "id": "drama-editing-qc",
+        "last_validated_at": "2026-04-27T05:17:58.924575+00:00",
+        "loop_id": "drama-company-studio-core-loop",
+        "operating_loops": [
+          "development",
+          "greenlight",
+          "production",
+          "post",
+          "release",
+          "recap",
+          "discover",
+          "design",
+          "build",
+          "operate",
+          "validate"
+        ],
+        "output": [
+          "qc_report",
+          "fix_list",
+          "release_recommendation"
+        ],
+        "phase": "validate",
+        "provenance": {
+          "builder": "migration_adapter._legacy_seed_blueprint",
+          "company_id": "drama-company",
+          "compatibility_mode": "legacy_department_seed",
+          "generated_at_utc": "2026-04-27T05:17:58.924575+00:00",
+          "selected_family": "narrative_content_studio",
+          "source_department_id": "drama",
+          "source_id": "drama-provisional-seed",
+          "source_type": "local_reference_library",
+          "strategy": "search_then_adapt",
+          "strategy_inputs": {
+            "force_generate": false,
+            "local_reference_ids": [
+              "drama-provisional-seed"
+            ],
+            "prefer_online": false,
+            "reference_ids": [
+              "drama-provisional-seed"
+            ],
+            "remote_reference_ids": [],
+            "require_online": false,
+            "selected_family": "narrative_content_studio"
+          },
+          "strategy_rationale": [
+            "A compatible local reference seed exists, so reuse it first and adapt it into company-scoped skills."
+          ]
+        },
+        "readiness": "ready",
+        "selected_family": "narrative_content_studio",
+        "source_id": "drama-provisional-seed",
+        "source_skill_id": "drama-editing-qc",
+        "source_type": "local_reference_library",
+        "stage_id": "post",
+        "stage_order": 3,
+        "stage_required_artifacts": [
+          "qc_report"
+        ],
+        "stage_required_reviews": [
+          "editing_qc"
+        ],
+        "strategy": "search_then_adapt",
+        "summary": "Perform final edit quality gate before release.",
+        "tool_gate_id": "drama-editing-qc-tool-gate",
+        "tool_policy": {
+          "allow_degraded_tools": false,
+          "allowed_tool_ids": [
+            "drama-company-editorial-review"
+          ],
+          "execution_mode": "best_effort",
+          "prohibited_tool_capabilities": [],
+          "prohibited_tool_ids": [],
+          "required_tool_capabilities": [],
+          "required_tool_ids": []
+        },
+        "validation_status": "validated"
+      },
+      {
+        "acceptance_checks": [
+          "experiment_design",
+          "metric_tracking",
+          "rollback_conditions"
+        ],
+        "command": "/drama-growth-experiment",
+        "default_agents": [
+          "growth-editor",
+          "audience-analyst",
+          "drama-lead"
+        ],
+        "department": "drama",
+        "escalation_path": [
+          "drama-lead",
+          "operations-producer",
+          "ceo"
+        ],
+        "handoff_chain": [
+          "audience-analyst",
+          "growth-editor",
+          "drama-lead"
+        ],
+        "id": "drama-growth-experiment",
+        "last_validated_at": "2026-04-27T05:17:58.924575+00:00",
+        "loop_id": "drama-company-studio-core-loop",
+        "operating_loops": [
+          "development",
+          "greenlight",
+          "production",
+          "post",
+          "release",
+          "recap",
+          "discover",
+          "design",
+          "build",
+          "operate",
+          "validate"
+        ],
+        "output": [
+          "experiment_plan",
+          "kpi_dashboard",
+          "iteration_decision"
+        ],
+        "phase": "operate",
+        "provenance": {
+          "builder": "migration_adapter._legacy_seed_blueprint",
+          "company_id": "drama-company",
+          "compatibility_mode": "legacy_department_seed",
+          "generated_at_utc": "2026-04-27T05:17:58.924575+00:00",
+          "selected_family": "narrative_content_studio",
+          "source_department_id": "drama",
+          "source_id": "drama-provisional-seed",
+          "source_type": "local_reference_library",
+          "strategy": "search_then_adapt",
+          "strategy_inputs": {
+            "force_generate": false,
+            "local_reference_ids": [
+              "drama-provisional-seed"
+            ],
+            "prefer_online": false,
+            "reference_ids": [
+              "drama-provisional-seed"
+            ],
+            "remote_reference_ids": [],
+            "require_online": false,
+            "selected_family": "narrative_content_studio"
+          },
+          "strategy_rationale": [
+            "A compatible local reference seed exists, so reuse it first and adapt it into company-scoped skills."
+          ]
+        },
+        "readiness": "ready",
+        "selected_family": "narrative_content_studio",
+        "source_id": "drama-provisional-seed",
+        "source_skill_id": "drama-growth-experiment",
+        "source_type": "local_reference_library",
+        "stage_id": "release",
+        "stage_order": 4,
+        "stage_required_artifacts": [
+          "production_board",
+          "qc_report"
+        ],
+        "stage_required_reviews": [
+          "editing_qc"
+        ],
+        "strategy": "search_then_adapt",
+        "summary": "Run growth experiments on packaging and distribution.",
+        "tool_gate_id": "drama-growth-experiment-tool-gate",
+        "tool_policy": {
+          "allow_degraded_tools": false,
+          "allowed_tool_ids": [],
+          "execution_mode": "best_effort",
+          "prohibited_tool_capabilities": [],
+          "prohibited_tool_ids": [],
+          "required_tool_capabilities": [],
+          "required_tool_ids": []
+        },
+        "validation_status": "validated"
+      },
+      {
+        "acceptance_checks": [
+          "retention_analysis",
+          "revenue_drivers",
+          "action_ownership"
+        ],
+        "command": "/drama-revenue-retention-review",
+        "default_agents": [
+          "drama-lead",
+          "growth-editor",
+          "audience-analyst"
+        ],
+        "department": "drama",
+        "escalation_path": [
+          "drama-lead",
+          "operations-producer",
+          "ceo"
+        ],
+        "handoff_chain": [
+          "audience-analyst",
+          "growth-editor",
+          "drama-lead"
+        ],
+        "id": "drama-revenue-retention-review",
+        "last_validated_at": "2026-04-27T05:17:58.924575+00:00",
+        "loop_id": "drama-company-studio-core-loop",
+        "operating_loops": [
+          "development",
+          "greenlight",
+          "production",
+          "post",
+          "release",
+          "recap",
+          "discover",
+          "design",
+          "build",
+          "operate",
+          "validate",
+          "improve"
+        ],
+        "output": [
+          "review_report",
+          "optimization_backlog",
+          "next_cycle_priorities"
+        ],
+        "phase": "improve",
+        "provenance": {
+          "builder": "migration_adapter._legacy_seed_blueprint",
+          "company_id": "drama-company",
+          "compatibility_mode": "legacy_department_seed",
+          "generated_at_utc": "2026-04-27T05:17:58.924575+00:00",
+          "selected_family": "narrative_content_studio",
+          "source_department_id": "drama",
+          "source_id": "drama-provisional-seed",
+          "source_type": "local_reference_library",
+          "strategy": "search_then_adapt",
+          "strategy_inputs": {
+            "force_generate": false,
+            "local_reference_ids": [
+              "drama-provisional-seed"
+            ],
+            "prefer_online": false,
+            "reference_ids": [
+              "drama-provisional-seed"
+            ],
+            "remote_reference_ids": [],
+            "require_online": false,
+            "selected_family": "narrative_content_studio"
+          },
+          "strategy_rationale": [
+            "A compatible local reference seed exists, so reuse it first and adapt it into company-scoped skills."
+          ]
+        },
+        "readiness": "ready",
+        "selected_family": "narrative_content_studio",
+        "source_id": "drama-provisional-seed",
+        "source_skill_id": "drama-revenue-retention-review",
+        "source_type": "local_reference_library",
+        "stage_id": "recap",
+        "stage_order": 5,
+        "stage_required_artifacts": [
+          "season_arc_map",
+          "qc_report"
+        ],
+        "stage_required_reviews": [
+          "greenlight_review",
+          "editing_qc"
+        ],
+        "strategy": "search_then_adapt",
+        "summary": "Review retention and revenue drivers, then reprioritize.",
+        "tool_gate_id": "drama-revenue-retention-review-tool-gate",
+        "tool_policy": {
+          "allow_degraded_tools": true,
+          "allowed_tool_ids": [
+            "drama-company-browser-docs",
+            "drama-company-editorial-review"
+          ],
+          "execution_mode": "best_effort",
+          "prohibited_tool_capabilities": [],
+          "prohibited_tool_ids": [],
+          "required_tool_capabilities": [],
+          "required_tool_ids": []
+        },
+        "validation_status": "validated"
+      }
+    ]
+  },
+  "skill_graph": {
+    "handoff_edges": [
+      {
+        "from": "audience-analyst",
+        "skill_id": "drama-ip-positioning",
+        "to": "drama-showrunner"
+      },
+      {
+        "from": "drama-showrunner",
+        "skill_id": "drama-ip-positioning",
+        "to": "drama-lead"
+      },
+      {
+        "from": "story-architect",
+        "skill_id": "drama-season-arc",
+        "to": "drama-showrunner"
+      },
+      {
+        "from": "drama-showrunner",
+        "skill_id": "drama-season-arc",
+        "to": "drama-lead"
+      },
+      {
+        "from": "scriptwriter",
+        "skill_id": "drama-episode-room",
+        "to": "dialogue-editor"
+      },
+      {
+        "from": "dialogue-editor",
+        "skill_id": "drama-episode-room",
+        "to": "episode-director"
+      },
+      {
+        "from": "dialogue-editor",
+        "skill_id": "drama-dialogue-polish",
+        "to": "scriptwriter"
+      },
+      {
+        "from": "scriptwriter",
+        "skill_id": "drama-dialogue-polish",
+        "to": "drama-showrunner"
+      },
+      {
+        "from": "episode-director",
+        "skill_id": "drama-production-board",
+        "to": "post-production-editor"
+      },
+      {
+        "from": "post-production-editor",
+        "skill_id": "drama-production-board",
+        "to": "drama-lead"
+      },
+      {
+        "from": "post-production-editor",
+        "skill_id": "drama-editing-qc",
+        "to": "audience-analyst"
+      },
+      {
+        "from": "audience-analyst",
+        "skill_id": "drama-editing-qc",
+        "to": "drama-lead"
+      },
+      {
+        "from": "audience-analyst",
+        "skill_id": "drama-growth-experiment",
+        "to": "growth-editor"
+      },
+      {
+        "from": "growth-editor",
+        "skill_id": "drama-growth-experiment",
+        "to": "drama-lead"
+      },
+      {
+        "from": "audience-analyst",
+        "skill_id": "drama-revenue-retention-review",
+        "to": "growth-editor"
+      },
+      {
+        "from": "growth-editor",
+        "skill_id": "drama-revenue-retention-review",
+        "to": "drama-lead"
+      }
+    ],
+    "skills": [
+      {
+        "acceptance_checks": [
+          "audience_fit",
+          "hook_strength",
+          "scope_bounds"
+        ],
+        "handoff_chain": [
+          "audience-analyst",
+          "drama-showrunner",
+          "drama-lead"
+        ],
+        "loop_id": "drama-company-studio-core-loop",
+        "output": [
+          "ip_positioning_brief",
+          "audience_segments",
+          "risk_notes"
+        ],
+        "phase": "discover",
+        "selected_family": "narrative_content_studio",
+        "skill_id": "drama-ip-positioning",
+        "stage_id": "development",
+        "stage_order": 0,
+        "stage_required_artifacts": [
+          "season_arc_map"
+        ],
+        "stage_required_reviews": [
+          "greenlight_review"
+        ]
+      },
+      {
+        "acceptance_checks": [
+          "arc_coherence",
+          "episode_hooks",
+          "production_feasibility"
+        ],
+        "handoff_chain": [
+          "story-architect",
+          "drama-showrunner",
+          "drama-lead"
+        ],
+        "loop_id": "drama-company-studio-core-loop",
+        "output": [
+          "season_arc_map",
+          "episode_objectives",
+          "dependency_notes"
+        ],
+        "phase": "design",
+        "selected_family": "narrative_content_studio",
+        "skill_id": "drama-season-arc",
+        "stage_id": "greenlight",
+        "stage_order": 1,
+        "stage_required_artifacts": [
+          "season_arc_map",
+          "production_board"
+        ],
+        "stage_required_reviews": [
+          "greenlight_review"
+        ]
+      },
+      {
+        "acceptance_checks": [
+          "scene_purpose",
+          "conflict_progression",
+          "production_ready"
+        ],
+        "handoff_chain": [
+          "scriptwriter",
+          "dialogue-editor",
+          "episode-director"
+        ],
+        "loop_id": "drama-company-studio-core-loop",
+        "output": [
+          "episode_draft",
+          "rewrite_notes",
+          "shot_requirements"
+        ],
+        "phase": "build",
+        "selected_family": "narrative_content_studio",
+        "skill_id": "drama-episode-room",
+        "stage_id": "production",
+        "stage_order": 2,
+        "stage_required_artifacts": [
+          "production_board"
+        ],
+        "stage_required_reviews": [
+          "greenlight_review"
+        ]
+      },
+      {
+        "acceptance_checks": [
+          "voice_consistency",
+          "pacing_quality",
+          "hook_density"
+        ],
+        "handoff_chain": [
+          "dialogue-editor",
+          "scriptwriter",
+          "drama-showrunner"
+        ],
+        "loop_id": "drama-company-studio-core-loop",
+        "output": [
+          "dialogue_revision",
+          "character_voice_sheet",
+          "pacing_report"
+        ],
+        "phase": "build",
+        "selected_family": "narrative_content_studio",
+        "skill_id": "drama-dialogue-polish",
+        "stage_id": "production",
+        "stage_order": 2,
+        "stage_required_artifacts": [
+          "production_board"
+        ],
+        "stage_required_reviews": [
+          "greenlight_review"
+        ]
+      },
+      {
+        "acceptance_checks": [
+          "schedule_alignment",
+          "resource_constraints",
+          "risk_response"
+        ],
+        "handoff_chain": [
+          "episode-director",
+          "post-production-editor",
+          "drama-lead"
+        ],
+        "loop_id": "drama-company-studio-core-loop",
+        "output": [
+          "production_board",
+          "schedule_plan",
+          "blocker_actions"
+        ],
+        "phase": "operate",
+        "selected_family": "narrative_content_studio",
+        "skill_id": "drama-production-board",
+        "stage_id": "release",
+        "stage_order": 4,
+        "stage_required_artifacts": [
+          "production_board",
+          "qc_report"
+        ],
+        "stage_required_reviews": [
+          "editing_qc"
+        ]
+      },
+      {
+        "acceptance_checks": [
+          "edit_quality",
+          "continuity_checks",
+          "release_readiness"
+        ],
+        "handoff_chain": [
+          "post-production-editor",
+          "audience-analyst",
+          "drama-lead"
+        ],
+        "loop_id": "drama-company-studio-core-loop",
+        "output": [
+          "qc_report",
+          "fix_list",
+          "release_recommendation"
+        ],
+        "phase": "validate",
+        "selected_family": "narrative_content_studio",
+        "skill_id": "drama-editing-qc",
+        "stage_id": "post",
+        "stage_order": 3,
+        "stage_required_artifacts": [
+          "qc_report"
+        ],
+        "stage_required_reviews": [
+          "editing_qc"
+        ]
+      },
+      {
+        "acceptance_checks": [
+          "experiment_design",
+          "metric_tracking",
+          "rollback_conditions"
+        ],
+        "handoff_chain": [
+          "audience-analyst",
+          "growth-editor",
+          "drama-lead"
+        ],
+        "loop_id": "drama-company-studio-core-loop",
+        "output": [
+          "experiment_plan",
+          "kpi_dashboard",
+          "iteration_decision"
+        ],
+        "phase": "operate",
+        "selected_family": "narrative_content_studio",
+        "skill_id": "drama-growth-experiment",
+        "stage_id": "release",
+        "stage_order": 4,
+        "stage_required_artifacts": [
+          "production_board",
+          "qc_report"
+        ],
+        "stage_required_reviews": [
+          "editing_qc"
+        ]
+      },
+      {
+        "acceptance_checks": [
+          "retention_analysis",
+          "revenue_drivers",
+          "action_ownership"
+        ],
+        "handoff_chain": [
+          "audience-analyst",
+          "growth-editor",
+          "drama-lead"
+        ],
+        "loop_id": "drama-company-studio-core-loop",
+        "output": [
+          "review_report",
+          "optimization_backlog",
+          "next_cycle_priorities"
+        ],
+        "phase": "improve",
+        "selected_family": "narrative_content_studio",
+        "skill_id": "drama-revenue-retention-review",
+        "stage_id": "recap",
+        "stage_order": 5,
+        "stage_required_artifacts": [
+          "season_arc_map",
+          "qc_report"
+        ],
+        "stage_required_reviews": [
+          "greenlight_review",
+          "editing_qc"
+        ]
+      }
+    ]
+  },
+  "skills": [
+    "drama-ip-positioning",
+    "drama-season-arc",
+    "drama-episode-room",
+    "drama-dialogue-polish",
+    "drama-production-board",
+    "drama-editing-qc",
+    "drama-growth-experiment",
+    "drama-revenue-retention-review"
+  ],
+  "source_department_id": "drama",
+  "tool_bindings": [
+    {
+      "binding_id": "drama-company-browser-docs-binding",
+      "binding_state": "planned",
+      "binding_target": "pending-resolution",
+      "missing_requirements": [
+        "binding_resolution_pending"
+      ],
+      "resolution_source": "platform_seed",
+      "selected_family": "narrative_content_studio",
+      "tool_id": "drama-company-browser-docs"
+    },
+    {
+      "binding_id": "drama-company-asset-registry-binding",
+      "binding_state": "planned",
+      "binding_target": "pending-resolution",
+      "missing_requirements": [
+        "binding_resolution_pending"
+      ],
+      "resolution_source": "platform_seed",
+      "selected_family": "narrative_content_studio",
+      "tool_id": "drama-company-asset-registry"
+    },
+    {
+      "binding_id": "drama-company-editorial-review-binding",
+      "binding_state": "planned",
+      "binding_target": "pending-resolution",
+      "missing_requirements": [
+        "binding_resolution_pending"
+      ],
+      "resolution_source": "platform_seed",
+      "selected_family": "narrative_content_studio",
+      "tool_id": "drama-company-editorial-review"
+    }
+  ],
+  "tool_catalog": {
+    "tools": [
+      {
+        "binding_target_hint": "",
+        "capabilities": [
+          "open_pages",
+          "extract_content"
+        ],
+        "discovery_provider_id": "",
+        "id": "drama-company-browser-docs",
+        "installation_hints": [],
+        "kind": "browser",
+        "last_validated_at": "2026-04-27T05:17:58.924575+00:00",
+        "missing_requirements": [
+          "binding_resolution_pending"
+        ],
+        "provenance": {
+          "builder": "tool_catalog.build_family_tool_catalog",
+          "catalog_kind": "browser",
+          "company_id": "drama-company",
+          "generated_at_utc": "2026-04-27T05:17:58.924575+00:00",
+          "online_discovery": {},
+          "selected_family": "narrative_content_studio",
+          "source_id": "browser-docs",
+          "source_tool_id": "browser-docs",
+          "source_type": "platform_seed",
+          "strategy": "search_then_bind",
+          "strategy_inputs": {
+            "family_id": "narrative_content_studio",
+            "force_generate": false,
+            "has_local_runtime": false,
+            "needs_network": true,
+            "prefer_online": false,
+            "require_online": false,
+            "required_credentials": [],
+            "required_runtime": [
+              "network_access"
+            ],
+            "seed_id": "browser-docs"
+          },
+          "strategy_rationale": [
+            "Use the platform seed as the desired capability profile, then resolve and bind a runtime endpoint during instantiation."
+          ]
+        },
+        "readiness": "planned",
+        "required_credentials": [],
+        "required_runtime": [
+          "network_access"
+        ],
+        "selected_family": "narrative_content_studio",
+        "source_id": "browser-docs",
+        "source_tool_id": "browser-docs",
+        "source_type": "platform_seed",
+        "strategy": "search_then_bind",
+        "summary": "Open documentation, references, and external operating context.",
+        "validation_status": "pending"
+      },
+      {
+        "binding_target_hint": "",
+        "capabilities": [
+          "asset_lookup",
+          "version_trace",
+          "package_manifest"
+        ],
+        "discovery_provider_id": "",
+        "id": "drama-company-asset-registry",
+        "installation_hints": [],
+        "kind": "asset_management",
+        "last_validated_at": "2026-04-27T05:17:58.924575+00:00",
+        "missing_requirements": [
+          "binding_resolution_pending"
+        ],
+        "provenance": {
+          "builder": "tool_catalog.build_family_tool_catalog",
+          "catalog_kind": "asset_management",
+          "company_id": "drama-company",
+          "generated_at_utc": "2026-04-27T05:17:58.924575+00:00",
+          "online_discovery": {},
+          "selected_family": "narrative_content_studio",
+          "source_id": "asset-registry",
+          "source_tool_id": "asset-registry",
+          "source_type": "platform_seed",
+          "strategy": "local_search",
+          "strategy_inputs": {
+            "family_id": "narrative_content_studio",
+            "force_generate": false,
+            "has_local_runtime": true,
+            "needs_network": false,
+            "prefer_online": false,
+            "require_online": false,
+            "required_credentials": [],
+            "required_runtime": [
+              "local_workspace"
+            ],
+            "seed_id": "asset-registry"
+          },
+          "strategy_rationale": [
+            "The tool can be satisfied from local runtime capabilities, so local discovery is sufficient before binding."
+          ]
+        },
+        "readiness": "planned",
+        "required_credentials": [],
+        "required_runtime": [
+          "local_workspace"
+        ],
+        "selected_family": "narrative_content_studio",
+        "source_id": "asset-registry",
+        "source_tool_id": "asset-registry",
+        "source_type": "platform_seed",
+        "strategy": "local_search",
+        "summary": "Track media assets and delivery package lineage.",
+        "validation_status": "pending"
+      },
+      {
+        "binding_target_hint": "",
+        "capabilities": [
+          "review_checklists",
+          "approval_capture"
+        ],
+        "discovery_provider_id": "",
+        "id": "drama-company-editorial-review",
+        "installation_hints": [],
+        "kind": "review",
+        "last_validated_at": "2026-04-27T05:17:58.924575+00:00",
+        "missing_requirements": [
+          "binding_resolution_pending"
+        ],
+        "provenance": {
+          "builder": "tool_catalog.build_family_tool_catalog",
+          "catalog_kind": "review",
+          "company_id": "drama-company",
+          "generated_at_utc": "2026-04-27T05:17:58.924575+00:00",
+          "online_discovery": {},
+          "selected_family": "narrative_content_studio",
+          "source_id": "editorial-review",
+          "source_tool_id": "editorial-review",
+          "source_type": "platform_seed",
+          "strategy": "local_search",
+          "strategy_inputs": {
+            "family_id": "narrative_content_studio",
+            "force_generate": false,
+            "has_local_runtime": true,
+            "needs_network": false,
+            "prefer_online": false,
+            "require_online": false,
+            "required_credentials": [],
+            "required_runtime": [
+              "local_workspace"
+            ],
+            "seed_id": "editorial-review"
+          },
+          "strategy_rationale": [
+            "The tool can be satisfied from local runtime capabilities, so local discovery is sufficient before binding."
+          ]
+        },
+        "readiness": "planned",
+        "required_credentials": [],
+        "required_runtime": [
+          "local_workspace"
+        ],
+        "selected_family": "narrative_content_studio",
+        "source_id": "editorial-review",
+        "source_tool_id": "editorial-review",
+        "source_type": "platform_seed",
+        "strategy": "local_search",
+        "summary": "Run editorial packaging and release-readiness checks.",
+        "validation_status": "pending"
+      }
+    ]
+  },
+  "tool_gates": [
+    {
+      "allow_degraded_tools": true,
+      "allowed_tool_ids": [
+        "drama-company-browser-docs"
+      ],
+      "execution_mode": "best_effort",
+      "loop_id": "drama-company-studio-core-loop",
+      "phase": "discover",
+      "preferred_tool_ids": [
+        "drama-company-browser-docs"
+      ],
+      "prohibited_capabilities": [],
+      "prohibited_tool_ids": [],
+      "rationale": [
+        "This stage allows degraded progress, so tool enforcement stays best-effort unless the operator overrides policy.",
+        "Allowed tools are narrowed to kinds that fit the current workflow phase."
+      ],
+      "required_capabilities": [],
+      "required_tool_ids": [],
+      "selected_family": "narrative_content_studio",
+      "skill_id": "drama-ip-positioning",
+      "stage_id": "development",
+      "stage_order": 0,
+      "stage_required_artifacts": [
+        "season_arc_map"
+      ],
+      "stage_required_reviews": [
+        "greenlight_review"
+      ],
+      "tool_gate_id": "drama-ip-positioning-tool-gate"
+    },
+    {
+      "allow_degraded_tools": true,
+      "allowed_tool_ids": [
+        "drama-company-browser-docs"
+      ],
+      "execution_mode": "best_effort",
+      "loop_id": "drama-company-studio-core-loop",
+      "phase": "design",
+      "preferred_tool_ids": [
+        "drama-company-browser-docs"
+      ],
+      "prohibited_capabilities": [],
+      "prohibited_tool_ids": [],
+      "rationale": [
+        "This stage allows degraded progress, so tool enforcement stays best-effort unless the operator overrides policy.",
+        "Allowed tools are narrowed to kinds that fit the current workflow phase."
+      ],
+      "required_capabilities": [],
+      "required_tool_ids": [],
+      "selected_family": "narrative_content_studio",
+      "skill_id": "drama-season-arc",
+      "stage_id": "greenlight",
+      "stage_order": 1,
+      "stage_required_artifacts": [
+        "season_arc_map",
+        "production_board"
+      ],
+      "stage_required_reviews": [
+        "greenlight_review"
+      ],
+      "tool_gate_id": "drama-season-arc-tool-gate"
+    },
+    {
+      "allow_degraded_tools": false,
+      "allowed_tool_ids": [
+        "drama-company-asset-registry"
+      ],
+      "execution_mode": "best_effort",
+      "loop_id": "drama-company-studio-core-loop",
+      "phase": "build",
+      "preferred_tool_ids": [
+        "drama-company-asset-registry"
+      ],
+      "prohibited_capabilities": [],
+      "prohibited_tool_ids": [],
+      "rationale": [
+        "This stage narrows execution to deterministic local tools, but no mandatory live-gated tool is available by default.",
+        "Execution remains best-effort until the operator pins a required live tool through an explicit policy override.",
+        "Allowed tools are narrowed to kinds that fit the current workflow phase."
+      ],
+      "required_capabilities": [],
+      "required_tool_ids": [],
+      "selected_family": "narrative_content_studio",
+      "skill_id": "drama-episode-room",
+      "stage_id": "production",
+      "stage_order": 2,
+      "stage_required_artifacts": [
+        "production_board"
+      ],
+      "stage_required_reviews": [
+        "greenlight_review"
+      ],
+      "tool_gate_id": "drama-episode-room-tool-gate"
+    },
+    {
+      "allow_degraded_tools": false,
+      "allowed_tool_ids": [
+        "drama-company-asset-registry"
+      ],
+      "execution_mode": "best_effort",
+      "loop_id": "drama-company-studio-core-loop",
+      "phase": "build",
+      "preferred_tool_ids": [
+        "drama-company-asset-registry"
+      ],
+      "prohibited_capabilities": [],
+      "prohibited_tool_ids": [],
+      "rationale": [
+        "This stage narrows execution to deterministic local tools, but no mandatory live-gated tool is available by default.",
+        "Execution remains best-effort until the operator pins a required live tool through an explicit policy override.",
+        "Allowed tools are narrowed to kinds that fit the current workflow phase."
+      ],
+      "required_capabilities": [],
+      "required_tool_ids": [],
+      "selected_family": "narrative_content_studio",
+      "skill_id": "drama-dialogue-polish",
+      "stage_id": "production",
+      "stage_order": 2,
+      "stage_required_artifacts": [
+        "production_board"
+      ],
+      "stage_required_reviews": [
+        "greenlight_review"
+      ],
+      "tool_gate_id": "drama-dialogue-polish-tool-gate"
+    },
+    {
+      "allow_degraded_tools": false,
+      "allowed_tool_ids": [],
+      "execution_mode": "best_effort",
+      "loop_id": "drama-company-studio-core-loop",
+      "phase": "operate",
+      "preferred_tool_ids": [
+        "drama-company-browser-docs"
+      ],
+      "prohibited_capabilities": [],
+      "prohibited_tool_ids": [],
+      "rationale": [
+        "This stage does not authorize preferred external or credential-bound tools by default when no deterministic local tool is available.",
+        "Operators must explicitly override policy before using network-backed or credential-bound tooling in this strict phase.",
+        "Allowed tools are narrowed to kinds that fit the current workflow phase."
+      ],
+      "required_capabilities": [],
+      "required_tool_ids": [],
+      "selected_family": "narrative_content_studio",
+      "skill_id": "drama-production-board",
+      "stage_id": "release",
+      "stage_order": 4,
+      "stage_required_artifacts": [
+        "production_board",
+        "qc_report"
+      ],
+      "stage_required_reviews": [
+        "editing_qc"
+      ],
+      "tool_gate_id": "drama-production-board-tool-gate"
+    },
+    {
+      "allow_degraded_tools": false,
+      "allowed_tool_ids": [
+        "drama-company-editorial-review"
+      ],
+      "execution_mode": "best_effort",
+      "loop_id": "drama-company-studio-core-loop",
+      "phase": "validate",
+      "preferred_tool_ids": [
+        "drama-company-browser-docs",
+        "drama-company-editorial-review"
+      ],
+      "prohibited_capabilities": [],
+      "prohibited_tool_ids": [],
+      "rationale": [
+        "This stage narrows execution to deterministic local tools, but no mandatory live-gated tool is available by default.",
+        "Execution remains best-effort until the operator pins a required live tool through an explicit policy override.",
+        "Allowed tools are narrowed to kinds that fit the current workflow phase."
+      ],
+      "required_capabilities": [],
+      "required_tool_ids": [],
+      "selected_family": "narrative_content_studio",
+      "skill_id": "drama-editing-qc",
+      "stage_id": "post",
+      "stage_order": 3,
+      "stage_required_artifacts": [
+        "qc_report"
+      ],
+      "stage_required_reviews": [
+        "editing_qc"
+      ],
+      "tool_gate_id": "drama-editing-qc-tool-gate"
+    },
+    {
+      "allow_degraded_tools": false,
+      "allowed_tool_ids": [],
+      "execution_mode": "best_effort",
+      "loop_id": "drama-company-studio-core-loop",
+      "phase": "operate",
+      "preferred_tool_ids": [
+        "drama-company-browser-docs"
+      ],
+      "prohibited_capabilities": [],
+      "prohibited_tool_ids": [],
+      "rationale": [
+        "This stage does not authorize preferred external or credential-bound tools by default when no deterministic local tool is available.",
+        "Operators must explicitly override policy before using network-backed or credential-bound tooling in this strict phase.",
+        "Allowed tools are narrowed to kinds that fit the current workflow phase."
+      ],
+      "required_capabilities": [],
+      "required_tool_ids": [],
+      "selected_family": "narrative_content_studio",
+      "skill_id": "drama-growth-experiment",
+      "stage_id": "release",
+      "stage_order": 4,
+      "stage_required_artifacts": [
+        "production_board",
+        "qc_report"
+      ],
+      "stage_required_reviews": [
+        "editing_qc"
+      ],
+      "tool_gate_id": "drama-growth-experiment-tool-gate"
+    },
+    {
+      "allow_degraded_tools": true,
+      "allowed_tool_ids": [
+        "drama-company-browser-docs",
+        "drama-company-editorial-review"
+      ],
+      "execution_mode": "best_effort",
+      "loop_id": "drama-company-studio-core-loop",
+      "phase": "improve",
+      "preferred_tool_ids": [
+        "drama-company-browser-docs",
+        "drama-company-editorial-review"
+      ],
+      "prohibited_capabilities": [],
+      "prohibited_tool_ids": [],
+      "rationale": [
+        "This stage allows degraded progress, so tool enforcement stays best-effort unless the operator overrides policy.",
+        "Allowed tools are narrowed to kinds that fit the current workflow phase."
+      ],
+      "required_capabilities": [],
+      "required_tool_ids": [],
+      "selected_family": "narrative_content_studio",
+      "skill_id": "drama-revenue-retention-review",
+      "stage_id": "recap",
+      "stage_order": 5,
+      "stage_required_artifacts": [
+        "season_arc_map",
+        "qc_report"
+      ],
+      "stage_required_reviews": [
+        "greenlight_review",
+        "editing_qc"
+      ],
+      "tool_gate_id": "drama-revenue-retention-review-tool-gate"
+    }
+  ],
+  "tool_readiness": [
+    {
+      "missing_requirements": [
+        "binding_resolution_pending"
+      ],
+      "notes": [
+        "Await binding resolution during instance materialization."
+      ],
+      "selected_family": "narrative_content_studio",
+      "status": "planned",
+      "tool_id": "drama-company-browser-docs",
+      "validation_status": "pending"
+    },
+    {
+      "missing_requirements": [
+        "binding_resolution_pending"
+      ],
+      "notes": [
+        "Await binding resolution during instance materialization."
+      ],
+      "selected_family": "narrative_content_studio",
+      "status": "planned",
+      "tool_id": "drama-company-asset-registry",
+      "validation_status": "pending"
+    },
+    {
+      "missing_requirements": [
+        "binding_resolution_pending"
+      ],
+      "notes": [
+        "Await binding resolution during instance materialization."
+      ],
+      "selected_family": "narrative_content_studio",
+      "status": "planned",
+      "tool_id": "drama-company-editorial-review",
+      "validation_status": "pending"
+    }
+  ]
+}

@@ -1,0 +1,803 @@
+{
+  "skills": [
+    {
+      "acceptance_checks": [
+        "audience_fit",
+        "hook_strength",
+        "scope_bounds"
+      ],
+      "command": "/drama-ip-positioning",
+      "default_agents": [
+        "drama-lead",
+        "drama-showrunner",
+        "audience-analyst"
+      ],
+      "department": "drama",
+      "escalation_path": [
+        "drama-lead",
+        "operations-producer",
+        "ceo"
+      ],
+      "handoff_chain": [
+        "audience-analyst",
+        "drama-showrunner",
+        "drama-lead"
+      ],
+      "id": "drama-ip-positioning",
+      "last_validated_at": "2026-04-27T05:17:58.924575+00:00",
+      "loop_id": "drama-company-studio-core-loop",
+      "operating_loops": [
+        "development",
+        "greenlight",
+        "production",
+        "post",
+        "release",
+        "recap",
+        "discover"
+      ],
+      "output": [
+        "ip_positioning_brief",
+        "audience_segments",
+        "risk_notes"
+      ],
+      "phase": "discover",
+      "provenance": {
+        "builder": "migration_adapter._legacy_seed_blueprint",
+        "company_id": "drama-company",
+        "compatibility_mode": "legacy_department_seed",
+        "generated_at_utc": "2026-04-27T05:17:58.924575+00:00",
+        "selected_family": "narrative_content_studio",
+        "source_department_id": "drama",
+        "source_id": "drama-provisional-seed",
+        "source_type": "local_reference_library",
+        "strategy": "search_then_adapt",
+        "strategy_inputs": {
+          "force_generate": false,
+          "local_reference_ids": [
+            "drama-provisional-seed"
+          ],
+          "prefer_online": false,
+          "reference_ids": [
+            "drama-provisional-seed"
+          ],
+          "remote_reference_ids": [],
+          "require_online": false,
+          "selected_family": "narrative_content_studio"
+        },
+        "strategy_rationale": [
+          "A compatible local reference seed exists, so reuse it first and adapt it into company-scoped skills."
+        ]
+      },
+      "readiness": "ready",
+      "selected_family": "narrative_content_studio",
+      "source_id": "drama-provisional-seed",
+      "source_skill_id": "drama-ip-positioning",
+      "source_type": "local_reference_library",
+      "stage_id": "development",
+      "stage_order": 0,
+      "stage_required_artifacts": [
+        "season_arc_map"
+      ],
+      "stage_required_reviews": [
+        "greenlight_review"
+      ],
+      "strategy": "search_then_adapt",
+      "summary": "Position target audience, tone, and IP angle.",
+      "tool_gate_id": "drama-ip-positioning-tool-gate",
+      "tool_policy": {
+        "allow_degraded_tools": true,
+        "allowed_tool_ids": [
+          "drama-company-browser-docs"
+        ],
+        "execution_mode": "best_effort",
+        "prohibited_tool_capabilities": [],
+        "prohibited_tool_ids": [],
+        "required_tool_capabilities": [],
+        "required_tool_ids": []
+      },
+      "validation_status": "validated"
+    },
+    {
+      "acceptance_checks": [
+        "arc_coherence",
+        "episode_hooks",
+        "production_feasibility"
+      ],
+      "command": "/drama-season-arc",
+      "default_agents": [
+        "drama-showrunner",
+        "story-architect",
+        "drama-lead"
+      ],
+      "department": "drama",
+      "escalation_path": [
+        "drama-lead",
+        "operations-producer",
+        "ceo"
+      ],
+      "handoff_chain": [
+        "story-architect",
+        "drama-showrunner",
+        "drama-lead"
+      ],
+      "id": "drama-season-arc",
+      "last_validated_at": "2026-04-27T05:17:58.924575+00:00",
+      "loop_id": "drama-company-studio-core-loop",
+      "operating_loops": [
+        "development",
+        "greenlight",
+        "production",
+        "post",
+        "release",
+        "recap",
+        "discover",
+        "design"
+      ],
+      "output": [
+        "season_arc_map",
+        "episode_objectives",
+        "dependency_notes"
+      ],
+      "phase": "design",
+      "provenance": {
+        "builder": "migration_adapter._legacy_seed_blueprint",
+        "company_id": "drama-company",
+        "compatibility_mode": "legacy_department_seed",
+        "generated_at_utc": "2026-04-27T05:17:58.924575+00:00",
+        "selected_family": "narrative_content_studio",
+        "source_department_id": "drama",
+        "source_id": "drama-provisional-seed",
+        "source_type": "local_reference_library",
+        "strategy": "search_then_adapt",
+        "strategy_inputs": {
+          "force_generate": false,
+          "local_reference_ids": [
+            "drama-provisional-seed"
+          ],
+          "prefer_online": false,
+          "reference_ids": [
+            "drama-provisional-seed"
+          ],
+          "remote_reference_ids": [],
+          "require_online": false,
+          "selected_family": "narrative_content_studio"
+        },
+        "strategy_rationale": [
+          "A compatible local reference seed exists, so reuse it first and adapt it into company-scoped skills."
+        ]
+      },
+      "readiness": "ready",
+      "selected_family": "narrative_content_studio",
+      "source_id": "drama-provisional-seed",
+      "source_skill_id": "drama-season-arc",
+      "source_type": "local_reference_library",
+      "stage_id": "greenlight",
+      "stage_order": 1,
+      "stage_required_artifacts": [
+        "season_arc_map",
+        "production_board"
+      ],
+      "stage_required_reviews": [
+        "greenlight_review"
+      ],
+      "strategy": "search_then_adapt",
+      "summary": "Design season arc, pacing, and payoff structure.",
+      "tool_gate_id": "drama-season-arc-tool-gate",
+      "tool_policy": {
+        "allow_degraded_tools": true,
+        "allowed_tool_ids": [
+          "drama-company-browser-docs"
+        ],
+        "execution_mode": "best_effort",
+        "prohibited_tool_capabilities": [],
+        "prohibited_tool_ids": [],
+        "required_tool_capabilities": [],
+        "required_tool_ids": []
+      },
+      "validation_status": "validated"
+    },
+    {
+      "acceptance_checks": [
+        "scene_purpose",
+        "conflict_progression",
+        "production_ready"
+      ],
+      "command": "/drama-episode-room",
+      "default_agents": [
+        "scriptwriter",
+        "story-architect",
+        "episode-director"
+      ],
+      "department": "drama",
+      "escalation_path": [
+        "drama-lead",
+        "operations-producer",
+        "ceo"
+      ],
+      "handoff_chain": [
+        "scriptwriter",
+        "dialogue-editor",
+        "episode-director"
+      ],
+      "id": "drama-episode-room",
+      "last_validated_at": "2026-04-27T05:17:58.924575+00:00",
+      "loop_id": "drama-company-studio-core-loop",
+      "operating_loops": [
+        "development",
+        "greenlight",
+        "production",
+        "post",
+        "release",
+        "recap",
+        "discover",
+        "design",
+        "build"
+      ],
+      "output": [
+        "episode_draft",
+        "rewrite_notes",
+        "shot_requirements"
+      ],
+      "phase": "build",
+      "provenance": {
+        "builder": "migration_adapter._legacy_seed_blueprint",
+        "company_id": "drama-company",
+        "compatibility_mode": "legacy_department_seed",
+        "generated_at_utc": "2026-04-27T05:17:58.924575+00:00",
+        "selected_family": "narrative_content_studio",
+        "source_department_id": "drama",
+        "source_id": "drama-provisional-seed",
+        "source_type": "local_reference_library",
+        "strategy": "search_then_adapt",
+        "strategy_inputs": {
+          "force_generate": false,
+          "local_reference_ids": [
+            "drama-provisional-seed"
+          ],
+          "prefer_online": false,
+          "reference_ids": [
+            "drama-provisional-seed"
+          ],
+          "remote_reference_ids": [],
+          "require_online": false,
+          "selected_family": "narrative_content_studio"
+        },
+        "strategy_rationale": [
+          "A compatible local reference seed exists, so reuse it first and adapt it into company-scoped skills."
+        ]
+      },
+      "readiness": "ready",
+      "selected_family": "narrative_content_studio",
+      "source_id": "drama-provisional-seed",
+      "source_skill_id": "drama-episode-room",
+      "source_type": "local_reference_library",
+      "stage_id": "production",
+      "stage_order": 2,
+      "stage_required_artifacts": [
+        "production_board"
+      ],
+      "stage_required_reviews": [
+        "greenlight_review"
+      ],
+      "strategy": "search_then_adapt",
+      "summary": "Generate and iterate episode-level drafts.",
+      "tool_gate_id": "drama-episode-room-tool-gate",
+      "tool_policy": {
+        "allow_degraded_tools": false,
+        "allowed_tool_ids": [
+          "drama-company-asset-registry"
+        ],
+        "execution_mode": "best_effort",
+        "prohibited_tool_capabilities": [],
+        "prohibited_tool_ids": [],
+        "required_tool_capabilities": [],
+        "required_tool_ids": []
+      },
+      "validation_status": "validated"
+    },
+    {
+      "acceptance_checks": [
+        "voice_consistency",
+        "pacing_quality",
+        "hook_density"
+      ],
+      "command": "/drama-dialogue-polish",
+      "default_agents": [
+        "dialogue-editor",
+        "scriptwriter",
+        "drama-showrunner"
+      ],
+      "department": "drama",
+      "escalation_path": [
+        "drama-lead",
+        "operations-producer",
+        "ceo"
+      ],
+      "handoff_chain": [
+        "dialogue-editor",
+        "scriptwriter",
+        "drama-showrunner"
+      ],
+      "id": "drama-dialogue-polish",
+      "last_validated_at": "2026-04-27T05:17:58.924575+00:00",
+      "loop_id": "drama-company-studio-core-loop",
+      "operating_loops": [
+        "development",
+        "greenlight",
+        "production",
+        "post",
+        "release",
+        "recap",
+        "discover",
+        "design",
+        "build"
+      ],
+      "output": [
+        "dialogue_revision",
+        "character_voice_sheet",
+        "pacing_report"
+      ],
+      "phase": "build",
+      "provenance": {
+        "builder": "migration_adapter._legacy_seed_blueprint",
+        "company_id": "drama-company",
+        "compatibility_mode": "legacy_department_seed",
+        "generated_at_utc": "2026-04-27T05:17:58.924575+00:00",
+        "selected_family": "narrative_content_studio",
+        "source_department_id": "drama",
+        "source_id": "drama-provisional-seed",
+        "source_type": "local_reference_library",
+        "strategy": "search_then_adapt",
+        "strategy_inputs": {
+          "force_generate": false,
+          "local_reference_ids": [
+            "drama-provisional-seed"
+          ],
+          "prefer_online": false,
+          "reference_ids": [
+            "drama-provisional-seed"
+          ],
+          "remote_reference_ids": [],
+          "require_online": false,
+          "selected_family": "narrative_content_studio"
+        },
+        "strategy_rationale": [
+          "A compatible local reference seed exists, so reuse it first and adapt it into company-scoped skills."
+        ]
+      },
+      "readiness": "ready",
+      "selected_family": "narrative_content_studio",
+      "source_id": "drama-provisional-seed",
+      "source_skill_id": "drama-dialogue-polish",
+      "source_type": "local_reference_library",
+      "stage_id": "production",
+      "stage_order": 2,
+      "stage_required_artifacts": [
+        "production_board"
+      ],
+      "stage_required_reviews": [
+        "greenlight_review"
+      ],
+      "strategy": "search_then_adapt",
+      "summary": "Polish dialogue for character voice and pacing.",
+      "tool_gate_id": "drama-dialogue-polish-tool-gate",
+      "tool_policy": {
+        "allow_degraded_tools": false,
+        "allowed_tool_ids": [
+          "drama-company-asset-registry"
+        ],
+        "execution_mode": "best_effort",
+        "prohibited_tool_capabilities": [],
+        "prohibited_tool_ids": [],
+        "required_tool_capabilities": [],
+        "required_tool_ids": []
+      },
+      "validation_status": "validated"
+    },
+    {
+      "acceptance_checks": [
+        "schedule_alignment",
+        "resource_constraints",
+        "risk_response"
+      ],
+      "command": "/drama-production-board",
+      "default_agents": [
+        "episode-director",
+        "post-production-editor",
+        "drama-lead"
+      ],
+      "department": "drama",
+      "escalation_path": [
+        "drama-lead",
+        "operations-producer",
+        "ceo"
+      ],
+      "handoff_chain": [
+        "episode-director",
+        "post-production-editor",
+        "drama-lead"
+      ],
+      "id": "drama-production-board",
+      "last_validated_at": "2026-04-27T05:17:58.924575+00:00",
+      "loop_id": "drama-company-studio-core-loop",
+      "operating_loops": [
+        "development",
+        "greenlight",
+        "production",
+        "post",
+        "release",
+        "recap",
+        "discover",
+        "design",
+        "build",
+        "operate"
+      ],
+      "output": [
+        "production_board",
+        "schedule_plan",
+        "blocker_actions"
+      ],
+      "phase": "operate",
+      "provenance": {
+        "builder": "migration_adapter._legacy_seed_blueprint",
+        "company_id": "drama-company",
+        "compatibility_mode": "legacy_department_seed",
+        "generated_at_utc": "2026-04-27T05:17:58.924575+00:00",
+        "selected_family": "narrative_content_studio",
+        "source_department_id": "drama",
+        "source_id": "drama-provisional-seed",
+        "source_type": "local_reference_library",
+        "strategy": "search_then_adapt",
+        "strategy_inputs": {
+          "force_generate": false,
+          "local_reference_ids": [
+            "drama-provisional-seed"
+          ],
+          "prefer_online": false,
+          "reference_ids": [
+            "drama-provisional-seed"
+          ],
+          "remote_reference_ids": [],
+          "require_online": false,
+          "selected_family": "narrative_content_studio"
+        },
+        "strategy_rationale": [
+          "A compatible local reference seed exists, so reuse it first and adapt it into company-scoped skills."
+        ]
+      },
+      "readiness": "ready",
+      "selected_family": "narrative_content_studio",
+      "source_id": "drama-provisional-seed",
+      "source_skill_id": "drama-production-board",
+      "source_type": "local_reference_library",
+      "stage_id": "release",
+      "stage_order": 4,
+      "stage_required_artifacts": [
+        "production_board",
+        "qc_report"
+      ],
+      "stage_required_reviews": [
+        "editing_qc"
+      ],
+      "strategy": "search_then_adapt",
+      "summary": "Align script, production, and post schedules.",
+      "tool_gate_id": "drama-production-board-tool-gate",
+      "tool_policy": {
+        "allow_degraded_tools": false,
+        "allowed_tool_ids": [],
+        "execution_mode": "best_effort",
+        "prohibited_tool_capabilities": [],
+        "prohibited_tool_ids": [],
+        "required_tool_capabilities": [],
+        "required_tool_ids": []
+      },
+      "validation_status": "validated"
+    },
+    {
+      "acceptance_checks": [
+        "edit_quality",
+        "continuity_checks",
+        "release_readiness"
+      ],
+      "command": "/drama-editing-qc",
+      "default_agents": [
+        "post-production-editor",
+        "episode-director",
+        "drama-lead"
+      ],
+      "department": "drama",
+      "escalation_path": [
+        "drama-lead",
+        "operations-producer",
+        "ceo"
+      ],
+      "handoff_chain": [
+        "post-production-editor",
+        "audience-analyst",
+        "drama-lead"
+      ],
+      "id": "drama-editing-qc",
+      "last_validated_at": "2026-04-27T05:17:58.924575+00:00",
+      "loop_id": "drama-company-studio-core-loop",
+      "operating_loops": [
+        "development",
+        "greenlight",
+        "production",
+        "post",
+        "release",
+        "recap",
+        "discover",
+        "design",
+        "build",
+        "operate",
+        "validate"
+      ],
+      "output": [
+        "qc_report",
+        "fix_list",
+        "release_recommendation"
+      ],
+      "phase": "validate",
+      "provenance": {
+        "builder": "migration_adapter._legacy_seed_blueprint",
+        "company_id": "drama-company",
+        "compatibility_mode": "legacy_department_seed",
+        "generated_at_utc": "2026-04-27T05:17:58.924575+00:00",
+        "selected_family": "narrative_content_studio",
+        "source_department_id": "drama",
+        "source_id": "drama-provisional-seed",
+        "source_type": "local_reference_library",
+        "strategy": "search_then_adapt",
+        "strategy_inputs": {
+          "force_generate": false,
+          "local_reference_ids": [
+            "drama-provisional-seed"
+          ],
+          "prefer_online": false,
+          "reference_ids": [
+            "drama-provisional-seed"
+          ],
+          "remote_reference_ids": [],
+          "require_online": false,
+          "selected_family": "narrative_content_studio"
+        },
+        "strategy_rationale": [
+          "A compatible local reference seed exists, so reuse it first and adapt it into company-scoped skills."
+        ]
+      },
+      "readiness": "ready",
+      "selected_family": "narrative_content_studio",
+      "source_id": "drama-provisional-seed",
+      "source_skill_id": "drama-editing-qc",
+      "source_type": "local_reference_library",
+      "stage_id": "post",
+      "stage_order": 3,
+      "stage_required_artifacts": [
+        "qc_report"
+      ],
+      "stage_required_reviews": [
+        "editing_qc"
+      ],
+      "strategy": "search_then_adapt",
+      "summary": "Perform final edit quality gate before release.",
+      "tool_gate_id": "drama-editing-qc-tool-gate",
+      "tool_policy": {
+        "allow_degraded_tools": false,
+        "allowed_tool_ids": [
+          "drama-company-editorial-review"
+        ],
+        "execution_mode": "best_effort",
+        "prohibited_tool_capabilities": [],
+        "prohibited_tool_ids": [],
+        "required_tool_capabilities": [],
+        "required_tool_ids": []
+      },
+      "validation_status": "validated"
+    },
+    {
+      "acceptance_checks": [
+        "experiment_design",
+        "metric_tracking",
+        "rollback_conditions"
+      ],
+      "command": "/drama-growth-experiment",
+      "default_agents": [
+        "growth-editor",
+        "audience-analyst",
+        "drama-lead"
+      ],
+      "department": "drama",
+      "escalation_path": [
+        "drama-lead",
+        "operations-producer",
+        "ceo"
+      ],
+      "handoff_chain": [
+        "audience-analyst",
+        "growth-editor",
+        "drama-lead"
+      ],
+      "id": "drama-growth-experiment",
+      "last_validated_at": "2026-04-27T05:17:58.924575+00:00",
+      "loop_id": "drama-company-studio-core-loop",
+      "operating_loops": [
+        "development",
+        "greenlight",
+        "production",
+        "post",
+        "release",
+        "recap",
+        "discover",
+        "design",
+        "build",
+        "operate",
+        "validate"
+      ],
+      "output": [
+        "experiment_plan",
+        "kpi_dashboard",
+        "iteration_decision"
+      ],
+      "phase": "operate",
+      "provenance": {
+        "builder": "migration_adapter._legacy_seed_blueprint",
+        "company_id": "drama-company",
+        "compatibility_mode": "legacy_department_seed",
+        "generated_at_utc": "2026-04-27T05:17:58.924575+00:00",
+        "selected_family": "narrative_content_studio",
+        "source_department_id": "drama",
+        "source_id": "drama-provisional-seed",
+        "source_type": "local_reference_library",
+        "strategy": "search_then_adapt",
+        "strategy_inputs": {
+          "force_generate": false,
+          "local_reference_ids": [
+            "drama-provisional-seed"
+          ],
+          "prefer_online": false,
+          "reference_ids": [
+            "drama-provisional-seed"
+          ],
+          "remote_reference_ids": [],
+          "require_online": false,
+          "selected_family": "narrative_content_studio"
+        },
+        "strategy_rationale": [
+          "A compatible local reference seed exists, so reuse it first and adapt it into company-scoped skills."
+        ]
+      },
+      "readiness": "ready",
+      "selected_family": "narrative_content_studio",
+      "source_id": "drama-provisional-seed",
+      "source_skill_id": "drama-growth-experiment",
+      "source_type": "local_reference_library",
+      "stage_id": "release",
+      "stage_order": 4,
+      "stage_required_artifacts": [
+        "production_board",
+        "qc_report"
+      ],
+      "stage_required_reviews": [
+        "editing_qc"
+      ],
+      "strategy": "search_then_adapt",
+      "summary": "Run growth experiments on packaging and distribution.",
+      "tool_gate_id": "drama-growth-experiment-tool-gate",
+      "tool_policy": {
+        "allow_degraded_tools": false,
+        "allowed_tool_ids": [],
+        "execution_mode": "best_effort",
+        "prohibited_tool_capabilities": [],
+        "prohibited_tool_ids": [],
+        "required_tool_capabilities": [],
+        "required_tool_ids": []
+      },
+      "validation_status": "validated"
+    },
+    {
+      "acceptance_checks": [
+        "retention_analysis",
+        "revenue_drivers",
+        "action_ownership"
+      ],
+      "command": "/drama-revenue-retention-review",
+      "default_agents": [
+        "drama-lead",
+        "growth-editor",
+        "audience-analyst"
+      ],
+      "department": "drama",
+      "escalation_path": [
+        "drama-lead",
+        "operations-producer",
+        "ceo"
+      ],
+      "handoff_chain": [
+        "audience-analyst",
+        "growth-editor",
+        "drama-lead"
+      ],
+      "id": "drama-revenue-retention-review",
+      "last_validated_at": "2026-04-27T05:17:58.924575+00:00",
+      "loop_id": "drama-company-studio-core-loop",
+      "operating_loops": [
+        "development",
+        "greenlight",
+        "production",
+        "post",
+        "release",
+        "recap",
+        "discover",
+        "design",
+        "build",
+        "operate",
+        "validate",
+        "improve"
+      ],
+      "output": [
+        "review_report",
+        "optimization_backlog",
+        "next_cycle_priorities"
+      ],
+      "phase": "improve",
+      "provenance": {
+        "builder": "migration_adapter._legacy_seed_blueprint",
+        "company_id": "drama-company",
+        "compatibility_mode": "legacy_department_seed",
+        "generated_at_utc": "2026-04-27T05:17:58.924575+00:00",
+        "selected_family": "narrative_content_studio",
+        "source_department_id": "drama",
+        "source_id": "drama-provisional-seed",
+        "source_type": "local_reference_library",
+        "strategy": "search_then_adapt",
+        "strategy_inputs": {
+          "force_generate": false,
+          "local_reference_ids": [
+            "drama-provisional-seed"
+          ],
+          "prefer_online": false,
+          "reference_ids": [
+            "drama-provisional-seed"
+          ],
+          "remote_reference_ids": [],
+          "require_online": false,
+          "selected_family": "narrative_content_studio"
+        },
+        "strategy_rationale": [
+          "A compatible local reference seed exists, so reuse it first and adapt it into company-scoped skills."
+        ]
+      },
+      "readiness": "ready",
+      "selected_family": "narrative_content_studio",
+      "source_id": "drama-provisional-seed",
+      "source_skill_id": "drama-revenue-retention-review",
+      "source_type": "local_reference_library",
+      "stage_id": "recap",
+      "stage_order": 5,
+      "stage_required_artifacts": [
+        "season_arc_map",
+        "qc_report"
+      ],
+      "stage_required_reviews": [
+        "greenlight_review",
+        "editing_qc"
+      ],
+      "strategy": "search_then_adapt",
+      "summary": "Review retention and revenue drivers, then reprioritize.",
+      "tool_gate_id": "drama-revenue-retention-review-tool-gate",
+      "tool_policy": {
+        "allow_degraded_tools": true,
+        "allowed_tool_ids": [
+          "drama-company-browser-docs",
+          "drama-company-editorial-review"
+        ],
+        "execution_mode": "best_effort",
+        "prohibited_tool_capabilities": [],
+        "prohibited_tool_ids": [],
+        "required_tool_capabilities": [],
+        "required_tool_ids": []
+      },
+      "validation_status": "validated"
+    }
+  ]
+}

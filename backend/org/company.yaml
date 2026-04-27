@@ -1,0 +1,152 @@
+company:
+  name: OpenTower Reference Group
+  mode: cli-first
+  language: en-US
+  mission: Maintain the platform reference templates used to generate CLI-first agent companies across different business needs.
+
+layers:
+  - id: hq
+    name: HQ
+    agents:
+      - company-operator
+      - ceo
+      - operations-producer
+      - strategy-architect
+      - workflow-auditor
+  - id: department-leads
+    name: Department Leads
+    agents:
+      - game-lead
+      - finance-lead
+      - drama-lead
+  - id: specialists
+    name: Specialists
+    agents:
+      - game-producer
+      - game-design-analyst
+      - game-systems-architect
+      - gameplay-programmer
+      - game-content-designer
+      - game-economy-designer
+      - game-qa-lead
+      - game-telemetry-analyst
+      - macro-researcher
+      - sector-analyst
+      - portfolio-manager
+      - quant-analyst
+      - risk-controller
+      - compliance-officer
+      - execution-trader
+      - model-validator
+      - drama-showrunner
+      - story-architect
+      - scriptwriter
+      - dialogue-editor
+      - episode-director
+      - post-production-editor
+      - growth-editor
+      - audience-analyst
+
+coordination:
+  escalation_path:
+    - company-operator
+    - department-lead
+    - operations-producer
+    - ceo
+  cross_department_board:
+    - company-operator
+    - operations-producer
+    - strategy-architect
+    - workflow-auditor
+  cadence:
+    daily_sync: specialist standup per department
+    weekly_sync: department lead review with HQ board
+    monthly_sync: strategic re-prioritization by ceo
+
+departments:
+  - id: game
+    name: Game Division
+    owner: game-lead
+    agents:
+      - game-lead
+      - game-producer
+      - game-design-analyst
+      - game-systems-architect
+      - gameplay-programmer
+      - game-content-designer
+      - game-economy-designer
+      - game-qa-lead
+      - game-telemetry-analyst
+    goals:
+      - Build repeatable design to implementation to QA loops.
+      - Ship playable increments with measurable retention gains.
+    interfaces:
+      - finance: economy control points and monetization guardrails
+      - drama: narrative integration and event storytelling
+    skills:
+      - game-concept-lab
+      - game-core-loop-spec
+      - game-system-balance
+      - game-content-pipeline
+      - game-economy-tuning
+      - game-release-readiness
+      - game-liveops-cycle
+      - game-postmortem
+
+  - id: finance
+    name: Finance Division
+    owner: finance-lead
+    agents:
+      - finance-lead
+      - macro-researcher
+      - sector-analyst
+      - portfolio-manager
+      - quant-analyst
+      - risk-controller
+      - compliance-officer
+      - execution-trader
+      - model-validator
+    goals:
+      - Produce executable strategy with transparent risk controls.
+      - Keep compliance and model validation in every cycle.
+    interfaces:
+      - game: pricing and virtual economy advisory
+      - drama: content ROI modeling and campaign budgeting
+    skills:
+      - finance-macro-brief
+      - finance-thesis-lab
+      - finance-factor-research
+      - finance-portfolio-construction
+      - finance-risk-war-room
+      - finance-compliance-check
+      - finance-execution-plan
+      - finance-performance-attribution
+
+  - id: drama
+    name: Drama Division
+    owner: drama-lead
+    agents:
+      - drama-lead
+      - drama-showrunner
+      - story-architect
+      - scriptwriter
+      - dialogue-editor
+      - episode-director
+      - post-production-editor
+      - growth-editor
+      - audience-analyst
+    goals:
+      - Build a high-velocity script to production to growth loop.
+      - Improve completion, retention, and monetization per episode cycle.
+    interfaces:
+      - game: cross-IP event and world-building tie-ins
+      - finance: campaign cost control and ROI metrics
+    skills:
+      - drama-ip-positioning
+      - drama-season-arc
+      - drama-episode-room
+      - drama-dialogue-polish
+      - drama-production-board
+      - drama-editing-qc
+      - drama-growth-experiment
+      - drama-revenue-retention-review

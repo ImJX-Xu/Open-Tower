@@ -1,0 +1,297 @@
+{
+  "tools": [
+    {
+      "binding_target_hint": "",
+      "capabilities": [
+        "read_files",
+        "write_files",
+        "list_paths"
+      ],
+      "discovery_provider_id": "",
+      "id": "game-company-filesystem",
+      "installation_hints": [],
+      "kind": "workspace_io",
+      "last_validated_at": "2026-04-27T05:17:58.812314+00:00",
+      "missing_requirements": [],
+      "provenance": {
+        "binding_state": "bound",
+        "binding_target": "../../..",
+        "builder": "tool_catalog.build_family_tool_catalog",
+        "catalog_kind": "workspace_io",
+        "company_id": "game-company",
+        "generated_at_utc": "2026-04-27T05:17:58.811233+00:00",
+        "materialization_source": "instance_runtime_probe",
+        "materialized_at_utc": "2026-04-27T05:17:58.812314+00:00",
+        "online_discovery": {},
+        "remote_probe": {},
+        "selected_family": "interactive_product_studio",
+        "source_id": "filesystem",
+        "source_tool_id": "filesystem",
+        "source_type": "platform_seed",
+        "strategy": "local_search",
+        "strategy_inputs": {
+          "family_id": "interactive_product_studio",
+          "force_generate": false,
+          "has_local_runtime": true,
+          "needs_network": false,
+          "prefer_online": false,
+          "require_online": false,
+          "required_credentials": [],
+          "required_runtime": [
+            "local_workspace"
+          ],
+          "seed_id": "filesystem"
+        },
+        "strategy_rationale": [
+          "The tool can be satisfied from local runtime capabilities, so local discovery is sufficient before binding."
+        ]
+      },
+      "readiness": "ready",
+      "required_credentials": [],
+      "required_runtime": [
+        "local_workspace"
+      ],
+      "selected_family": "interactive_product_studio",
+      "source_id": "filesystem",
+      "source_tool_id": "filesystem",
+      "source_type": "platform_seed",
+      "strategy": "local_search",
+      "summary": "Read and write the local company workspace.",
+      "validation_status": "validated"
+    },
+    {
+      "binding_target_hint": "",
+      "capabilities": [
+        "patch_files",
+        "rewrite_content"
+      ],
+      "discovery_provider_id": "",
+      "id": "game-company-edit",
+      "installation_hints": [],
+      "kind": "editor",
+      "last_validated_at": "2026-04-27T05:17:58.812314+00:00",
+      "missing_requirements": [],
+      "provenance": {
+        "binding_state": "bound",
+        "binding_target": "../../..",
+        "builder": "tool_catalog.build_family_tool_catalog",
+        "catalog_kind": "editor",
+        "company_id": "game-company",
+        "generated_at_utc": "2026-04-27T05:17:58.811233+00:00",
+        "materialization_source": "instance_runtime_probe",
+        "materialized_at_utc": "2026-04-27T05:17:58.812314+00:00",
+        "online_discovery": {},
+        "remote_probe": {},
+        "selected_family": "interactive_product_studio",
+        "source_id": "edit",
+        "source_tool_id": "edit",
+        "source_type": "platform_seed",
+        "strategy": "local_search",
+        "strategy_inputs": {
+          "family_id": "interactive_product_studio",
+          "force_generate": false,
+          "has_local_runtime": true,
+          "needs_network": false,
+          "prefer_online": false,
+          "require_online": false,
+          "required_credentials": [],
+          "required_runtime": [
+            "local_workspace"
+          ],
+          "seed_id": "edit"
+        },
+        "strategy_rationale": [
+          "The tool can be satisfied from local runtime capabilities, so local discovery is sufficient before binding."
+        ]
+      },
+      "readiness": "ready",
+      "required_credentials": [],
+      "required_runtime": [
+        "local_workspace"
+      ],
+      "selected_family": "interactive_product_studio",
+      "source_id": "edit",
+      "source_tool_id": "edit",
+      "source_type": "platform_seed",
+      "strategy": "local_search",
+      "summary": "Apply structured edits to generated artifacts and code.",
+      "validation_status": "validated"
+    },
+    {
+      "binding_target_hint": "",
+      "capabilities": [
+        "search_text",
+        "filter_matches"
+      ],
+      "discovery_provider_id": "",
+      "id": "game-company-grep",
+      "installation_hints": [],
+      "kind": "search",
+      "last_validated_at": "2026-04-27T05:17:58.812314+00:00",
+      "missing_requirements": [],
+      "provenance": {
+        "binding_state": "bound",
+        "binding_target": "../../..",
+        "builder": "tool_catalog.build_family_tool_catalog",
+        "catalog_kind": "search",
+        "company_id": "game-company",
+        "generated_at_utc": "2026-04-27T05:17:58.811233+00:00",
+        "materialization_source": "instance_runtime_probe",
+        "materialized_at_utc": "2026-04-27T05:17:58.812314+00:00",
+        "online_discovery": {},
+        "remote_probe": {},
+        "selected_family": "interactive_product_studio",
+        "source_id": "grep",
+        "source_tool_id": "grep",
+        "source_type": "platform_seed",
+        "strategy": "local_search",
+        "strategy_inputs": {
+          "family_id": "interactive_product_studio",
+          "force_generate": false,
+          "has_local_runtime": true,
+          "needs_network": false,
+          "prefer_online": false,
+          "require_online": false,
+          "required_credentials": [],
+          "required_runtime": [
+            "local_workspace"
+          ],
+          "seed_id": "grep"
+        },
+        "strategy_rationale": [
+          "The tool can be satisfied from local runtime capabilities, so local discovery is sufficient before binding."
+        ]
+      },
+      "readiness": "ready",
+      "required_credentials": [],
+      "required_runtime": [
+        "local_workspace"
+      ],
+      "selected_family": "interactive_product_studio",
+      "source_id": "grep",
+      "source_tool_id": "grep",
+      "source_type": "platform_seed",
+      "strategy": "local_search",
+      "summary": "Search repository and generated outputs for targeted evidence.",
+      "validation_status": "validated"
+    },
+    {
+      "binding_target_hint": "",
+      "capabilities": [
+        "run_tests",
+        "run_builds",
+        "capture_logs"
+      ],
+      "discovery_provider_id": "",
+      "id": "game-company-shell-test-build",
+      "installation_hints": [],
+      "kind": "shell",
+      "last_validated_at": "2026-04-27T05:17:58.812314+00:00",
+      "missing_requirements": [],
+      "provenance": {
+        "binding_state": "bound",
+        "binding_target": "../../..",
+        "builder": "tool_catalog.build_family_tool_catalog",
+        "catalog_kind": "shell",
+        "company_id": "game-company",
+        "generated_at_utc": "2026-04-27T05:17:58.811233+00:00",
+        "materialization_source": "instance_runtime_probe",
+        "materialized_at_utc": "2026-04-27T05:17:58.812314+00:00",
+        "online_discovery": {},
+        "remote_probe": {},
+        "selected_family": "interactive_product_studio",
+        "source_id": "shell-test-build",
+        "source_tool_id": "shell-test-build",
+        "source_type": "platform_seed",
+        "strategy": "local_search",
+        "strategy_inputs": {
+          "family_id": "interactive_product_studio",
+          "force_generate": false,
+          "has_local_runtime": true,
+          "needs_network": false,
+          "prefer_online": false,
+          "require_online": false,
+          "required_credentials": [],
+          "required_runtime": [
+            "shell_access"
+          ],
+          "seed_id": "shell-test-build"
+        },
+        "strategy_rationale": [
+          "The tool can be satisfied from local runtime capabilities, so local discovery is sufficient before binding."
+        ]
+      },
+      "readiness": "ready",
+      "required_credentials": [],
+      "required_runtime": [
+        "shell_access"
+      ],
+      "selected_family": "interactive_product_studio",
+      "source_id": "shell-test-build",
+      "source_tool_id": "shell-test-build",
+      "source_type": "platform_seed",
+      "strategy": "local_search",
+      "summary": "Run tests, builds, and lightweight verification commands.",
+      "validation_status": "validated"
+    },
+    {
+      "binding_target_hint": "",
+      "capabilities": [
+        "status",
+        "diff",
+        "history"
+      ],
+      "discovery_provider_id": "",
+      "id": "game-company-git",
+      "installation_hints": [],
+      "kind": "vcs",
+      "last_validated_at": "2026-04-27T05:17:58.812314+00:00",
+      "missing_requirements": [],
+      "provenance": {
+        "binding_state": "bound",
+        "binding_target": "../../..",
+        "builder": "tool_catalog.build_family_tool_catalog",
+        "catalog_kind": "vcs",
+        "company_id": "game-company",
+        "generated_at_utc": "2026-04-27T05:17:58.811233+00:00",
+        "materialization_source": "instance_runtime_probe",
+        "materialized_at_utc": "2026-04-27T05:17:58.812314+00:00",
+        "online_discovery": {},
+        "remote_probe": {},
+        "selected_family": "interactive_product_studio",
+        "source_id": "git",
+        "source_tool_id": "git",
+        "source_type": "platform_seed",
+        "strategy": "local_search",
+        "strategy_inputs": {
+          "family_id": "interactive_product_studio",
+          "force_generate": false,
+          "has_local_runtime": true,
+          "needs_network": false,
+          "prefer_online": false,
+          "require_online": false,
+          "required_credentials": [],
+          "required_runtime": [
+            "git_repository"
+          ],
+          "seed_id": "git"
+        },
+        "strategy_rationale": [
+          "The tool can be satisfied from local runtime capabilities, so local discovery is sufficient before binding."
+        ]
+      },
+      "readiness": "ready",
+      "required_credentials": [],
+      "required_runtime": [
+        "git_repository"
+      ],
+      "selected_family": "interactive_product_studio",
+      "source_id": "git",
+      "source_tool_id": "git",
+      "source_type": "platform_seed",
+      "strategy": "local_search",
+      "summary": "Inspect repository status, diffs, and history during delivery.",
+      "validation_status": "validated"
+    }
+  ]
+}

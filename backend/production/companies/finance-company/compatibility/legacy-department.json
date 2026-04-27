@@ -1,0 +1,6 @@
+{
+  "company_id": "finance-company",
+  "department_id": "finance",
+  "instance_dispatch_mode": "instance-scoped compatibility adapter",
+  "legacy_dispatch_mode": "repo-global demo"
+}

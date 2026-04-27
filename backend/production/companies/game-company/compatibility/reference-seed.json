@@ -1,0 +1,578 @@
+{
+  "agents": [
+    "game-lead",
+    "game-producer",
+    "game-design-analyst",
+    "game-systems-architect",
+    "gameplay-programmer",
+    "game-content-designer",
+    "game-economy-designer",
+    "game-qa-lead",
+    "game-telemetry-analyst"
+  ],
+  "applicability_boundaries": [
+    "Current repo shape is game-specific and should not be treated as the universal topology.",
+    "Use as a seed for interactive product or studio companies, not as a default for regulated or delivery-heavy businesses."
+  ],
+  "evidence_status": {
+    "completed_cycles": 0,
+    "evidence_completion_rate": 0.0,
+    "human_signoff": null,
+    "note": "Bootstrap seed extracted from repo-global demo config.",
+    "promotion_ready": false
+  },
+  "goals": [
+    "Build repeatable design to implementation to QA loops.",
+    "Ship playable increments with measurable retention gains."
+  ],
+  "interfaces": [
+    {
+      "finance": "economy control points and monetization guardrails"
+    },
+    {
+      "drama": "narrative integration and event storytelling"
+    }
+  ],
+  "owner": "game-lead",
+  "phase_counts": {
+    "build": 1,
+    "design": 2,
+    "discover": 1,
+    "improve": 1,
+    "operate": 1,
+    "validate": 2
+  },
+  "proposed_family": "interactive_product_studio",
+  "reference_id": "game-provisional-seed",
+  "reference_level": "provisional_reference",
+  "skill_catalog": {
+    "skills": [
+      {
+        "acceptance_checks": [
+          "concept_clarity",
+          "scope_bounds",
+          "prototype_hypothesis"
+        ],
+        "command": "/game-concept-lab",
+        "default_agents": [
+          "game-lead",
+          "game-design-analyst",
+          "game-producer"
+        ],
+        "department": "game",
+        "escalation_path": [
+          "game-lead",
+          "operations-producer",
+          "ceo"
+        ],
+        "handoff_chain": [
+          "game-design-analyst",
+          "game-lead",
+          "game-producer"
+        ],
+        "id": "game-concept-lab",
+        "output": [
+          "concept_brief",
+          "scope_tiers",
+          "prototype_hypothesis"
+        ],
+        "phase": "discover",
+        "summary": "Validate game concept, player fantasy, and scope envelope."
+      },
+      {
+        "acceptance_checks": [
+          "loop_clarity",
+          "implementation_feasibility",
+          "qa_coverage"
+        ],
+        "command": "/game-core-loop-spec",
+        "default_agents": [
+          "game-lead",
+          "game-systems-architect",
+          "gameplay-programmer"
+        ],
+        "department": "game",
+        "escalation_path": [
+          "game-lead",
+          "operations-producer",
+          "ceo"
+        ],
+        "handoff_chain": [
+          "game-systems-architect",
+          "gameplay-programmer",
+          "game-qa-lead"
+        ],
+        "id": "game-core-loop-spec",
+        "output": [
+          "loop_spec",
+          "event_contracts",
+          "test_scenarios"
+        ],
+        "phase": "design",
+        "summary": "Specify micro and macro gameplay loops and measurable outcomes."
+      },
+      {
+        "acceptance_checks": [
+          "tuning_knobs_defined",
+          "edge_cases_documented",
+          "telemetry_plan"
+        ],
+        "command": "/game-system-balance",
+        "default_agents": [
+          "game-economy-designer",
+          "game-design-analyst",
+          "game-lead"
+        ],
+        "department": "game",
+        "escalation_path": [
+          "game-lead",
+          "operations-producer",
+          "ceo"
+        ],
+        "handoff_chain": [
+          "game-economy-designer",
+          "game-telemetry-analyst",
+          "game-lead"
+        ],
+        "id": "game-system-balance",
+        "output": [
+          "balance_sheet",
+          "tuning_ranges",
+          "exploitation_risks"
+        ],
+        "phase": "design",
+        "summary": "Build balance model and tuning knobs for core systems."
+      },
+      {
+        "acceptance_checks": [
+          "pipeline_dependencies",
+          "ownership_split",
+          "delivery_dates"
+        ],
+        "command": "/game-content-pipeline",
+        "default_agents": [
+          "game-producer",
+          "game-content-designer",
+          "gameplay-programmer"
+        ],
+        "department": "game",
+        "escalation_path": [
+          "game-lead",
+          "operations-producer",
+          "ceo"
+        ],
+        "handoff_chain": [
+          "game-content-designer",
+          "gameplay-programmer",
+          "game-qa-lead"
+        ],
+        "id": "game-content-pipeline",
+        "output": [
+          "pipeline_board",
+          "dependency_graph",
+          "risk_register"
+        ],
+        "phase": "build",
+        "summary": "Plan asset and feature production flow for sprint delivery."
+      },
+      {
+        "acceptance_checks": [
+          "economy_health",
+          "retention_impact",
+          "exploit_controls"
+        ],
+        "command": "/game-economy-tuning",
+        "default_agents": [
+          "game-economy-designer",
+          "game-telemetry-analyst",
+          "game-lead"
+        ],
+        "department": "game",
+        "escalation_path": [
+          "game-lead",
+          "operations-producer",
+          "ceo"
+        ],
+        "handoff_chain": [
+          "game-telemetry-analyst",
+          "game-economy-designer",
+          "game-lead"
+        ],
+        "id": "game-economy-tuning",
+        "output": [
+          "economy_report",
+          "tuning_actions",
+          "rollback_plan"
+        ],
+        "phase": "validate",
+        "summary": "Tune sinks and faucets with telemetry checkpoints."
+      },
+      {
+        "acceptance_checks": [
+          "critical_bug_count",
+          "perf_budget",
+          "rollback_prepared"
+        ],
+        "command": "/game-release-readiness",
+        "default_agents": [
+          "game-qa-lead",
+          "gameplay-programmer",
+          "game-producer",
+          "game-lead"
+        ],
+        "department": "game",
+        "escalation_path": [
+          "game-lead",
+          "operations-producer",
+          "ceo"
+        ],
+        "handoff_chain": [
+          "game-qa-lead",
+          "game-producer",
+          "game-lead"
+        ],
+        "id": "game-release-readiness",
+        "output": [
+          "release_gate_report",
+          "blocking_defects",
+          "launch_decision"
+        ],
+        "phase": "validate",
+        "summary": "Execute release gate with defect and performance criteria."
+      },
+      {
+        "acceptance_checks": [
+          "event_plan",
+          "kpi_targets",
+          "incident_response"
+        ],
+        "command": "/game-liveops-cycle",
+        "default_agents": [
+          "game-producer",
+          "game-telemetry-analyst",
+          "game-content-designer"
+        ],
+        "department": "game",
+        "escalation_path": [
+          "game-lead",
+          "operations-producer",
+          "ceo"
+        ],
+        "handoff_chain": [
+          "game-telemetry-analyst",
+          "game-content-designer",
+          "game-producer"
+        ],
+        "id": "game-liveops-cycle",
+        "output": [
+          "liveops_calendar",
+          "kpi_targets",
+          "response_playbook"
+        ],
+        "phase": "operate",
+        "summary": "Run liveops planning with telemetry and content cadence."
+      },
+      {
+        "acceptance_checks": [
+          "root_cause_analysis",
+          "action_items",
+          "owner_assignment"
+        ],
+        "command": "/game-postmortem",
+        "default_agents": [
+          "game-lead",
+          "game-producer",
+          "game-qa-lead",
+          "game-telemetry-analyst"
+        ],
+        "department": "game",
+        "escalation_path": [
+          "game-lead",
+          "operations-producer",
+          "ceo"
+        ],
+        "handoff_chain": [
+          "game-qa-lead",
+          "game-telemetry-analyst",
+          "game-lead"
+        ],
+        "id": "game-postmortem",
+        "output": [
+          "postmortem_report",
+          "action_backlog",
+          "priority_changes"
+        ],
+        "phase": "improve",
+        "summary": "Run post-release review and improvement backlog."
+      }
+    ]
+  },
+  "skills": [
+    {
+      "acceptance_checks": [
+        "concept_clarity",
+        "scope_bounds",
+        "prototype_hypothesis"
+      ],
+      "command": "/game-concept-lab",
+      "default_agents": [
+        "game-lead",
+        "game-design-analyst",
+        "game-producer"
+      ],
+      "department": "game",
+      "escalation_path": [
+        "game-lead",
+        "operations-producer",
+        "ceo"
+      ],
+      "handoff_chain": [
+        "game-design-analyst",
+        "game-lead",
+        "game-producer"
+      ],
+      "id": "game-concept-lab",
+      "output": [
+        "concept_brief",
+        "scope_tiers",
+        "prototype_hypothesis"
+      ],
+      "phase": "discover",
+      "summary": "Validate game concept, player fantasy, and scope envelope."
+    },
+    {
+      "acceptance_checks": [
+        "loop_clarity",
+        "implementation_feasibility",
+        "qa_coverage"
+      ],
+      "command": "/game-core-loop-spec",
+      "default_agents": [
+        "game-lead",
+        "game-systems-architect",
+        "gameplay-programmer"
+      ],
+      "department": "game",
+      "escalation_path": [
+        "game-lead",
+        "operations-producer",
+        "ceo"
+      ],
+      "handoff_chain": [
+        "game-systems-architect",
+        "gameplay-programmer",
+        "game-qa-lead"
+      ],
+      "id": "game-core-loop-spec",
+      "output": [
+        "loop_spec",
+        "event_contracts",
+        "test_scenarios"
+      ],
+      "phase": "design",
+      "summary": "Specify micro and macro gameplay loops and measurable outcomes."
+    },
+    {
+      "acceptance_checks": [
+        "tuning_knobs_defined",
+        "edge_cases_documented",
+        "telemetry_plan"
+      ],
+      "command": "/game-system-balance",
+      "default_agents": [
+        "game-economy-designer",
+        "game-design-analyst",
+        "game-lead"
+      ],
+      "department": "game",
+      "escalation_path": [
+        "game-lead",
+        "operations-producer",
+        "ceo"
+      ],
+      "handoff_chain": [
+        "game-economy-designer",
+        "game-telemetry-analyst",
+        "game-lead"
+      ],
+      "id": "game-system-balance",
+      "output": [
+        "balance_sheet",
+        "tuning_ranges",
+        "exploitation_risks"
+      ],
+      "phase": "design",
+      "summary": "Build balance model and tuning knobs for core systems."
+    },
+    {
+      "acceptance_checks": [
+        "pipeline_dependencies",
+        "ownership_split",
+        "delivery_dates"
+      ],
+      "command": "/game-content-pipeline",
+      "default_agents": [
+        "game-producer",
+        "game-content-designer",
+        "gameplay-programmer"
+      ],
+      "department": "game",
+      "escalation_path": [
+        "game-lead",
+        "operations-producer",
+        "ceo"
+      ],
+      "handoff_chain": [
+        "game-content-designer",
+        "gameplay-programmer",
+        "game-qa-lead"
+      ],
+      "id": "game-content-pipeline",
+      "output": [
+        "pipeline_board",
+        "dependency_graph",
+        "risk_register"
+      ],
+      "phase": "build",
+      "summary": "Plan asset and feature production flow for sprint delivery."
+    },
+    {
+      "acceptance_checks": [
+        "economy_health",
+        "retention_impact",
+        "exploit_controls"
+      ],
+      "command": "/game-economy-tuning",
+      "default_agents": [
+        "game-economy-designer",
+        "game-telemetry-analyst",
+        "game-lead"
+      ],
+      "department": "game",
+      "escalation_path": [
+        "game-lead",
+        "operations-producer",
+        "ceo"
+      ],
+      "handoff_chain": [
+        "game-telemetry-analyst",
+        "game-economy-designer",
+        "game-lead"
+      ],
+      "id": "game-economy-tuning",
+      "output": [
+        "economy_report",
+        "tuning_actions",
+        "rollback_plan"
+      ],
+      "phase": "validate",
+      "summary": "Tune sinks and faucets with telemetry checkpoints."
+    },
+    {
+      "acceptance_checks": [
+        "critical_bug_count",
+        "perf_budget",
+        "rollback_prepared"
+      ],
+      "command": "/game-release-readiness",
+      "default_agents": [
+        "game-qa-lead",
+        "gameplay-programmer",
+        "game-producer",
+        "game-lead"
+      ],
+      "department": "game",
+      "escalation_path": [
+        "game-lead",
+        "operations-producer",
+        "ceo"
+      ],
+      "handoff_chain": [
+        "game-qa-lead",
+        "game-producer",
+        "game-lead"
+      ],
+      "id": "game-release-readiness",
+      "output": [
+        "release_gate_report",
+        "blocking_defects",
+        "launch_decision"
+      ],
+      "phase": "validate",
+      "summary": "Execute release gate with defect and performance criteria."
+    },
+    {
+      "acceptance_checks": [
+        "event_plan",
+        "kpi_targets",
+        "incident_response"
+      ],
+      "command": "/game-liveops-cycle",
+      "default_agents": [
+        "game-producer",
+        "game-telemetry-analyst",
+        "game-content-designer"
+      ],
+      "department": "game",
+      "escalation_path": [
+        "game-lead",
+        "operations-producer",
+        "ceo"
+      ],
+      "handoff_chain": [
+        "game-telemetry-analyst",
+        "game-content-designer",
+        "game-producer"
+      ],
+      "id": "game-liveops-cycle",
+      "output": [
+        "liveops_calendar",
+        "kpi_targets",
+        "response_playbook"
+      ],
+      "phase": "operate",
+      "summary": "Run liveops planning with telemetry and content cadence."
+    },
+    {
+      "acceptance_checks": [
+        "root_cause_analysis",
+        "action_items",
+        "owner_assignment"
+      ],
+      "command": "/game-postmortem",
+      "default_agents": [
+        "game-lead",
+        "game-producer",
+        "game-qa-lead",
+        "game-telemetry-analyst"
+      ],
+      "department": "game",
+      "escalation_path": [
+        "game-lead",
+        "operations-producer",
+        "ceo"
+      ],
+      "handoff_chain": [
+        "game-qa-lead",
+        "game-telemetry-analyst",
+        "game-lead"
+      ],
+      "id": "game-postmortem",
+      "output": [
+        "postmortem_report",
+        "action_backlog",
+        "priority_changes"
+      ],
+      "phase": "improve",
+      "summary": "Run post-release review and improvement backlog."
+    }
+  ],
+  "source_department_id": "game",
+  "source_department_name": "Game Division",
+  "source_snapshot": {
+    "company_config": "org/company.yaml",
+    "generated_at_utc": "2026-01-01T00:00:00+00:00",
+    "repo_root": ".",
+    "skills_config": "org/skills.yaml"
+  }
+}

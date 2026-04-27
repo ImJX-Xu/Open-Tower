@@ -1,0 +1,93 @@
+{
+  "binding": {
+    "binding_id": "game-company-grep-binding",
+    "binding_state": "bound",
+    "binding_target": "../../..",
+    "discovery_candidate_id": "",
+    "installation_hints": [],
+    "last_validated_at": "2026-04-27T05:17:58.812314+00:00",
+    "missing_requirements": [],
+    "notes": [
+      "local_workspace=."
+    ],
+    "provider_id": "",
+    "remote_probe_status": "",
+    "resolution_source": "instance_runtime_probe",
+    "selected_family": "interactive_product_studio",
+    "tool_id": "game-company-grep"
+  },
+  "catalog": {
+    "binding_target_hint": "",
+    "capabilities": [
+      "search_text",
+      "filter_matches"
+    ],
+    "discovery_provider_id": "",
+    "id": "game-company-grep",
+    "installation_hints": [],
+    "kind": "search",
+    "last_validated_at": "2026-04-27T05:17:58.812314+00:00",
+    "missing_requirements": [],
+    "provenance": {
+      "binding_state": "bound",
+      "binding_target": "../../..",
+      "builder": "tool_catalog.build_family_tool_catalog",
+      "catalog_kind": "search",
+      "company_id": "game-company",
+      "generated_at_utc": "2026-04-27T05:17:58.811233+00:00",
+      "materialization_source": "instance_runtime_probe",
+      "materialized_at_utc": "2026-04-27T05:17:58.812314+00:00",
+      "online_discovery": {},
+      "remote_probe": {},
+      "selected_family": "interactive_product_studio",
+      "source_id": "grep",
+      "source_tool_id": "grep",
+      "source_type": "platform_seed",
+      "strategy": "local_search",
+      "strategy_inputs": {
+        "family_id": "interactive_product_studio",
+        "force_generate": false,
+        "has_local_runtime": true,
+        "needs_network": false,
+        "prefer_online": false,
+        "require_online": false,
+        "required_credentials": [],
+        "required_runtime": [
+          "local_workspace"
+        ],
+        "seed_id": "grep"
+      },
+      "strategy_rationale": [
+        "The tool can be satisfied from local runtime capabilities, so local discovery is sufficient before binding."
+      ]
+    },
+    "readiness": "ready",
+    "required_credentials": [],
+    "required_runtime": [
+      "local_workspace"
+    ],
+    "selected_family": "interactive_product_studio",
+    "source_id": "grep",
+    "source_tool_id": "grep",
+    "source_type": "platform_seed",
+    "strategy": "local_search",
+    "summary": "Search repository and generated outputs for targeted evidence.",
+    "validation_status": "validated"
+  },
+  "readiness": {
+    "discovery_candidate_id": "",
+    "last_validated_at": "2026-04-27T05:17:58.812314+00:00",
+    "missing_requirements": [],
+    "notes": [
+      "local_workspace=."
+    ],
+    "provider_id": "",
+    "remote_probe_status": "",
+    "selected_family": "interactive_product_studio",
+    "status": "ready",
+    "tool_id": "game-company-grep",
+    "validation_status": "validated"
+  },
+  "selected_family": "interactive_product_studio",
+  "tool_id": "game-company-grep"
+}

@@ -1,0 +1,15 @@
+{
+  "active_org_version_id": "v1",
+  "company_id": "finance-company",
+  "company_name": "Finance Division",
+  "compatibility_mode": "legacy_department_seed",
+  "created_at_utc": "2026-04-27T05:17:58.817554+00:00",
+  "instance_root": ".",
+  "lifecycle_state": "active",
+  "selected_family": "regulated_analysis_risk",
+  "source_configs": [
+    "org/company.yaml",
+    "org/skills.yaml"
+  ],
+  "source_department_id": "finance"
+}

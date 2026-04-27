@@ -1,0 +1,67 @@
+# Logs
+*.log
+npm-debug.log*
+yarn-debug.log*
+pnpm-debug.log*
+
+# Editors and OS files
+.DS_Store
+.idea/
+.vscode/*
+!.vscode/extensions.json
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+*.sw?
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+build/
+dist/
+
+# Node
+node_modules/
+dist-ssr/
+*.local
+
+# Local OpenTower state
+auth.json
+.opentower-internal/
+.codex
+.codex-review-*/
+.codex-test-*/
+.tmp-*/
+.tmp_*/
+tmp-sys/
+
+# Backend runtime state
+backend/auth.json
+backend/.api-preview*.log
+backend/production/session-logs/
+backend/production/session-state/
+backend/production/session-outputs/
+backend/production/session-transcripts/
+backend/production/checkpoints/
+backend/production/collaboration-kernel/
+backend/production/incidents/
+backend/production/memories/
+backend/production/artifact-registry.json
+backend/production/companies/*/agent_runtime/
+backend/production/companies/*/artifacts/registry.json
+backend/production/companies/*/artifacts/session-outputs/
+backend/production/companies/*/collaboration-kernel/
+backend/production/companies/*/logs/session-logs/
+backend/production/companies/*/memories/
+backend/production/companies/*/runs/
+
+# Frontend generated output
+frontend/node_modules/
+frontend/dist/
+frontend/dist-ssr/
+frontend/.vite/
+frontend/.vite-preview*.log
+frontend/*.tsbuildinfo

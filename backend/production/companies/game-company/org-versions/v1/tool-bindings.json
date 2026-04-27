@@ -1,0 +1,89 @@
+{
+  "tool_bindings": [
+    {
+      "binding_id": "game-company-filesystem-binding",
+      "binding_state": "bound",
+      "binding_target": "../../..",
+      "discovery_candidate_id": "",
+      "installation_hints": [],
+      "last_validated_at": "2026-04-27T05:17:58.812314+00:00",
+      "missing_requirements": [],
+      "notes": [
+        "local_workspace=."
+      ],
+      "provider_id": "",
+      "remote_probe_status": "",
+      "resolution_source": "instance_runtime_probe",
+      "selected_family": "interactive_product_studio",
+      "tool_id": "game-company-filesystem"
+    },
+    {
+      "binding_id": "game-company-edit-binding",
+      "binding_state": "bound",
+      "binding_target": "../../..",
+      "discovery_candidate_id": "",
+      "installation_hints": [],
+      "last_validated_at": "2026-04-27T05:17:58.812314+00:00",
+      "missing_requirements": [],
+      "notes": [
+        "local_workspace=."
+      ],
+      "provider_id": "",
+      "remote_probe_status": "",
+      "resolution_source": "instance_runtime_probe",
+      "selected_family": "interactive_product_studio",
+      "tool_id": "game-company-edit"
+    },
+    {
+      "binding_id": "game-company-grep-binding",
+      "binding_state": "bound",
+      "binding_target": "../../..",
+      "discovery_candidate_id": "",
+      "installation_hints": [],
+      "last_validated_at": "2026-04-27T05:17:58.812314+00:00",
+      "missing_requirements": [],
+      "notes": [
+        "local_workspace=."
+      ],
+      "provider_id": "",
+      "remote_probe_status": "",
+      "resolution_source": "instance_runtime_probe",
+      "selected_family": "interactive_product_studio",
+      "tool_id": "game-company-grep"
+    },
+    {
+      "binding_id": "game-company-shell-test-build-binding",
+      "binding_state": "bound",
+      "binding_target": "../../..",
+      "discovery_candidate_id": "",
+      "installation_hints": [],
+      "last_validated_at": "2026-04-27T05:17:58.812314+00:00",
+      "missing_requirements": [],
+      "notes": [
+        "shell_access=available"
+      ],
+      "provider_id": "",
+      "remote_probe_status": "",
+      "resolution_source": "instance_runtime_probe",
+      "selected_family": "interactive_product_studio",
+      "tool_id": "game-company-shell-test-build"
+    },
+    {
+      "binding_id": "game-company-git-binding",
+      "binding_state": "bound",
+      "binding_target": "../../..",
+      "discovery_candidate_id": "",
+      "installation_hints": [],
+      "last_validated_at": "2026-04-27T05:17:58.812314+00:00",
+      "missing_requirements": [],
+      "notes": [
+        "git_repository=../../.."
+      ],
+      "provider_id": "",
+      "remote_probe_status": "",
+      "resolution_source": "instance_runtime_probe",
+      "selected_family": "interactive_product_studio",
+      "tool_id": "game-company-git"
+    }
+  ]
+}
