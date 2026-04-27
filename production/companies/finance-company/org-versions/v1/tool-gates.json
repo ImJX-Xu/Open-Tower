@@ -1,0 +1,294 @@
+{
+  "tool_gates": [
+    {
+      "allow_degraded_tools": true,
+      "allowed_tool_ids": [
+        "finance-company-market-data",
+        "finance-company-news-search",
+        "finance-company-spreadsheet-sql",
+        "finance-company-browser-docs"
+      ],
+      "execution_mode": "best_effort",
+      "loop_id": "finance-company-risk-core-loop",
+      "phase": "discover",
+      "preferred_tool_ids": [
+        "finance-company-market-data",
+        "finance-company-news-search",
+        "finance-company-spreadsheet-sql",
+        "finance-company-browser-docs"
+      ],
+      "prohibited_capabilities": [],
+      "prohibited_tool_ids": [],
+      "rationale": [
+        "This stage allows degraded progress, so tool enforcement stays best-effort unless the operator overrides policy."
+      ],
+      "required_capabilities": [],
+      "required_tool_ids": [],
+      "selected_family": "regulated_analysis_risk",
+      "skill_id": "finance-macro-brief",
+      "stage_id": "planning",
+      "stage_order": 0,
+      "stage_required_artifacts": [
+        "thesis_cards"
+      ],
+      "stage_required_reviews": [
+        "model_validation"
+      ],
+      "tool_gate_id": "finance-macro-brief-tool-gate"
+    },
+    {
+      "allow_degraded_tools": true,
+      "allowed_tool_ids": [
+        "finance-company-market-data",
+        "finance-company-news-search",
+        "finance-company-spreadsheet-sql",
+        "finance-company-browser-docs"
+      ],
+      "execution_mode": "best_effort",
+      "loop_id": "finance-company-risk-core-loop",
+      "phase": "design",
+      "preferred_tool_ids": [
+        "finance-company-market-data",
+        "finance-company-news-search",
+        "finance-company-spreadsheet-sql",
+        "finance-company-browser-docs"
+      ],
+      "prohibited_capabilities": [],
+      "prohibited_tool_ids": [],
+      "rationale": [
+        "This stage allows degraded progress, so tool enforcement stays best-effort unless the operator overrides policy."
+      ],
+      "required_capabilities": [],
+      "required_tool_ids": [],
+      "selected_family": "regulated_analysis_risk",
+      "skill_id": "finance-thesis-lab",
+      "stage_id": "analysis",
+      "stage_order": 1,
+      "stage_required_artifacts": [
+        "thesis_cards",
+        "stress_report"
+      ],
+      "stage_required_reviews": [
+        "model_validation",
+        "risk_review"
+      ],
+      "tool_gate_id": "finance-thesis-lab-tool-gate"
+    },
+    {
+      "allow_degraded_tools": true,
+      "allowed_tool_ids": [
+        "finance-company-market-data",
+        "finance-company-news-search",
+        "finance-company-spreadsheet-sql",
+        "finance-company-browser-docs"
+      ],
+      "execution_mode": "best_effort",
+      "loop_id": "finance-company-risk-core-loop",
+      "phase": "design",
+      "preferred_tool_ids": [
+        "finance-company-market-data",
+        "finance-company-news-search",
+        "finance-company-spreadsheet-sql",
+        "finance-company-browser-docs"
+      ],
+      "prohibited_capabilities": [],
+      "prohibited_tool_ids": [],
+      "rationale": [
+        "This stage allows degraded progress, so tool enforcement stays best-effort unless the operator overrides policy."
+      ],
+      "required_capabilities": [],
+      "required_tool_ids": [],
+      "selected_family": "regulated_analysis_risk",
+      "skill_id": "finance-factor-research",
+      "stage_id": "analysis",
+      "stage_order": 1,
+      "stage_required_artifacts": [
+        "thesis_cards",
+        "stress_report"
+      ],
+      "stage_required_reviews": [
+        "model_validation",
+        "risk_review"
+      ],
+      "tool_gate_id": "finance-factor-research-tool-gate"
+    },
+    {
+      "allow_degraded_tools": false,
+      "allowed_tool_ids": [
+        "finance-company-spreadsheet-sql"
+      ],
+      "execution_mode": "best_effort",
+      "loop_id": "finance-company-risk-core-loop",
+      "phase": "build",
+      "preferred_tool_ids": [
+        "finance-company-spreadsheet-sql"
+      ],
+      "prohibited_capabilities": [],
+      "prohibited_tool_ids": [],
+      "rationale": [
+        "This stage narrows execution to deterministic local tools, but no mandatory live-gated tool is available by default.",
+        "Execution remains best-effort until the operator pins a required live tool through an explicit policy override.",
+        "Allowed tools are narrowed to kinds that fit the current workflow phase."
+      ],
+      "required_capabilities": [],
+      "required_tool_ids": [],
+      "selected_family": "regulated_analysis_risk",
+      "skill_id": "finance-portfolio-construction",
+      "stage_id": "analysis",
+      "stage_order": 1,
+      "stage_required_artifacts": [
+        "thesis_cards",
+        "stress_report"
+      ],
+      "stage_required_reviews": [
+        "model_validation",
+        "risk_review"
+      ],
+      "tool_gate_id": "finance-portfolio-construction-tool-gate"
+    },
+    {
+      "allow_degraded_tools": false,
+      "allowed_tool_ids": [
+        "finance-company-spreadsheet-sql"
+      ],
+      "execution_mode": "best_effort",
+      "loop_id": "finance-company-risk-core-loop",
+      "phase": "validate",
+      "preferred_tool_ids": [
+        "finance-company-market-data",
+        "finance-company-spreadsheet-sql",
+        "finance-company-browser-docs"
+      ],
+      "prohibited_capabilities": [],
+      "prohibited_tool_ids": [],
+      "rationale": [
+        "This stage narrows execution to deterministic local tools, but no mandatory live-gated tool is available by default.",
+        "Execution remains best-effort until the operator pins a required live tool through an explicit policy override.",
+        "Allowed tools are narrowed to kinds that fit the current workflow phase."
+      ],
+      "required_capabilities": [],
+      "required_tool_ids": [],
+      "selected_family": "regulated_analysis_risk",
+      "skill_id": "finance-risk-war-room",
+      "stage_id": "risk_review",
+      "stage_order": 2,
+      "stage_required_artifacts": [
+        "stress_report",
+        "compliance_report"
+      ],
+      "stage_required_reviews": [
+        "risk_review",
+        "compliance_review"
+      ],
+      "tool_gate_id": "finance-risk-war-room-tool-gate"
+    },
+    {
+      "allow_degraded_tools": false,
+      "allowed_tool_ids": [
+        "finance-company-spreadsheet-sql"
+      ],
+      "execution_mode": "best_effort",
+      "loop_id": "finance-company-risk-core-loop",
+      "phase": "validate",
+      "preferred_tool_ids": [
+        "finance-company-market-data",
+        "finance-company-spreadsheet-sql",
+        "finance-company-browser-docs"
+      ],
+      "prohibited_capabilities": [],
+      "prohibited_tool_ids": [],
+      "rationale": [
+        "This stage narrows execution to deterministic local tools, but no mandatory live-gated tool is available by default.",
+        "Execution remains best-effort until the operator pins a required live tool through an explicit policy override.",
+        "Allowed tools are narrowed to kinds that fit the current workflow phase."
+      ],
+      "required_capabilities": [],
+      "required_tool_ids": [],
+      "selected_family": "regulated_analysis_risk",
+      "skill_id": "finance-compliance-check",
+      "stage_id": "risk_review",
+      "stage_order": 2,
+      "stage_required_artifacts": [
+        "stress_report",
+        "compliance_report"
+      ],
+      "stage_required_reviews": [
+        "risk_review",
+        "compliance_review"
+      ],
+      "tool_gate_id": "finance-compliance-check-tool-gate"
+    },
+    {
+      "allow_degraded_tools": false,
+      "allowed_tool_ids": [
+        "finance-company-spreadsheet-sql"
+      ],
+      "execution_mode": "best_effort",
+      "loop_id": "finance-company-risk-core-loop",
+      "phase": "operate",
+      "preferred_tool_ids": [
+        "finance-company-market-data",
+        "finance-company-spreadsheet-sql",
+        "finance-company-browser-docs"
+      ],
+      "prohibited_capabilities": [],
+      "prohibited_tool_ids": [],
+      "rationale": [
+        "This stage narrows execution to deterministic local tools, but no mandatory live-gated tool is available by default.",
+        "Execution remains best-effort until the operator pins a required live tool through an explicit policy override.",
+        "Allowed tools are narrowed to kinds that fit the current workflow phase."
+      ],
+      "required_capabilities": [],
+      "required_tool_ids": [],
+      "selected_family": "regulated_analysis_risk",
+      "skill_id": "finance-execution-plan",
+      "stage_id": "approval",
+      "stage_order": 3,
+      "stage_required_artifacts": [
+        "compliance_report"
+      ],
+      "stage_required_reviews": [
+        "compliance_review"
+      ],
+      "tool_gate_id": "finance-execution-plan-tool-gate"
+    },
+    {
+      "allow_degraded_tools": true,
+      "allowed_tool_ids": [
+        "finance-company-news-search",
+        "finance-company-spreadsheet-sql",
+        "finance-company-browser-docs"
+      ],
+      "execution_mode": "best_effort",
+      "loop_id": "finance-company-risk-core-loop",
+      "phase": "improve",
+      "preferred_tool_ids": [
+        "finance-company-news-search",
+        "finance-company-spreadsheet-sql",
+        "finance-company-browser-docs"
+      ],
+      "prohibited_capabilities": [],
+      "prohibited_tool_ids": [],
+      "rationale": [
+        "This stage allows degraded progress, so tool enforcement stays best-effort unless the operator overrides policy.",
+        "Allowed tools are narrowed to kinds that fit the current workflow phase."
+      ],
+      "required_capabilities": [],
+      "required_tool_ids": [],
+      "selected_family": "regulated_analysis_risk",
+      "skill_id": "finance-performance-attribution",
+      "stage_id": "audit",
+      "stage_order": 4,
+      "stage_required_artifacts": [
+        "thesis_cards",
+        "compliance_report"
+      ],
+      "stage_required_reviews": [
+        "risk_review",
+        "compliance_review",
+        "model_validation"
+      ],
+      "tool_gate_id": "finance-performance-attribution-tool-gate"
+    }
+  ]
+}

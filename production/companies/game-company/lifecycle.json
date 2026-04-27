@@ -1,0 +1,9 @@
+{
+  "active_org_version_id": "v1",
+  "company_id": "game-company",
+  "created_at_utc": "2026-04-27T05:17:58.812314+00:00",
+  "last_transition": "materialize_legacy_department_instance",
+  "legacy_seed_reference": "game-provisional-seed",
+  "selected_family": "interactive_product_studio",
+  "status": "active"
+}

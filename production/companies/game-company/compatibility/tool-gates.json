@@ -1,0 +1,309 @@
+{
+  "tool_gates": [
+    {
+      "allow_degraded_tools": true,
+      "allowed_tool_ids": [
+        "game-company-filesystem",
+        "game-company-grep",
+        "game-company-git"
+      ],
+      "execution_mode": "best_effort",
+      "loop_id": "game-company-product-core-loop",
+      "phase": "discover",
+      "preferred_tool_ids": [
+        "game-company-filesystem",
+        "game-company-grep",
+        "game-company-git"
+      ],
+      "prohibited_capabilities": [],
+      "prohibited_tool_ids": [],
+      "rationale": [
+        "This stage allows degraded progress, so tool enforcement stays best-effort unless the operator overrides policy.",
+        "Allowed tools are narrowed to kinds that fit the current workflow phase."
+      ],
+      "required_capabilities": [],
+      "required_tool_ids": [],
+      "selected_family": "interactive_product_studio",
+      "skill_id": "game-concept-lab",
+      "stage_id": "backlog",
+      "stage_order": 0,
+      "stage_required_artifacts": [
+        "loop_spec",
+        "qa_report",
+        "telemetry_plan"
+      ],
+      "stage_required_reviews": [
+        "design_review",
+        "qa_review"
+      ],
+      "tool_gate_id": "game-concept-lab-tool-gate"
+    },
+    {
+      "allow_degraded_tools": true,
+      "allowed_tool_ids": [
+        "game-company-filesystem",
+        "game-company-edit",
+        "game-company-grep",
+        "game-company-git"
+      ],
+      "execution_mode": "best_effort",
+      "loop_id": "game-company-product-core-loop",
+      "phase": "design",
+      "preferred_tool_ids": [
+        "game-company-filesystem",
+        "game-company-edit",
+        "game-company-grep",
+        "game-company-git"
+      ],
+      "prohibited_capabilities": [],
+      "prohibited_tool_ids": [],
+      "rationale": [
+        "This stage allows degraded progress, so tool enforcement stays best-effort unless the operator overrides policy.",
+        "Allowed tools are narrowed to kinds that fit the current workflow phase."
+      ],
+      "required_capabilities": [],
+      "required_tool_ids": [],
+      "selected_family": "interactive_product_studio",
+      "skill_id": "game-core-loop-spec",
+      "stage_id": "backlog",
+      "stage_order": 0,
+      "stage_required_artifacts": [
+        "loop_spec",
+        "qa_report",
+        "telemetry_plan"
+      ],
+      "stage_required_reviews": [
+        "design_review",
+        "qa_review"
+      ],
+      "tool_gate_id": "game-core-loop-spec-tool-gate"
+    },
+    {
+      "allow_degraded_tools": true,
+      "allowed_tool_ids": [
+        "game-company-filesystem",
+        "game-company-edit",
+        "game-company-grep",
+        "game-company-git"
+      ],
+      "execution_mode": "best_effort",
+      "loop_id": "game-company-product-core-loop",
+      "phase": "design",
+      "preferred_tool_ids": [
+        "game-company-filesystem",
+        "game-company-edit",
+        "game-company-grep",
+        "game-company-git"
+      ],
+      "prohibited_capabilities": [],
+      "prohibited_tool_ids": [],
+      "rationale": [
+        "This stage allows degraded progress, so tool enforcement stays best-effort unless the operator overrides policy.",
+        "Allowed tools are narrowed to kinds that fit the current workflow phase."
+      ],
+      "required_capabilities": [],
+      "required_tool_ids": [],
+      "selected_family": "interactive_product_studio",
+      "skill_id": "game-system-balance",
+      "stage_id": "backlog",
+      "stage_order": 0,
+      "stage_required_artifacts": [
+        "loop_spec",
+        "qa_report",
+        "telemetry_plan"
+      ],
+      "stage_required_reviews": [
+        "design_review",
+        "qa_review"
+      ],
+      "tool_gate_id": "game-system-balance-tool-gate"
+    },
+    {
+      "allow_degraded_tools": false,
+      "allowed_tool_ids": [
+        "game-company-filesystem",
+        "game-company-edit",
+        "game-company-shell-test-build",
+        "game-company-git"
+      ],
+      "execution_mode": "required",
+      "loop_id": "game-company-product-core-loop",
+      "phase": "build",
+      "preferred_tool_ids": [
+        "game-company-filesystem",
+        "game-company-edit",
+        "game-company-shell-test-build",
+        "game-company-git"
+      ],
+      "prohibited_capabilities": [],
+      "prohibited_tool_ids": [],
+      "rationale": [
+        "This stage is execution-adjacent, so require local tools that can be validated deterministically.",
+        "Default allowlists stay local and deterministic; external or credential-bound tools require explicit policy overrides.",
+        "Allowed tools are narrowed to kinds that fit the current workflow phase."
+      ],
+      "required_capabilities": [],
+      "required_tool_ids": [
+        "game-company-filesystem",
+        "game-company-git"
+      ],
+      "selected_family": "interactive_product_studio",
+      "skill_id": "game-content-pipeline",
+      "stage_id": "build",
+      "stage_order": 1,
+      "stage_required_artifacts": [
+        "loop_spec",
+        "qa_report"
+      ],
+      "stage_required_reviews": [
+        "design_review"
+      ],
+      "tool_gate_id": "game-content-pipeline-tool-gate"
+    },
+    {
+      "allow_degraded_tools": false,
+      "allowed_tool_ids": [
+        "game-company-shell-test-build",
+        "game-company-git"
+      ],
+      "execution_mode": "required",
+      "loop_id": "game-company-product-core-loop",
+      "phase": "validate",
+      "preferred_tool_ids": [
+        "game-company-shell-test-build",
+        "game-company-git"
+      ],
+      "prohibited_capabilities": [],
+      "prohibited_tool_ids": [],
+      "rationale": [
+        "This stage is execution-adjacent, so require local tools that can be validated deterministically.",
+        "Default allowlists stay local and deterministic; external or credential-bound tools require explicit policy overrides.",
+        "Allowed tools are narrowed to kinds that fit the current workflow phase."
+      ],
+      "required_capabilities": [],
+      "required_tool_ids": [
+        "game-company-git"
+      ],
+      "selected_family": "interactive_product_studio",
+      "skill_id": "game-economy-tuning",
+      "stage_id": "qa",
+      "stage_order": 2,
+      "stage_required_artifacts": [
+        "qa_report"
+      ],
+      "stage_required_reviews": [
+        "qa_review"
+      ],
+      "tool_gate_id": "game-economy-tuning-tool-gate"
+    },
+    {
+      "allow_degraded_tools": false,
+      "allowed_tool_ids": [
+        "game-company-shell-test-build",
+        "game-company-git"
+      ],
+      "execution_mode": "required",
+      "loop_id": "game-company-product-core-loop",
+      "phase": "validate",
+      "preferred_tool_ids": [
+        "game-company-shell-test-build",
+        "game-company-git"
+      ],
+      "prohibited_capabilities": [],
+      "prohibited_tool_ids": [],
+      "rationale": [
+        "This stage is execution-adjacent, so require local tools that can be validated deterministically.",
+        "Default allowlists stay local and deterministic; external or credential-bound tools require explicit policy overrides.",
+        "Allowed tools are narrowed to kinds that fit the current workflow phase."
+      ],
+      "required_capabilities": [],
+      "required_tool_ids": [
+        "game-company-git"
+      ],
+      "selected_family": "interactive_product_studio",
+      "skill_id": "game-release-readiness",
+      "stage_id": "qa",
+      "stage_order": 2,
+      "stage_required_artifacts": [
+        "qa_report"
+      ],
+      "stage_required_reviews": [
+        "qa_review"
+      ],
+      "tool_gate_id": "game-release-readiness-tool-gate"
+    },
+    {
+      "allow_degraded_tools": false,
+      "allowed_tool_ids": [
+        "game-company-filesystem",
+        "game-company-shell-test-build"
+      ],
+      "execution_mode": "required",
+      "loop_id": "game-company-product-core-loop",
+      "phase": "operate",
+      "preferred_tool_ids": [
+        "game-company-filesystem",
+        "game-company-shell-test-build"
+      ],
+      "prohibited_capabilities": [],
+      "prohibited_tool_ids": [],
+      "rationale": [
+        "This stage is execution-adjacent, so require local tools that can be validated deterministically.",
+        "Default allowlists stay local and deterministic; external or credential-bound tools require explicit policy overrides.",
+        "Allowed tools are narrowed to kinds that fit the current workflow phase."
+      ],
+      "required_capabilities": [],
+      "required_tool_ids": [
+        "game-company-filesystem"
+      ],
+      "selected_family": "interactive_product_studio",
+      "skill_id": "game-liveops-cycle",
+      "stage_id": "telemetry",
+      "stage_order": 3,
+      "stage_required_artifacts": [
+        "telemetry_plan"
+      ],
+      "stage_required_reviews": [
+        "qa_review"
+      ],
+      "tool_gate_id": "game-liveops-cycle-tool-gate"
+    },
+    {
+      "allow_degraded_tools": true,
+      "allowed_tool_ids": [
+        "game-company-filesystem",
+        "game-company-grep",
+        "game-company-git"
+      ],
+      "execution_mode": "best_effort",
+      "loop_id": "game-company-product-core-loop",
+      "phase": "improve",
+      "preferred_tool_ids": [
+        "game-company-filesystem",
+        "game-company-grep",
+        "game-company-git"
+      ],
+      "prohibited_capabilities": [],
+      "prohibited_tool_ids": [],
+      "rationale": [
+        "This stage allows degraded progress, so tool enforcement stays best-effort unless the operator overrides policy.",
+        "Allowed tools are narrowed to kinds that fit the current workflow phase."
+      ],
+      "required_capabilities": [],
+      "required_tool_ids": [],
+      "selected_family": "interactive_product_studio",
+      "skill_id": "game-postmortem",
+      "stage_id": "polish",
+      "stage_order": 4,
+      "stage_required_artifacts": [
+        "qa_report",
+        "telemetry_plan"
+      ],
+      "stage_required_reviews": [
+        "design_review",
+        "qa_review"
+      ],
+      "tool_gate_id": "game-postmortem-tool-gate"
+    }
+  ]
+}

@@ -1,11 +1,12 @@
 from __future__ import annotations
 
 import json
-import os
 from dataclasses import dataclass
 from typing import Any
 from urllib import error, request
+from urllib.parse import urlsplit
 
+from .auth_runtime import auth_env_value
 from .anthropic_client import AnthropicMessageResponse, ProviderError
 
 
@@ -21,8 +22,7 @@ class OpenAICompatibleError(ProviderError):
 def normalize_base_url(base_url: str | None = None) -> str:
     raw = (
         base_url
-        or os.environ.get("OPENTOWER_OPENAI_BASE_URL", "").strip()
-        or os.environ.get("OPENAI_BASE_URL", "").strip()
+        or auth_env_value("OPENTOWER_OPENAI_BASE_URL", "OPENAI_BASE_URL")
         or DEFAULT_BASE_URL
     )
     normalized = raw.rstrip("/")
@@ -36,10 +36,7 @@ def normalize_base_url(base_url: str | None = None) -> str:
 def _request_timeout_seconds(timeout_seconds: float | None = None) -> float:
     if timeout_seconds is not None:
         return max(float(timeout_seconds), 1.0)
-    configured = (
-        os.environ.get("OPENTOWER_OPENAI_REQUEST_TIMEOUT_SECONDS", "").strip()
-        or os.environ.get("OPENAI_REQUEST_TIMEOUT_SECONDS", "").strip()
-    )
+    configured = auth_env_value("OPENTOWER_OPENAI_REQUEST_TIMEOUT_SECONDS", "OPENAI_REQUEST_TIMEOUT_SECONDS")
     if not configured:
         return DEFAULT_REQUEST_TIMEOUT_SECONDS
     try:
@@ -85,6 +82,19 @@ def _choice_text(choice: dict[str, Any]) -> str:
     return ""
 
 
+def _default_model(api_url: str | None = None) -> str:
+    configured = auth_env_value("OPENTOWER_OPENAI_MODEL", "OPENAI_MODEL")
+    if configured:
+        return configured
+    base_url = str(api_url or auth_env_value("OPENTOWER_OPENAI_BASE_URL", "OPENAI_BASE_URL") or DEFAULT_BASE_URL)
+    lowered = base_url.lower()
+    parsed = urlsplit(base_url if "://" in base_url else f"https://{base_url}")
+    host = parsed.netloc.lower()
+    if "deepseek" in host or "deepseek" in lowered:
+        return "deepseek-chat"
+    return DEFAULT_MODEL
+
+
 @dataclass(frozen=True)
 class OpenAICompatibleStatus:
     api_url: str
@@ -101,17 +111,8 @@ def provider_status(
     api_key: str | None = None,
 ) -> OpenAICompatibleStatus:
     resolved_api_url = normalize_base_url(api_url)
-    resolved_model = (
-        model
-        or os.environ.get("OPENTOWER_OPENAI_MODEL", "").strip()
-        or os.environ.get("OPENAI_MODEL", "").strip()
-        or DEFAULT_MODEL
-    )
-    resolved_api_key = (
-        api_key
-        or os.environ.get("OPENTOWER_OPENAI_API_KEY", "").strip()
-        or os.environ.get("OPENAI_API_KEY", "").strip()
-    )
+    resolved_model = model or _default_model(resolved_api_url)
+    resolved_api_key = api_key or auth_env_value("OPENTOWER_OPENAI_API_KEY", "OPENAI_API_KEY")
     ready = bool(resolved_api_url and resolved_model and resolved_api_key)
     detail = None if ready else "Missing OPENAI_API_KEY-compatible credentials."
     return OpenAICompatibleStatus(
@@ -134,11 +135,7 @@ class OpenAICompatibleMessagesClient:
         timeout_seconds: float | None = None,
     ) -> None:
         self.api_url = normalize_base_url(api_url)
-        self.api_key = (
-            api_key
-            or os.environ.get("OPENTOWER_OPENAI_API_KEY", "").strip()
-            or os.environ.get("OPENAI_API_KEY", "").strip()
-        )
+        self.api_key = api_key or auth_env_value("OPENTOWER_OPENAI_API_KEY", "OPENAI_API_KEY")
         self.timeout_seconds = _request_timeout_seconds(timeout_seconds)
         if not self.api_key:
             raise OpenAICompatibleError("Missing OPENAI_API_KEY")
@@ -152,12 +149,7 @@ class OpenAICompatibleMessagesClient:
         max_tokens: int = 1400,
         temperature: float = 0.2,
     ) -> AnthropicMessageResponse:
-        resolved_model = (
-            model
-            or os.environ.get("OPENTOWER_OPENAI_MODEL", "").strip()
-            or os.environ.get("OPENAI_MODEL", "").strip()
-            or DEFAULT_MODEL
-        )
+        resolved_model = model or _default_model(self.api_url)
         messages = []
         if system.strip():
             messages.append({"role": "system", "content": system})

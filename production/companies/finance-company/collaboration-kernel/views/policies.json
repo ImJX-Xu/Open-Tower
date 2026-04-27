@@ -1,0 +1,61 @@
+{
+  "records": {
+    "policy-company-default": {
+      "base_update_policy": "serial_controlled",
+      "company_id": "finance-company",
+      "created_at_utc": "2026-04-27T05:18:55.739763+00:00",
+      "data": {
+        "evidence_contract": {
+          "completion_state_rules": [
+            "missing_compliance_blocks_completion",
+            "missing_audit_trail_blocks_execution"
+          ],
+          "required_artifacts": [
+            "thesis_cards",
+            "stress_report",
+            "compliance_report"
+          ],
+          "required_reviews": [
+            "risk_review",
+            "compliance_review",
+            "model_validation"
+          ]
+        },
+        "operating_loops": [
+          "planning",
+          "analysis",
+          "risk_review",
+          "approval",
+          "audit",
+          "discover",
+          "design",
+          "build",
+          "validate",
+          "operate",
+          "improve"
+        ],
+        "policy_constraints": {
+          "artifact_policy": "Execution and risk artifacts are append-only with audit provenance.",
+          "budget_policy": "High-risk actions must gate rather than degrade.",
+          "compatibility_mode": "legacy_department_seed",
+          "memory_policy": "Only approved semantic memory may influence authoritative decisions."
+        }
+      },
+      "last_actor": "system",
+      "org_version_id": "v1",
+      "owner_role": "finance-lead",
+      "policy_source": "family_override",
+      "provenance": {
+        "blueprint_id": "blueprint-finance-company-v1",
+        "source": "blueprint"
+      },
+      "record_id": "policy-company-default",
+      "record_type": "policy_record",
+      "selected_family": "regulated_analysis_risk",
+      "state": "active",
+      "update_policy": "regulated_high_risk",
+      "updated_at_utc": "2026-04-27T05:18:55.739763+00:00",
+      "version": 1
+    }
+  }
+}

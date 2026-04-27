@@ -10,6 +10,7 @@ dist/
 .codex-review-*/
 .codex-test-*/
 .api-preview*.log
+auth.json
 .tmp-*/
 _tmp_*/
 tmp-sys/

@@ -1,0 +1,76 @@
+{
+  "budgets": [
+    {
+      "budget_id": "finance-company:company:finance-company:tokens",
+      "current_usage": 0.0,
+      "limit": 40000.0,
+      "owner_role": "finance-lead",
+      "policy_tier": "warn",
+      "reset_window": "company_lifetime",
+      "resource_type": "tokens",
+      "scope": "company",
+      "scope_id": "finance-company",
+      "state": "healthy"
+    },
+    {
+      "budget_id": "finance-company:company:finance-company:provider_spend",
+      "current_usage": 0.0,
+      "limit": 25.0,
+      "owner_role": "finance-lead",
+      "policy_tier": "warn",
+      "reset_window": "company_lifetime",
+      "resource_type": "provider_spend",
+      "scope": "company",
+      "scope_id": "finance-company",
+      "state": "healthy"
+    },
+    {
+      "budget_id": "finance-company:company:finance-company:runtime_seconds",
+      "current_usage": 0.0,
+      "limit": 600.0,
+      "owner_role": "finance-lead",
+      "policy_tier": "warn",
+      "reset_window": "company_lifetime",
+      "resource_type": "runtime_seconds",
+      "scope": "company",
+      "scope_id": "finance-company",
+      "state": "healthy"
+    },
+    {
+      "budget_id": "finance-company:company:finance-company:human_review_slots",
+      "current_usage": 0.0,
+      "limit": 10.0,
+      "owner_role": "finance-lead",
+      "policy_tier": "warn",
+      "reset_window": "company_lifetime",
+      "resource_type": "human_review_slots",
+      "scope": "company",
+      "scope_id": "finance-company",
+      "state": "healthy"
+    },
+    {
+      "budget_id": "finance-company:company:finance-company:artifact_volume",
+      "current_usage": 0.0,
+      "limit": 200.0,
+      "owner_role": "finance-lead",
+      "policy_tier": "warn",
+      "reset_window": "company_lifetime",
+      "resource_type": "artifact_volume",
+      "scope": "company",
+      "scope_id": "finance-company",
+      "state": "healthy"
+    },
+    {
+      "budget_id": "finance-company:company:finance-company:external_tool_quota",
+      "current_usage": 0.0,
+      "limit": 25.0,
+      "owner_role": "finance-lead",
+      "policy_tier": "warn",
+      "reset_window": "company_lifetime",
+      "resource_type": "external_tool_quota",
+      "scope": "company",
+      "scope_id": "finance-company",
+      "state": "healthy"
+    }
+  ]
+}

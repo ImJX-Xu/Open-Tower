@@ -1,0 +1,250 @@
+{
+  "records": {
+    "org-shape-current": {
+      "base_update_policy": "serial_controlled",
+      "company_id": "finance-company",
+      "created_at_utc": "2026-04-27T05:18:55.742236+00:00",
+      "data": {
+        "decision_rights": {
+          "budget_owner": "finance-lead",
+          "escalation_path": [
+            "finance-lead",
+            "operations-producer",
+            "ceo"
+          ],
+          "evidence_owner": "finance-lead",
+          "org_owner": "finance-lead"
+        },
+        "org_graph": {
+          "company_node": {
+            "id": "finance-company",
+            "type": "company"
+          },
+          "departments": [
+            {
+              "agents": [
+                "finance-lead",
+                "macro-researcher",
+                "sector-analyst",
+                "portfolio-manager",
+                "quant-analyst",
+                "risk-controller",
+                "compliance-officer",
+                "execution-trader",
+                "model-validator",
+                "operations-producer",
+                "ceo"
+              ],
+              "department_id": "finance",
+              "name": "Finance Division",
+              "owner": "finance-lead"
+            }
+          ],
+          "reporting_lines": [
+            {
+              "from": "macro-researcher",
+              "to": "finance-lead"
+            },
+            {
+              "from": "sector-analyst",
+              "to": "finance-lead"
+            },
+            {
+              "from": "portfolio-manager",
+              "to": "finance-lead"
+            },
+            {
+              "from": "quant-analyst",
+              "to": "finance-lead"
+            },
+            {
+              "from": "risk-controller",
+              "to": "finance-lead"
+            },
+            {
+              "from": "compliance-officer",
+              "to": "finance-lead"
+            },
+            {
+              "from": "execution-trader",
+              "to": "finance-lead"
+            },
+            {
+              "from": "model-validator",
+              "to": "finance-lead"
+            },
+            {
+              "from": "operations-producer",
+              "to": "finance-lead"
+            },
+            {
+              "from": "ceo",
+              "to": "finance-lead"
+            }
+          ]
+        },
+        "role_charters": [
+          {
+            "charter": "Operate the Finance Division seed workflow in compatibility mode.",
+            "decision_scope": "department_governance",
+            "department_id": "finance",
+            "display_name": "Finance Lead",
+            "primary_kpis": [
+              "research_depth",
+              "signal_stability",
+              "audit_trail_completeness"
+            ],
+            "role_id": "finance-lead",
+            "source_role_id": "finance-lead"
+          },
+          {
+            "charter": "Operate the Finance Division seed workflow in compatibility mode.",
+            "decision_scope": "workflow_delivery",
+            "department_id": "finance",
+            "display_name": "Macro Researcher",
+            "primary_kpis": [
+              "research_depth",
+              "signal_stability",
+              "audit_trail_completeness"
+            ],
+            "role_id": "macro-researcher",
+            "source_role_id": "macro-researcher"
+          },
+          {
+            "charter": "Operate the Finance Division seed workflow in compatibility mode.",
+            "decision_scope": "workflow_delivery",
+            "department_id": "finance",
+            "display_name": "Sector Analyst",
+            "primary_kpis": [
+              "research_depth",
+              "signal_stability",
+              "audit_trail_completeness"
+            ],
+            "role_id": "sector-analyst",
+            "source_role_id": "sector-analyst"
+          },
+          {
+            "charter": "Operate the Finance Division seed workflow in compatibility mode.",
+            "decision_scope": "workflow_delivery",
+            "department_id": "finance",
+            "display_name": "Portfolio Manager",
+            "primary_kpis": [
+              "research_depth",
+              "signal_stability",
+              "audit_trail_completeness"
+            ],
+            "role_id": "portfolio-manager",
+            "source_role_id": "portfolio-manager"
+          },
+          {
+            "charter": "Operate the Finance Division seed workflow in compatibility mode.",
+            "decision_scope": "workflow_delivery",
+            "department_id": "finance",
+            "display_name": "Quant Analyst",
+            "primary_kpis": [
+              "research_depth",
+              "signal_stability",
+              "audit_trail_completeness"
+            ],
+            "role_id": "quant-analyst",
+            "source_role_id": "quant-analyst"
+          },
+          {
+            "charter": "Operate the Finance Division seed workflow in compatibility mode.",
+            "decision_scope": "workflow_delivery",
+            "department_id": "finance",
+            "display_name": "Risk Controller",
+            "primary_kpis": [
+              "research_depth",
+              "signal_stability",
+              "audit_trail_completeness"
+            ],
+            "role_id": "risk-controller",
+            "source_role_id": "risk-controller"
+          },
+          {
+            "charter": "Operate the Finance Division seed workflow in compatibility mode.",
+            "decision_scope": "workflow_delivery",
+            "department_id": "finance",
+            "display_name": "Compliance Officer",
+            "primary_kpis": [
+              "research_depth",
+              "signal_stability",
+              "audit_trail_completeness"
+            ],
+            "role_id": "compliance-officer",
+            "source_role_id": "compliance-officer"
+          },
+          {
+            "charter": "Operate the Finance Division seed workflow in compatibility mode.",
+            "decision_scope": "workflow_delivery",
+            "department_id": "finance",
+            "display_name": "Execution Trader",
+            "primary_kpis": [
+              "research_depth",
+              "signal_stability",
+              "audit_trail_completeness"
+            ],
+            "role_id": "execution-trader",
+            "source_role_id": "execution-trader"
+          },
+          {
+            "charter": "Operate the Finance Division seed workflow in compatibility mode.",
+            "decision_scope": "workflow_delivery",
+            "department_id": "finance",
+            "display_name": "Model Validator",
+            "primary_kpis": [
+              "research_depth",
+              "signal_stability",
+              "audit_trail_completeness"
+            ],
+            "role_id": "model-validator",
+            "source_role_id": "model-validator"
+          },
+          {
+            "charter": "Operate the Finance Division seed workflow in compatibility mode.",
+            "decision_scope": "workflow_delivery",
+            "department_id": "finance",
+            "display_name": "Operations Producer",
+            "primary_kpis": [
+              "research_depth",
+              "signal_stability",
+              "audit_trail_completeness"
+            ],
+            "role_id": "operations-producer",
+            "source_role_id": "operations-producer"
+          },
+          {
+            "charter": "Operate the Finance Division seed workflow in compatibility mode.",
+            "decision_scope": "workflow_delivery",
+            "department_id": "finance",
+            "display_name": "Ceo",
+            "primary_kpis": [
+              "research_depth",
+              "signal_stability",
+              "audit_trail_completeness"
+            ],
+            "role_id": "ceo",
+            "source_role_id": "ceo"
+          }
+        ],
+        "selected_family": "regulated_analysis_risk"
+      },
+      "last_actor": "system",
+      "org_version_id": "v1",
+      "owner_role": "finance-lead",
+      "policy_source": "default_matrix",
+      "provenance": {
+        "blueprint_id": "blueprint-finance-company-v1",
+        "source": "blueprint"
+      },
+      "record_id": "org-shape-current",
+      "record_type": "org_shape_record",
+      "selected_family": "regulated_analysis_risk",
+      "state": "active",
+      "update_policy": "serial_controlled",
+      "updated_at_utc": "2026-04-27T05:18:55.742236+00:00",
+      "version": 1
+    }
+  }
+}

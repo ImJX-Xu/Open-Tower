@@ -3,6 +3,7 @@ import re
 
 from tests.cli_runtime_helpers import *  # noqa: F401,F403
 from opentower_cli import humanize_runtime as humanize_runtime_mod
+from opentower_cli.provider_runtime import provider_status
 
 def test_repo_global_execution_preserves_dispatch_stage_fallbacks(tmp_path) -> None:
     import shutil
@@ -2441,6 +2442,35 @@ def test_openai_compatible_provider_status_from_env(monkeypatch) -> None:
     assert status.api_url == "https://example.com/v1/chat/completions"
 
 
+def test_openai_compatible_provider_status_from_repo_auth_json(tmp_path, monkeypatch) -> None:
+    (tmp_path / "auth.json").write_text(
+        json.dumps(
+            {
+                "OPENTOWER_MODEL_PROVIDER": "openai-compatible",
+                "OPENTOWER_OPENAI_MODEL": "deepseek-chat",
+                "OPENAI_BASE_URL": "https://api.deepseek.com/v1",
+                "OPENAI_API_KEY": "sk-deepseek",
+            }
+        ),
+        encoding="utf-8-sig",
+    )
+    monkeypatch.setenv("OPENTOWER_REPO_ROOT", str(tmp_path))
+    monkeypatch.delenv("OPENTOWER_MODEL_PROVIDER", raising=False)
+    monkeypatch.delenv("OPENTOWER_OPENAI_MODEL", raising=False)
+    monkeypatch.delenv("OPENTOWER_OPENAI_BASE_URL", raising=False)
+    monkeypatch.delenv("OPENAI_BASE_URL", raising=False)
+    monkeypatch.delenv("OPENTOWER_OPENAI_API_KEY", raising=False)
+    monkeypatch.delenv("OPENAI_API_KEY", raising=False)
+
+    status = provider_status()
+
+    assert status.provider == "openai-compatible"
+    assert status.execute_ready is True
+    assert status.api_key_present is True
+    assert status.configured_model == "deepseek-chat"
+    assert status.api_url == "https://api.deepseek.com/v1/chat/completions"
+
+
 def test_ollama_messages_client_parses_chat_response(monkeypatch) -> None:
     observed: dict[str, Any] = {}
 
@@ -2635,6 +2665,77 @@ def test_openai_compatible_messages_client_parses_chat_response(monkeypatch) -> 
     assert response.usage["output_tokens"] == 22
 
 
+def test_openai_compatible_messages_client_reads_repo_auth_json(tmp_path, monkeypatch) -> None:
+    observed: dict[str, Any] = {}
+
+    class FakeResponse:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, exc_type, exc, tb) -> bool:
+            return False
+
+        def read(self) -> bytes:
+            return json.dumps(
+                {
+                    "id": "chatcmpl-deepseek",
+                    "model": "deepseek-chat",
+                    "choices": [
+                        {
+                            "message": {"role": "assistant", "content": "deepseek reply"},
+                            "finish_reason": "stop",
+                        }
+                    ],
+                    "usage": {
+                        "prompt_tokens": 41,
+                        "completion_tokens": 9,
+                        "total_tokens": 50,
+                    },
+                }
+            ).encode("utf-8")
+
+    def _fake_urlopen(req, timeout=0):
+        observed["url"] = req.full_url
+        observed["body"] = json.loads(req.data.decode("utf-8"))
+        observed["headers"] = dict(req.header_items())
+        observed["timeout"] = timeout
+        return FakeResponse()
+
+    (tmp_path / "auth.json").write_text(
+        json.dumps(
+            {
+                "OPENTOWER_OPENAI_MODEL": "deepseek-chat",
+                "OPENAI_BASE_URL": "https://api.deepseek.com/v1",
+                "OPENAI_API_KEY": "sk-deepseek",
+            }
+        ),
+        encoding="utf-8-sig",
+    )
+    monkeypatch.setenv("OPENTOWER_REPO_ROOT", str(tmp_path))
+    monkeypatch.delenv("OPENTOWER_OPENAI_MODEL", raising=False)
+    monkeypatch.delenv("OPENAI_MODEL", raising=False)
+    monkeypatch.delenv("OPENTOWER_OPENAI_BASE_URL", raising=False)
+    monkeypatch.delenv("OPENAI_BASE_URL", raising=False)
+    monkeypatch.delenv("OPENTOWER_OPENAI_API_KEY", raising=False)
+    monkeypatch.delenv("OPENAI_API_KEY", raising=False)
+    monkeypatch.setattr("opentower_cli.openai_compatible_client.request.urlopen", _fake_urlopen)
+
+    client = OpenAICompatibleMessagesClient()
+    response = client.create_message(
+        system="system prompt",
+        user_text="user prompt",
+        max_tokens=64,
+        temperature=0.1,
+    )
+
+    assert observed["url"] == "https://api.deepseek.com/v1/chat/completions"
+    assert observed["body"]["model"] == "deepseek-chat"
+    assert observed["headers"]["Authorization"] == "Bearer sk-deepseek"
+    assert response.text == "deepseek reply"
+    assert response.usage["input_tokens"] == 41
+    assert response.usage["output_tokens"] == 9
+
+
 def test_anthropic_messages_client_normalizes_base_url() -> None:
     client = AnthropicMessagesClient(
         api_key="sk-ant",
@@ -2644,13 +2745,54 @@ def test_anthropic_messages_client_normalizes_base_url() -> None:
     assert client.api_url == "https://api.anthropic.com/v1/messages"
 
 
-def test_provider_status_cli(capsys, monkeypatch) -> None:
+def test_provider_status_cli(capsys, monkeypatch, tmp_path) -> None:
+    monkeypatch.setenv("OPENTOWER_REPO_ROOT", str(tmp_path))
+    monkeypatch.delenv("OPENTOWER_MODEL_PROVIDER", raising=False)
+    monkeypatch.delenv("OPENTOWER_OPENAI_MODEL", raising=False)
+    monkeypatch.delenv("OPENAI_MODEL", raising=False)
+    monkeypatch.delenv("OPENTOWER_OPENAI_BASE_URL", raising=False)
+    monkeypatch.delenv("OPENAI_BASE_URL", raising=False)
+    monkeypatch.delenv("OPENTOWER_OPENAI_API_KEY", raising=False)
+    monkeypatch.delenv("OPENAI_API_KEY", raising=False)
     monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
     rc = cli_mod.main(["provider-status"])
     captured = capsys.readouterr()
     assert rc == 0
     assert "provider: anthropic" in captured.out
     assert "execute_ready: false" in captured.out
+
+
+def test_provider_status_cli_uses_repo_auth_json(capsys, monkeypatch, tmp_path) -> None:
+    (tmp_path / "auth.json").write_text(
+        json.dumps(
+            {
+                "OPENTOWER_MODEL_PROVIDER": "openai-compatible",
+                "OPENTOWER_OPENAI_MODEL": "deepseek-chat",
+                "OPENAI_BASE_URL": "https://api.deepseek.com/v1",
+                "OPENAI_API_KEY": "sk-deepseek",
+            }
+        ),
+        encoding="utf-8-sig",
+    )
+    monkeypatch.setattr(cli_mod, "_repo_root", lambda: tmp_path)
+    monkeypatch.setenv("OPENTOWER_REPO_ROOT", str(tmp_path))
+    monkeypatch.delenv("OPENTOWER_MODEL_PROVIDER", raising=False)
+    monkeypatch.delenv("OPENTOWER_OPENAI_MODEL", raising=False)
+    monkeypatch.delenv("OPENAI_MODEL", raising=False)
+    monkeypatch.delenv("OPENTOWER_OPENAI_BASE_URL", raising=False)
+    monkeypatch.delenv("OPENAI_BASE_URL", raising=False)
+    monkeypatch.delenv("OPENTOWER_OPENAI_API_KEY", raising=False)
+    monkeypatch.delenv("OPENAI_API_KEY", raising=False)
+    monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
+
+    rc = cli_mod.main(["provider-status"])
+    captured = capsys.readouterr()
+
+    assert rc == 0
+    assert "provider: openai-compatible" in captured.out
+    assert "configured_model: deepseek-chat" in captured.out
+    assert "api_url: https://api.deepseek.com/v1/chat/completions" in captured.out
+    assert "execute_ready: true" in captured.out
 
 
 def test_provider_status_cli_for_ollama(capsys, monkeypatch) -> None:

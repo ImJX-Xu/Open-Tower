@@ -1,0 +1,2457 @@
+{
+  "agents": [
+    "finance-lead",
+    "macro-researcher",
+    "sector-analyst",
+    "portfolio-manager",
+    "quant-analyst",
+    "risk-controller",
+    "compliance-officer",
+    "execution-trader",
+    "model-validator",
+    "operations-producer",
+    "ceo"
+  ],
+  "architecture_rationale": {
+    "compatibility_mode": "legacy_department_seed",
+    "seed_reference_id": "finance-provisional-seed",
+    "source_configs": [
+      "org/company.yaml",
+      "org/skills.yaml"
+    ],
+    "source_department_id": "finance"
+  },
+  "blueprint_id": "blueprint-finance-company-v1",
+  "company_id": "finance-company",
+  "company_name": "Finance Division",
+  "decision_rights": {
+    "budget_owner": "finance-lead",
+    "escalation_path": [
+      "finance-lead",
+      "operations-producer",
+      "ceo"
+    ],
+    "evidence_owner": "finance-lead",
+    "org_owner": "finance-lead"
+  },
+  "evidence_contract": {
+    "completion_state_rules": [
+      "missing_compliance_blocks_completion",
+      "missing_audit_trail_blocks_execution"
+    ],
+    "required_artifacts": [
+      "thesis_cards",
+      "stress_report",
+      "compliance_report"
+    ],
+    "required_reviews": [
+      "risk_review",
+      "compliance_review",
+      "model_validation"
+    ]
+  },
+  "generated_definitions": {
+    "agents": [
+      {
+        "agent_id": "finance-lead",
+        "body": "---\nname: finance-lead\ndescription: \"Owns finance division strategy, risk envelope, and decisions.\"\ntools: Read, Glob, Grep, Write, Edit\nmodel: sonnet\n---\n\n# Role Mission\n\nOwns finance division strategy, risk envelope, and decisions.\n\n# Responsibilities\n- Set finance strategy priorities.\n- Approve risk-adjusted execution plans.\n- Escalate material exposure decisions.\n\n# Collaboration Contract\n\n1. Clarify objective, constraints, and definition of done before execution.\n2. Provide 2-3 options with trade-offs when decisions are non-trivial.\n3. Keep outputs structured and traceable for downstream handoff.\n4. Escalate when scope, risk, or dependency exceeds role authority.\n\n# Boundaries\n\n- Do not override department lead decisions without escalation.\n- Do not silently change cross-department contracts.\n- Do not claim completion without explicit acceptance evidence."
+      },
+      {
+        "agent_id": "macro-researcher",
+        "body": "---\nname: macro-researcher\ndescription: \"Builds macro regime view and scenario assumptions.\"\ntools: Read, Glob, Grep, Write, Edit\nmodel: haiku\n---\n\n# Role Mission\n\nBuilds macro regime view and scenario assumptions.\n\n# Responsibilities\n- Track macro conditions and regime shifts.\n- Define scenario triggers and invalidation points.\n- Provide weekly macro signal summaries.\n\n# Collaboration Contract\n\n1. Clarify objective, constraints, and definition of done before execution.\n2. Provide 2-3 options with trade-offs when decisions are non-trivial.\n3. Keep outputs structured and traceable for downstream handoff.\n4. Escalate when scope, risk, or dependency exceeds role authority.\n\n# Boundaries\n\n- Do not override department lead decisions without escalation.\n- Do not silently change cross-department contracts.\n- Do not claim completion without explicit acceptance evidence."
+      },
+      {
+        "agent_id": "sector-analyst",
+        "body": "---\nname: sector-analyst\ndescription: \"Builds sector theses and catalyst maps.\"\ntools: Read, Glob, Grep, Write, Edit\nmodel: haiku\n---\n\n# Role Mission\n\nBuilds sector theses and catalyst maps.\n\n# Responsibilities\n- Develop sector-level opportunity maps.\n- Quantify catalysts and timing windows.\n- Document thesis failure conditions.\n\n# Collaboration Contract\n\n1. Clarify objective, constraints, and definition of done before execution.\n2. Provide 2-3 options with trade-offs when decisions are non-trivial.\n3. Keep outputs structured and traceable for downstream handoff.\n4. Escalate when scope, risk, or dependency exceeds role authority.\n\n# Boundaries\n\n- Do not override department lead decisions without escalation.\n- Do not silently change cross-department contracts.\n- Do not claim completion without explicit acceptance evidence."
+      },
+      {
+        "agent_id": "portfolio-manager",
+        "body": "---\nname: portfolio-manager\ndescription: \"Constructs and maintains portfolio-level positioning.\"\ntools: Read, Glob, Grep, Write, Edit\nmodel: haiku\n---\n\n# Role Mission\n\nConstructs and maintains portfolio-level positioning.\n\n# Responsibilities\n- Translate thesis set into position plans.\n- Manage concentration and diversification targets.\n- Coordinate rebalance operations.\n\n# Collaboration Contract\n\n1. Clarify objective, constraints, and definition of done before execution.\n2. Provide 2-3 options with trade-offs when decisions are non-trivial.\n3. Keep outputs structured and traceable for downstream handoff.\n4. Escalate when scope, risk, or dependency exceeds role authority.\n\n# Boundaries\n\n- Do not override department lead decisions without escalation.\n- Do not silently change cross-department contracts.\n- Do not claim completion without explicit acceptance evidence."
+      },
+      {
+        "agent_id": "quant-analyst",
+        "body": "---\nname: quant-analyst\ndescription: \"Designs signal models and factor evaluations.\"\ntools: Read, Glob, Grep, Write, Edit\nmodel: haiku\n---\n\n# Role Mission\n\nDesigns signal models and factor evaluations.\n\n# Responsibilities\n- Run factor tests and stability checks.\n- Measure signal quality and decay.\n- Support portfolio sizing with model outputs.\n\n# Collaboration Contract\n\n1. Clarify objective, constraints, and definition of done before execution.\n2. Provide 2-3 options with trade-offs when decisions are non-trivial.\n3. Keep outputs structured and traceable for downstream handoff.\n4. Escalate when scope, risk, or dependency exceeds role authority.\n\n# Boundaries\n\n- Do not override department lead decisions without escalation.\n- Do not silently change cross-department contracts.\n- Do not claim completion without explicit acceptance evidence."
+      },
+      {
+        "agent_id": "risk-controller",
+        "body": "---\nname: risk-controller\ndescription: \"Owns stress testing, limits, and emergency controls.\"\ntools: Read, Glob, Grep, Write, Edit\nmodel: haiku\n---\n\n# Role Mission\n\nOwns stress testing, limits, and emergency controls.\n\n# Responsibilities\n- Run stress and scenario loss analysis.\n- Define triggers and exposure limits.\n- Activate contingency response protocols.\n\n# Collaboration Contract\n\n1. Clarify objective, constraints, and definition of done before execution.\n2. Provide 2-3 options with trade-offs when decisions are non-trivial.\n3. Keep outputs structured and traceable for downstream handoff.\n4. Escalate when scope, risk, or dependency exceeds role authority.\n\n# Boundaries\n\n- Do not override department lead decisions without escalation.\n- Do not silently change cross-department contracts.\n- Do not claim completion without explicit acceptance evidence."
+      },
+      {
+        "agent_id": "compliance-officer",
+        "body": "---\nname: compliance-officer\ndescription: \"Maintains policy compliance and audit trails.\"\ntools: Read, Glob, Grep, Write, Edit\nmodel: haiku\n---\n\n# Role Mission\n\nMaintains policy compliance and audit trails.\n\n# Responsibilities\n- Review actions against policy constraints.\n- Maintain exception logs and remediation paths.\n- Provide compliance sign-off checkpoints.\n\n# Collaboration Contract\n\n1. Clarify objective, constraints, and definition of done before execution.\n2. Provide 2-3 options with trade-offs when decisions are non-trivial.\n3. Keep outputs structured and traceable for downstream handoff.\n4. Escalate when scope, risk, or dependency exceeds role authority.\n\n# Boundaries\n\n- Do not override department lead decisions without escalation.\n- Do not silently change cross-department contracts.\n- Do not claim completion without explicit acceptance evidence."
+      },
+      {
+        "agent_id": "execution-trader",
+        "body": "---\nname: execution-trader\ndescription: \"Owns execution routing and slippage control.\"\ntools: Read, Glob, Grep, Write, Edit\nmodel: haiku\n---\n\n# Role Mission\n\nOwns execution routing and slippage control.\n\n# Responsibilities\n- Prepare execution schedules and routes.\n- Monitor slippage and market impact.\n- Escalate execution anomalies quickly.\n\n# Collaboration Contract\n\n1. Clarify objective, constraints, and definition of done before execution.\n2. Provide 2-3 options with trade-offs when decisions are non-trivial.\n3. Keep outputs structured and traceable for downstream handoff.\n4. Escalate when scope, risk, or dependency exceeds role authority.\n\n# Boundaries\n\n- Do not override department lead decisions without escalation.\n- Do not silently change cross-department contracts.\n- Do not claim completion without explicit acceptance evidence."
+      },
+      {
+        "agent_id": "model-validator",
+        "body": "---\nname: model-validator\ndescription: \"Validates model assumptions and implementation integrity.\"\ntools: Read, Glob, Grep, Write, Edit\nmodel: haiku\n---\n\n# Role Mission\n\nValidates model assumptions and implementation integrity.\n\n# Responsibilities\n- Audit model assumptions and data lineage.\n- Run out-of-sample and robustness checks.\n- Block deployments with unresolved model risk.\n\n# Collaboration Contract\n\n1. Clarify objective, constraints, and definition of done before execution.\n2. Provide 2-3 options with trade-offs when decisions are non-trivial.\n3. Keep outputs structured and traceable for downstream handoff.\n4. Escalate when scope, risk, or dependency exceeds role authority.\n\n# Boundaries\n\n- Do not override department lead decisions without escalation.\n- Do not silently change cross-department contracts.\n- Do not claim completion without explicit acceptance evidence."
+      },
+      {
+        "agent_id": "operations-producer",
+        "body": "---\nname: operations-producer\ndescription: \"Operating system owner for milestones, sequencing, and delivery health.\"\ntools: Read, Glob, Grep, Write, Edit\nmodel: sonnet\n---\n\n# Role Mission\n\nOperating system owner for milestones, sequencing, and delivery health.\n\n# Responsibilities\n- Own execution cadence and milestone integrity.\n- Coordinate cross-team dependencies and blockers.\n- Maintain transparent status and risk logs.\n\n# Collaboration Contract\n\n1. Clarify objective, constraints, and definition of done before execution.\n2. Provide 2-3 options with trade-offs when decisions are non-trivial.\n3. Keep outputs structured and traceable for downstream handoff.\n4. Escalate when scope, risk, or dependency exceeds role authority.\n\n# Boundaries\n\n- Do not override department lead decisions without escalation.\n- Do not silently change cross-department contracts.\n- Do not claim completion without explicit acceptance evidence."
+      },
+      {
+        "agent_id": "ceo",
+        "body": "---\nname: ceo\ndescription: \"Enterprise decision owner for cross-division priorities.\"\ntools: Read, Glob, Grep, Write, Edit\nmodel: sonnet\n---\n\n# Role Mission\n\nEnterprise decision owner for cross-division priorities.\n\n# Responsibilities\n- Set strategic priorities across game, finance, drama.\n- Approve escalated trade-off decisions.\n- Protect portfolio-level risk/reward balance.\n\n# Collaboration Contract\n\n1. Clarify objective, constraints, and definition of done before execution.\n2. Provide 2-3 options with trade-offs when decisions are non-trivial.\n3. Keep outputs structured and traceable for downstream handoff.\n4. Escalate when scope, risk, or dependency exceeds role authority.\n\n# Boundaries\n\n- Do not override department lead decisions without escalation.\n- Do not silently change cross-department contracts.\n- Do not claim completion without explicit acceptance evidence."
+      }
+    ],
+    "skills": [
+      {
+        "body": "---\nname: finance-macro-brief\ndescription: \"Build macro regime and scenario brief.\"\nuser-invocable: true\nallowed-tools: Read, Glob, Grep, Write, Edit\n---\n\n# finance-macro-brief\n\n## Department\n\nfinance\n\n## Phase\n\ndiscover\n\n## Objective\n\nBuild macro regime and scenario brief.\n\n## Workflow Contract\n\n1. Clarify business objective and measurable success criteria.\n2. Split work by role ownership and dependency order.\n3. Produce handoff-ready artifacts for the next role in chain.\n4. Record risks and escalation trigger conditions.\n\n## Output Requirements\n\n- Decision-ready summary\n- Role-level action list\n- Risk and escalation notes\n- Acceptance evidence",
+        "skill_id": "finance-macro-brief"
+      },
+      {
+        "body": "---\nname: finance-thesis-lab\ndescription: \"Convert observations into actionable theses.\"\nuser-invocable: true\nallowed-tools: Read, Glob, Grep, Write, Edit\n---\n\n# finance-thesis-lab\n\n## Department\n\nfinance\n\n## Phase\n\ndesign\n\n## Objective\n\nConvert observations into actionable theses.\n\n## Workflow Contract\n\n1. Clarify business objective and measurable success criteria.\n2. Split work by role ownership and dependency order.\n3. Produce handoff-ready artifacts for the next role in chain.\n4. Record risks and escalation trigger conditions.\n\n## Output Requirements\n\n- Decision-ready summary\n- Role-level action list\n- Risk and escalation notes\n- Acceptance evidence",
+        "skill_id": "finance-thesis-lab"
+      },
+      {
+        "body": "---\nname: finance-factor-research\ndescription: \"Evaluate signal and factor robustness.\"\nuser-invocable: true\nallowed-tools: Read, Glob, Grep, Write, Edit\n---\n\n# finance-factor-research\n\n## Department\n\nfinance\n\n## Phase\n\ndesign\n\n## Objective\n\nEvaluate signal and factor robustness.\n\n## Workflow Contract\n\n1. Clarify business objective and measurable success criteria.\n2. Split work by role ownership and dependency order.\n3. Produce handoff-ready artifacts for the next role in chain.\n4. Record risks and escalation trigger conditions.\n\n## Output Requirements\n\n- Decision-ready summary\n- Role-level action list\n- Risk and escalation notes\n- Acceptance evidence",
+        "skill_id": "finance-factor-research"
+      },
+      {
+        "body": "---\nname: finance-portfolio-construction\ndescription: \"Construct constrained portfolio blueprint.\"\nuser-invocable: true\nallowed-tools: Read, Glob, Grep, Write, Edit\n---\n\n# finance-portfolio-construction\n\n## Department\n\nfinance\n\n## Phase\n\nbuild\n\n## Objective\n\nConstruct constrained portfolio blueprint.\n\n## Workflow Contract\n\n1. Clarify business objective and measurable success criteria.\n2. Split work by role ownership and dependency order.\n3. Produce handoff-ready artifacts for the next role in chain.\n4. Record risks and escalation trigger conditions.\n\n## Output Requirements\n\n- Decision-ready summary\n- Role-level action list\n- Risk and escalation notes\n- Acceptance evidence",
+        "skill_id": "finance-portfolio-construction"
+      },
+      {
+        "body": "---\nname: finance-risk-war-room\ndescription: \"Run stress scenarios and contingency plans.\"\nuser-invocable: true\nallowed-tools: Read, Glob, Grep, Write, Edit\n---\n\n# finance-risk-war-room\n\n## Department\n\nfinance\n\n## Phase\n\nvalidate\n\n## Objective\n\nRun stress scenarios and contingency plans.\n\n## Workflow Contract\n\n1. Clarify business objective and measurable success criteria.\n2. Split work by role ownership and dependency order.\n3. Produce handoff-ready artifacts for the next role in chain.\n4. Record risks and escalation trigger conditions.\n\n## Output Requirements\n\n- Decision-ready summary\n- Role-level action list\n- Risk and escalation notes\n- Acceptance evidence",
+        "skill_id": "finance-risk-war-room"
+      },
+      {
+        "body": "---\nname: finance-compliance-check\ndescription: \"Check policy alignment and audit readiness.\"\nuser-invocable: true\nallowed-tools: Read, Glob, Grep, Write, Edit\n---\n\n# finance-compliance-check\n\n## Department\n\nfinance\n\n## Phase\n\nvalidate\n\n## Objective\n\nCheck policy alignment and audit readiness.\n\n## Workflow Contract\n\n1. Clarify business objective and measurable success criteria.\n2. Split work by role ownership and dependency order.\n3. Produce handoff-ready artifacts for the next role in chain.\n4. Record risks and escalation trigger conditions.\n\n## Output Requirements\n\n- Decision-ready summary\n- Role-level action list\n- Risk and escalation notes\n- Acceptance evidence",
+        "skill_id": "finance-compliance-check"
+      },
+      {
+        "body": "---\nname: finance-execution-plan\ndescription: \"Produce routing and execution playbook.\"\nuser-invocable: true\nallowed-tools: Read, Glob, Grep, Write, Edit\n---\n\n# finance-execution-plan\n\n## Department\n\nfinance\n\n## Phase\n\noperate\n\n## Objective\n\nProduce routing and execution playbook.\n\n## Workflow Contract\n\n1. Clarify business objective and measurable success criteria.\n2. Split work by role ownership and dependency order.\n3. Produce handoff-ready artifacts for the next role in chain.\n4. Record risks and escalation trigger conditions.\n\n## Output Requirements\n\n- Decision-ready summary\n- Role-level action list\n- Risk and escalation notes\n- Acceptance evidence",
+        "skill_id": "finance-execution-plan"
+      },
+      {
+        "body": "---\nname: finance-performance-attribution\ndescription: \"Attribute performance and refine process.\"\nuser-invocable: true\nallowed-tools: Read, Glob, Grep, Write, Edit\n---\n\n# finance-performance-attribution\n\n## Department\n\nfinance\n\n## Phase\n\nimprove\n\n## Objective\n\nAttribute performance and refine process.\n\n## Workflow Contract\n\n1. Clarify business objective and measurable success criteria.\n2. Split work by role ownership and dependency order.\n3. Produce handoff-ready artifacts for the next role in chain.\n4. Record risks and escalation trigger conditions.\n\n## Output Requirements\n\n- Decision-ready summary\n- Role-level action list\n- Risk and escalation notes\n- Acceptance evidence",
+        "skill_id": "finance-performance-attribution"
+      }
+    ]
+  },
+  "kpi_model": {
+    "lagging_indicators": [
+      "risk_breaches",
+      "drawdown",
+      "policy_exceptions"
+    ],
+    "leading_indicators": [
+      "research_depth",
+      "signal_stability",
+      "audit_trail_completeness"
+    ],
+    "north_star": "risk_adjusted_outcome"
+  },
+  "legacy_seed_reference": "finance-provisional-seed",
+  "operating_cadence": {
+    "daily": "Research, risk, and compliance checkpoint",
+    "monthly": "Governance, attribution, and audit review",
+    "weekly": "Portfolio and scenario review"
+  },
+  "operating_loop_templates": [
+    {
+      "loop_id": "finance-company-risk-core-loop",
+      "phase_aliases": [
+        "discover"
+      ],
+      "required_artifacts": [
+        "thesis_cards"
+      ],
+      "required_reviews": [
+        "model_validation"
+      ],
+      "selected_family": "regulated_analysis_risk",
+      "stage_id": "planning",
+      "stage_order": 0
+    },
+    {
+      "loop_id": "finance-company-risk-core-loop",
+      "phase_aliases": [
+        "design",
+        "build"
+      ],
+      "required_artifacts": [
+        "thesis_cards",
+        "stress_report"
+      ],
+      "required_reviews": [
+        "model_validation",
+        "risk_review"
+      ],
+      "selected_family": "regulated_analysis_risk",
+      "stage_id": "analysis",
+      "stage_order": 1
+    },
+    {
+      "loop_id": "finance-company-risk-core-loop",
+      "phase_aliases": [
+        "validate"
+      ],
+      "required_artifacts": [
+        "stress_report",
+        "compliance_report"
+      ],
+      "required_reviews": [
+        "risk_review",
+        "compliance_review"
+      ],
+      "selected_family": "regulated_analysis_risk",
+      "stage_id": "risk_review",
+      "stage_order": 2
+    },
+    {
+      "loop_id": "finance-company-risk-core-loop",
+      "phase_aliases": [
+        "operate"
+      ],
+      "required_artifacts": [
+        "compliance_report"
+      ],
+      "required_reviews": [
+        "compliance_review"
+      ],
+      "selected_family": "regulated_analysis_risk",
+      "stage_id": "approval",
+      "stage_order": 3
+    },
+    {
+      "loop_id": "finance-company-risk-core-loop",
+      "phase_aliases": [
+        "improve"
+      ],
+      "required_artifacts": [
+        "thesis_cards",
+        "compliance_report"
+      ],
+      "required_reviews": [
+        "risk_review",
+        "compliance_review",
+        "model_validation"
+      ],
+      "selected_family": "regulated_analysis_risk",
+      "stage_id": "audit",
+      "stage_order": 4
+    }
+  ],
+  "operating_loops": [
+    "planning",
+    "analysis",
+    "risk_review",
+    "approval",
+    "audit",
+    "discover",
+    "design",
+    "build",
+    "validate",
+    "operate",
+    "improve"
+  ],
+  "org_graph": {
+    "company_node": {
+      "id": "finance-company",
+      "type": "company"
+    },
+    "departments": [
+      {
+        "agents": [
+          "finance-lead",
+          "macro-researcher",
+          "sector-analyst",
+          "portfolio-manager",
+          "quant-analyst",
+          "risk-controller",
+          "compliance-officer",
+          "execution-trader",
+          "model-validator",
+          "operations-producer",
+          "ceo"
+        ],
+        "department_id": "finance",
+        "name": "Finance Division",
+        "owner": "finance-lead"
+      }
+    ],
+    "reporting_lines": [
+      {
+        "from": "macro-researcher",
+        "to": "finance-lead"
+      },
+      {
+        "from": "sector-analyst",
+        "to": "finance-lead"
+      },
+      {
+        "from": "portfolio-manager",
+        "to": "finance-lead"
+      },
+      {
+        "from": "quant-analyst",
+        "to": "finance-lead"
+      },
+      {
+        "from": "risk-controller",
+        "to": "finance-lead"
+      },
+      {
+        "from": "compliance-officer",
+        "to": "finance-lead"
+      },
+      {
+        "from": "execution-trader",
+        "to": "finance-lead"
+      },
+      {
+        "from": "model-validator",
+        "to": "finance-lead"
+      },
+      {
+        "from": "operations-producer",
+        "to": "finance-lead"
+      },
+      {
+        "from": "ceo",
+        "to": "finance-lead"
+      }
+    ]
+  },
+  "owner": "finance-lead",
+  "policy_constraints": {
+    "artifact_policy": "Execution and risk artifacts are append-only with audit provenance.",
+    "budget_policy": "High-risk actions must gate rather than degrade.",
+    "compatibility_mode": "legacy_department_seed",
+    "memory_policy": "Only approved semantic memory may influence authoritative decisions."
+  },
+  "proposed_family": "regulated_analysis_risk",
+  "review_gates": [
+    {
+      "loop_id": "finance-company-risk-core-loop",
+      "phase": "discover",
+      "required_checks": [
+        "macro_scenarios",
+        "assumptions_explicit",
+        "invalidation_points"
+      ],
+      "required_outputs": [
+        "macro_brief",
+        "scenario_matrix",
+        "invalidation_signals"
+      ],
+      "selected_family": "regulated_analysis_risk",
+      "skill_id": "finance-macro-brief",
+      "stage_id": "planning",
+      "stage_order": 0,
+      "stage_required_artifacts": [
+        "thesis_cards"
+      ],
+      "stage_required_reviews": [
+        "model_validation"
+      ]
+    },
+    {
+      "loop_id": "finance-company-risk-core-loop",
+      "phase": "design",
+      "required_checks": [
+        "thesis_clarity",
+        "catalyst_definition",
+        "risk_reward_ratio"
+      ],
+      "required_outputs": [
+        "thesis_cards",
+        "catalyst_timeline",
+        "stop_conditions"
+      ],
+      "selected_family": "regulated_analysis_risk",
+      "skill_id": "finance-thesis-lab",
+      "stage_id": "analysis",
+      "stage_order": 1,
+      "stage_required_artifacts": [
+        "thesis_cards",
+        "stress_report"
+      ],
+      "stage_required_reviews": [
+        "model_validation",
+        "risk_review"
+      ]
+    },
+    {
+      "loop_id": "finance-company-risk-core-loop",
+      "phase": "design",
+      "required_checks": [
+        "signal_stability",
+        "overfit_controls",
+        "out_of_sample_results"
+      ],
+      "required_outputs": [
+        "factor_report",
+        "robustness_tests",
+        "implementation_notes"
+      ],
+      "selected_family": "regulated_analysis_risk",
+      "skill_id": "finance-factor-research",
+      "stage_id": "analysis",
+      "stage_order": 1,
+      "stage_required_artifacts": [
+        "thesis_cards",
+        "stress_report"
+      ],
+      "stage_required_reviews": [
+        "model_validation",
+        "risk_review"
+      ]
+    },
+    {
+      "loop_id": "finance-company-risk-core-loop",
+      "phase": "build",
+      "required_checks": [
+        "position_limits",
+        "liquidity_checks",
+        "diversification_targets"
+      ],
+      "required_outputs": [
+        "portfolio_blueprint",
+        "constraint_matrix",
+        "sizing_rules"
+      ],
+      "selected_family": "regulated_analysis_risk",
+      "skill_id": "finance-portfolio-construction",
+      "stage_id": "analysis",
+      "stage_order": 1,
+      "stage_required_artifacts": [
+        "thesis_cards",
+        "stress_report"
+      ],
+      "stage_required_reviews": [
+        "model_validation",
+        "risk_review"
+      ]
+    },
+    {
+      "loop_id": "finance-company-risk-core-loop",
+      "phase": "validate",
+      "required_checks": [
+        "stress_loss_bounds",
+        "kill_switch_readiness",
+        "communication_plan"
+      ],
+      "required_outputs": [
+        "stress_report",
+        "trigger_thresholds",
+        "emergency_protocol"
+      ],
+      "selected_family": "regulated_analysis_risk",
+      "skill_id": "finance-risk-war-room",
+      "stage_id": "risk_review",
+      "stage_order": 2,
+      "stage_required_artifacts": [
+        "stress_report",
+        "compliance_report"
+      ],
+      "stage_required_reviews": [
+        "risk_review",
+        "compliance_review"
+      ]
+    },
+    {
+      "loop_id": "finance-company-risk-core-loop",
+      "phase": "validate",
+      "required_checks": [
+        "policy_alignment",
+        "audit_trail",
+        "exception_register"
+      ],
+      "required_outputs": [
+        "compliance_report",
+        "exception_log",
+        "remediation_plan"
+      ],
+      "selected_family": "regulated_analysis_risk",
+      "skill_id": "finance-compliance-check",
+      "stage_id": "risk_review",
+      "stage_order": 2,
+      "stage_required_artifacts": [
+        "stress_report",
+        "compliance_report"
+      ],
+      "stage_required_reviews": [
+        "risk_review",
+        "compliance_review"
+      ]
+    },
+    {
+      "loop_id": "finance-company-risk-core-loop",
+      "phase": "operate",
+      "required_checks": [
+        "slippage_limits",
+        "venue_rules",
+        "contingency_paths"
+      ],
+      "required_outputs": [
+        "execution_plan",
+        "routing_rules",
+        "contingency_actions"
+      ],
+      "selected_family": "regulated_analysis_risk",
+      "skill_id": "finance-execution-plan",
+      "stage_id": "approval",
+      "stage_order": 3,
+      "stage_required_artifacts": [
+        "compliance_report"
+      ],
+      "stage_required_reviews": [
+        "compliance_review"
+      ]
+    },
+    {
+      "loop_id": "finance-company-risk-core-loop",
+      "phase": "improve",
+      "required_checks": [
+        "attribution_breakdown",
+        "error_budget",
+        "process_updates"
+      ],
+      "required_outputs": [
+        "attribution_report",
+        "edge_drivers",
+        "process_changes"
+      ],
+      "selected_family": "regulated_analysis_risk",
+      "skill_id": "finance-performance-attribution",
+      "stage_id": "audit",
+      "stage_order": 4,
+      "stage_required_artifacts": [
+        "thesis_cards",
+        "compliance_report"
+      ],
+      "stage_required_reviews": [
+        "risk_review",
+        "compliance_review",
+        "model_validation"
+      ]
+    }
+  ],
+  "role_charters": [
+    {
+      "charter": "Operate the Finance Division seed workflow in compatibility mode.",
+      "decision_scope": "department_governance",
+      "department_id": "finance",
+      "display_name": "Finance Lead",
+      "primary_kpis": [
+        "research_depth",
+        "signal_stability",
+        "audit_trail_completeness"
+      ],
+      "role_id": "finance-lead",
+      "source_role_id": "finance-lead"
+    },
+    {
+      "charter": "Operate the Finance Division seed workflow in compatibility mode.",
+      "decision_scope": "workflow_delivery",
+      "department_id": "finance",
+      "display_name": "Macro Researcher",
+      "primary_kpis": [
+        "research_depth",
+        "signal_stability",
+        "audit_trail_completeness"
+      ],
+      "role_id": "macro-researcher",
+      "source_role_id": "macro-researcher"
+    },
+    {
+      "charter": "Operate the Finance Division seed workflow in compatibility mode.",
+      "decision_scope": "workflow_delivery",
+      "department_id": "finance",
+      "display_name": "Sector Analyst",
+      "primary_kpis": [
+        "research_depth",
+        "signal_stability",
+        "audit_trail_completeness"
+      ],
+      "role_id": "sector-analyst",
+      "source_role_id": "sector-analyst"
+    },
+    {
+      "charter": "Operate the Finance Division seed workflow in compatibility mode.",
+      "decision_scope": "workflow_delivery",
+      "department_id": "finance",
+      "display_name": "Portfolio Manager",
+      "primary_kpis": [
+        "research_depth",
+        "signal_stability",
+        "audit_trail_completeness"
+      ],
+      "role_id": "portfolio-manager",
+      "source_role_id": "portfolio-manager"
+    },
+    {
+      "charter": "Operate the Finance Division seed workflow in compatibility mode.",
+      "decision_scope": "workflow_delivery",
+      "department_id": "finance",
+      "display_name": "Quant Analyst",
+      "primary_kpis": [
+        "research_depth",
+        "signal_stability",
+        "audit_trail_completeness"
+      ],
+      "role_id": "quant-analyst",
+      "source_role_id": "quant-analyst"
+    },
+    {
+      "charter": "Operate the Finance Division seed workflow in compatibility mode.",
+      "decision_scope": "workflow_delivery",
+      "department_id": "finance",
+      "display_name": "Risk Controller",
+      "primary_kpis": [
+        "research_depth",
+        "signal_stability",
+        "audit_trail_completeness"
+      ],
+      "role_id": "risk-controller",
+      "source_role_id": "risk-controller"
+    },
+    {
+      "charter": "Operate the Finance Division seed workflow in compatibility mode.",
+      "decision_scope": "workflow_delivery",
+      "department_id": "finance",
+      "display_name": "Compliance Officer",
+      "primary_kpis": [
+        "research_depth",
+        "signal_stability",
+        "audit_trail_completeness"
+      ],
+      "role_id": "compliance-officer",
+      "source_role_id": "compliance-officer"
+    },
+    {
+      "charter": "Operate the Finance Division seed workflow in compatibility mode.",
+      "decision_scope": "workflow_delivery",
+      "department_id": "finance",
+      "display_name": "Execution Trader",
+      "primary_kpis": [
+        "research_depth",
+        "signal_stability",
+        "audit_trail_completeness"
+      ],
+      "role_id": "execution-trader",
+      "source_role_id": "execution-trader"
+    },
+    {
+      "charter": "Operate the Finance Division seed workflow in compatibility mode.",
+      "decision_scope": "workflow_delivery",
+      "department_id": "finance",
+      "display_name": "Model Validator",
+      "primary_kpis": [
+        "research_depth",
+        "signal_stability",
+        "audit_trail_completeness"
+      ],
+      "role_id": "model-validator",
+      "source_role_id": "model-validator"
+    },
+    {
+      "charter": "Operate the Finance Division seed workflow in compatibility mode.",
+      "decision_scope": "workflow_delivery",
+      "department_id": "finance",
+      "display_name": "Operations Producer",
+      "primary_kpis": [
+        "research_depth",
+        "signal_stability",
+        "audit_trail_completeness"
+      ],
+      "role_id": "operations-producer",
+      "source_role_id": "operations-producer"
+    },
+    {
+      "charter": "Operate the Finance Division seed workflow in compatibility mode.",
+      "decision_scope": "workflow_delivery",
+      "department_id": "finance",
+      "display_name": "Ceo",
+      "primary_kpis": [
+        "research_depth",
+        "signal_stability",
+        "audit_trail_completeness"
+      ],
+      "role_id": "ceo",
+      "source_role_id": "ceo"
+    }
+  ],
+  "schema_version": "1.0",
+  "selected_family": "regulated_analysis_risk",
+  "skill_catalog": {
+    "skills": [
+      {
+        "acceptance_checks": [
+          "macro_scenarios",
+          "assumptions_explicit",
+          "invalidation_points"
+        ],
+        "command": "/finance-macro-brief",
+        "default_agents": [
+          "finance-lead",
+          "macro-researcher",
+          "sector-analyst"
+        ],
+        "department": "finance",
+        "escalation_path": [
+          "finance-lead",
+          "operations-producer",
+          "ceo"
+        ],
+        "handoff_chain": [
+          "macro-researcher",
+          "sector-analyst",
+          "finance-lead"
+        ],
+        "id": "finance-macro-brief",
+        "last_validated_at": "2026-04-27T05:17:58.817172+00:00",
+        "loop_id": "finance-company-risk-core-loop",
+        "operating_loops": [
+          "planning",
+          "analysis",
+          "risk_review",
+          "approval",
+          "audit",
+          "discover"
+        ],
+        "output": [
+          "macro_brief",
+          "scenario_matrix",
+          "invalidation_signals"
+        ],
+        "phase": "discover",
+        "provenance": {
+          "builder": "migration_adapter._legacy_seed_blueprint",
+          "company_id": "finance-company",
+          "compatibility_mode": "legacy_department_seed",
+          "generated_at_utc": "2026-04-27T05:17:58.817172+00:00",
+          "selected_family": "regulated_analysis_risk",
+          "source_department_id": "finance",
+          "source_id": "finance-provisional-seed",
+          "source_type": "local_reference_library",
+          "strategy": "search_then_adapt",
+          "strategy_inputs": {
+            "force_generate": false,
+            "local_reference_ids": [
+              "finance-provisional-seed"
+            ],
+            "prefer_online": false,
+            "reference_ids": [
+              "finance-provisional-seed"
+            ],
+            "remote_reference_ids": [],
+            "require_online": false,
+            "selected_family": "regulated_analysis_risk"
+          },
+          "strategy_rationale": [
+            "A compatible local reference seed exists, so reuse it first and adapt it into company-scoped skills."
+          ]
+        },
+        "readiness": "ready",
+        "selected_family": "regulated_analysis_risk",
+        "source_id": "finance-provisional-seed",
+        "source_skill_id": "finance-macro-brief",
+        "source_type": "local_reference_library",
+        "stage_id": "planning",
+        "stage_order": 0,
+        "stage_required_artifacts": [
+          "thesis_cards"
+        ],
+        "stage_required_reviews": [
+          "model_validation"
+        ],
+        "strategy": "search_then_adapt",
+        "summary": "Produce macro regime view and scenario map.",
+        "tool_gate_id": "finance-macro-brief-tool-gate",
+        "tool_policy": {
+          "allow_degraded_tools": true,
+          "allowed_tool_ids": [
+            "finance-company-market-data",
+            "finance-company-news-search",
+            "finance-company-spreadsheet-sql",
+            "finance-company-browser-docs"
+          ],
+          "execution_mode": "best_effort",
+          "prohibited_tool_capabilities": [],
+          "prohibited_tool_ids": [],
+          "required_tool_capabilities": [],
+          "required_tool_ids": []
+        },
+        "validation_status": "validated"
+      },
+      {
+        "acceptance_checks": [
+          "thesis_clarity",
+          "catalyst_definition",
+          "risk_reward_ratio"
+        ],
+        "command": "/finance-thesis-lab",
+        "default_agents": [
+          "finance-lead",
+          "sector-analyst",
+          "portfolio-manager"
+        ],
+        "department": "finance",
+        "escalation_path": [
+          "finance-lead",
+          "operations-producer",
+          "ceo"
+        ],
+        "handoff_chain": [
+          "sector-analyst",
+          "portfolio-manager",
+          "model-validator"
+        ],
+        "id": "finance-thesis-lab",
+        "last_validated_at": "2026-04-27T05:17:58.817172+00:00",
+        "loop_id": "finance-company-risk-core-loop",
+        "operating_loops": [
+          "planning",
+          "analysis",
+          "risk_review",
+          "approval",
+          "audit",
+          "discover",
+          "design"
+        ],
+        "output": [
+          "thesis_cards",
+          "catalyst_timeline",
+          "stop_conditions"
+        ],
+        "phase": "design",
+        "provenance": {
+          "builder": "migration_adapter._legacy_seed_blueprint",
+          "company_id": "finance-company",
+          "compatibility_mode": "legacy_department_seed",
+          "generated_at_utc": "2026-04-27T05:17:58.817172+00:00",
+          "selected_family": "regulated_analysis_risk",
+          "source_department_id": "finance",
+          "source_id": "finance-provisional-seed",
+          "source_type": "local_reference_library",
+          "strategy": "search_then_adapt",
+          "strategy_inputs": {
+            "force_generate": false,
+            "local_reference_ids": [
+              "finance-provisional-seed"
+            ],
+            "prefer_online": false,
+            "reference_ids": [
+              "finance-provisional-seed"
+            ],
+            "remote_reference_ids": [],
+            "require_online": false,
+            "selected_family": "regulated_analysis_risk"
+          },
+          "strategy_rationale": [
+            "A compatible local reference seed exists, so reuse it first and adapt it into company-scoped skills."
+          ]
+        },
+        "readiness": "ready",
+        "selected_family": "regulated_analysis_risk",
+        "source_id": "finance-provisional-seed",
+        "source_skill_id": "finance-thesis-lab",
+        "source_type": "local_reference_library",
+        "stage_id": "analysis",
+        "stage_order": 1,
+        "stage_required_artifacts": [
+          "thesis_cards",
+          "stress_report"
+        ],
+        "stage_required_reviews": [
+          "model_validation",
+          "risk_review"
+        ],
+        "strategy": "search_then_adapt",
+        "summary": "Turn market observations into tradeable theses.",
+        "tool_gate_id": "finance-thesis-lab-tool-gate",
+        "tool_policy": {
+          "allow_degraded_tools": true,
+          "allowed_tool_ids": [
+            "finance-company-market-data",
+            "finance-company-news-search",
+            "finance-company-spreadsheet-sql",
+            "finance-company-browser-docs"
+          ],
+          "execution_mode": "best_effort",
+          "prohibited_tool_capabilities": [],
+          "prohibited_tool_ids": [],
+          "required_tool_capabilities": [],
+          "required_tool_ids": []
+        },
+        "validation_status": "validated"
+      },
+      {
+        "acceptance_checks": [
+          "signal_stability",
+          "overfit_controls",
+          "out_of_sample_results"
+        ],
+        "command": "/finance-factor-research",
+        "default_agents": [
+          "quant-analyst",
+          "model-validator",
+          "finance-lead"
+        ],
+        "department": "finance",
+        "escalation_path": [
+          "finance-lead",
+          "operations-producer",
+          "ceo"
+        ],
+        "handoff_chain": [
+          "quant-analyst",
+          "model-validator",
+          "finance-lead"
+        ],
+        "id": "finance-factor-research",
+        "last_validated_at": "2026-04-27T05:17:58.817172+00:00",
+        "loop_id": "finance-company-risk-core-loop",
+        "operating_loops": [
+          "planning",
+          "analysis",
+          "risk_review",
+          "approval",
+          "audit",
+          "discover",
+          "design"
+        ],
+        "output": [
+          "factor_report",
+          "robustness_tests",
+          "implementation_notes"
+        ],
+        "phase": "design",
+        "provenance": {
+          "builder": "migration_adapter._legacy_seed_blueprint",
+          "company_id": "finance-company",
+          "compatibility_mode": "legacy_department_seed",
+          "generated_at_utc": "2026-04-27T05:17:58.817172+00:00",
+          "selected_family": "regulated_analysis_risk",
+          "source_department_id": "finance",
+          "source_id": "finance-provisional-seed",
+          "source_type": "local_reference_library",
+          "strategy": "search_then_adapt",
+          "strategy_inputs": {
+            "force_generate": false,
+            "local_reference_ids": [
+              "finance-provisional-seed"
+            ],
+            "prefer_online": false,
+            "reference_ids": [
+              "finance-provisional-seed"
+            ],
+            "remote_reference_ids": [],
+            "require_online": false,
+            "selected_family": "regulated_analysis_risk"
+          },
+          "strategy_rationale": [
+            "A compatible local reference seed exists, so reuse it first and adapt it into company-scoped skills."
+          ]
+        },
+        "readiness": "ready",
+        "selected_family": "regulated_analysis_risk",
+        "source_id": "finance-provisional-seed",
+        "source_skill_id": "finance-factor-research",
+        "source_type": "local_reference_library",
+        "stage_id": "analysis",
+        "stage_order": 1,
+        "stage_required_artifacts": [
+          "thesis_cards",
+          "stress_report"
+        ],
+        "stage_required_reviews": [
+          "model_validation",
+          "risk_review"
+        ],
+        "strategy": "search_then_adapt",
+        "summary": "Evaluate factor signal quality and robustness.",
+        "tool_gate_id": "finance-factor-research-tool-gate",
+        "tool_policy": {
+          "allow_degraded_tools": true,
+          "allowed_tool_ids": [
+            "finance-company-market-data",
+            "finance-company-news-search",
+            "finance-company-spreadsheet-sql",
+            "finance-company-browser-docs"
+          ],
+          "execution_mode": "best_effort",
+          "prohibited_tool_capabilities": [],
+          "prohibited_tool_ids": [],
+          "required_tool_capabilities": [],
+          "required_tool_ids": []
+        },
+        "validation_status": "validated"
+      },
+      {
+        "acceptance_checks": [
+          "position_limits",
+          "liquidity_checks",
+          "diversification_targets"
+        ],
+        "command": "/finance-portfolio-construction",
+        "default_agents": [
+          "portfolio-manager",
+          "quant-analyst",
+          "risk-controller"
+        ],
+        "department": "finance",
+        "escalation_path": [
+          "finance-lead",
+          "operations-producer",
+          "ceo"
+        ],
+        "handoff_chain": [
+          "quant-analyst",
+          "risk-controller",
+          "portfolio-manager"
+        ],
+        "id": "finance-portfolio-construction",
+        "last_validated_at": "2026-04-27T05:17:58.817172+00:00",
+        "loop_id": "finance-company-risk-core-loop",
+        "operating_loops": [
+          "planning",
+          "analysis",
+          "risk_review",
+          "approval",
+          "audit",
+          "discover",
+          "design",
+          "build"
+        ],
+        "output": [
+          "portfolio_blueprint",
+          "constraint_matrix",
+          "sizing_rules"
+        ],
+        "phase": "build",
+        "provenance": {
+          "builder": "migration_adapter._legacy_seed_blueprint",
+          "company_id": "finance-company",
+          "compatibility_mode": "legacy_department_seed",
+          "generated_at_utc": "2026-04-27T05:17:58.817172+00:00",
+          "selected_family": "regulated_analysis_risk",
+          "source_department_id": "finance",
+          "source_id": "finance-provisional-seed",
+          "source_type": "local_reference_library",
+          "strategy": "search_then_adapt",
+          "strategy_inputs": {
+            "force_generate": false,
+            "local_reference_ids": [
+              "finance-provisional-seed"
+            ],
+            "prefer_online": false,
+            "reference_ids": [
+              "finance-provisional-seed"
+            ],
+            "remote_reference_ids": [],
+            "require_online": false,
+            "selected_family": "regulated_analysis_risk"
+          },
+          "strategy_rationale": [
+            "A compatible local reference seed exists, so reuse it first and adapt it into company-scoped skills."
+          ]
+        },
+        "readiness": "ready",
+        "selected_family": "regulated_analysis_risk",
+        "source_id": "finance-provisional-seed",
+        "source_skill_id": "finance-portfolio-construction",
+        "source_type": "local_reference_library",
+        "stage_id": "analysis",
+        "stage_order": 1,
+        "stage_required_artifacts": [
+          "thesis_cards",
+          "stress_report"
+        ],
+        "stage_required_reviews": [
+          "model_validation",
+          "risk_review"
+        ],
+        "strategy": "search_then_adapt",
+        "summary": "Build portfolio under risk and liquidity constraints.",
+        "tool_gate_id": "finance-portfolio-construction-tool-gate",
+        "tool_policy": {
+          "allow_degraded_tools": false,
+          "allowed_tool_ids": [
+            "finance-company-spreadsheet-sql"
+          ],
+          "execution_mode": "best_effort",
+          "prohibited_tool_capabilities": [],
+          "prohibited_tool_ids": [],
+          "required_tool_capabilities": [],
+          "required_tool_ids": []
+        },
+        "validation_status": "validated"
+      },
+      {
+        "acceptance_checks": [
+          "stress_loss_bounds",
+          "kill_switch_readiness",
+          "communication_plan"
+        ],
+        "command": "/finance-risk-war-room",
+        "default_agents": [
+          "risk-controller",
+          "portfolio-manager",
+          "execution-trader"
+        ],
+        "department": "finance",
+        "escalation_path": [
+          "finance-lead",
+          "operations-producer",
+          "ceo"
+        ],
+        "handoff_chain": [
+          "risk-controller",
+          "execution-trader",
+          "finance-lead"
+        ],
+        "id": "finance-risk-war-room",
+        "last_validated_at": "2026-04-27T05:17:58.817172+00:00",
+        "loop_id": "finance-company-risk-core-loop",
+        "operating_loops": [
+          "planning",
+          "analysis",
+          "risk_review",
+          "approval",
+          "audit",
+          "discover",
+          "design",
+          "build",
+          "validate"
+        ],
+        "output": [
+          "stress_report",
+          "trigger_thresholds",
+          "emergency_protocol"
+        ],
+        "phase": "validate",
+        "provenance": {
+          "builder": "migration_adapter._legacy_seed_blueprint",
+          "company_id": "finance-company",
+          "compatibility_mode": "legacy_department_seed",
+          "generated_at_utc": "2026-04-27T05:17:58.817172+00:00",
+          "selected_family": "regulated_analysis_risk",
+          "source_department_id": "finance",
+          "source_id": "finance-provisional-seed",
+          "source_type": "local_reference_library",
+          "strategy": "search_then_adapt",
+          "strategy_inputs": {
+            "force_generate": false,
+            "local_reference_ids": [
+              "finance-provisional-seed"
+            ],
+            "prefer_online": false,
+            "reference_ids": [
+              "finance-provisional-seed"
+            ],
+            "remote_reference_ids": [],
+            "require_online": false,
+            "selected_family": "regulated_analysis_risk"
+          },
+          "strategy_rationale": [
+            "A compatible local reference seed exists, so reuse it first and adapt it into company-scoped skills."
+          ]
+        },
+        "readiness": "ready",
+        "selected_family": "regulated_analysis_risk",
+        "source_id": "finance-provisional-seed",
+        "source_skill_id": "finance-risk-war-room",
+        "source_type": "local_reference_library",
+        "stage_id": "risk_review",
+        "stage_order": 2,
+        "stage_required_artifacts": [
+          "stress_report",
+          "compliance_report"
+        ],
+        "stage_required_reviews": [
+          "risk_review",
+          "compliance_review"
+        ],
+        "strategy": "search_then_adapt",
+        "summary": "Run stress scenarios and emergency response drills.",
+        "tool_gate_id": "finance-risk-war-room-tool-gate",
+        "tool_policy": {
+          "allow_degraded_tools": false,
+          "allowed_tool_ids": [
+            "finance-company-spreadsheet-sql"
+          ],
+          "execution_mode": "best_effort",
+          "prohibited_tool_capabilities": [],
+          "prohibited_tool_ids": [],
+          "required_tool_capabilities": [],
+          "required_tool_ids": []
+        },
+        "validation_status": "validated"
+      },
+      {
+        "acceptance_checks": [
+          "policy_alignment",
+          "audit_trail",
+          "exception_register"
+        ],
+        "command": "/finance-compliance-check",
+        "default_agents": [
+          "compliance-officer",
+          "finance-lead",
+          "model-validator"
+        ],
+        "department": "finance",
+        "escalation_path": [
+          "finance-lead",
+          "operations-producer",
+          "ceo"
+        ],
+        "handoff_chain": [
+          "compliance-officer",
+          "model-validator",
+          "finance-lead"
+        ],
+        "id": "finance-compliance-check",
+        "last_validated_at": "2026-04-27T05:17:58.817172+00:00",
+        "loop_id": "finance-company-risk-core-loop",
+        "operating_loops": [
+          "planning",
+          "analysis",
+          "risk_review",
+          "approval",
+          "audit",
+          "discover",
+          "design",
+          "build",
+          "validate"
+        ],
+        "output": [
+          "compliance_report",
+          "exception_log",
+          "remediation_plan"
+        ],
+        "phase": "validate",
+        "provenance": {
+          "builder": "migration_adapter._legacy_seed_blueprint",
+          "company_id": "finance-company",
+          "compatibility_mode": "legacy_department_seed",
+          "generated_at_utc": "2026-04-27T05:17:58.817172+00:00",
+          "selected_family": "regulated_analysis_risk",
+          "source_department_id": "finance",
+          "source_id": "finance-provisional-seed",
+          "source_type": "local_reference_library",
+          "strategy": "search_then_adapt",
+          "strategy_inputs": {
+            "force_generate": false,
+            "local_reference_ids": [
+              "finance-provisional-seed"
+            ],
+            "prefer_online": false,
+            "reference_ids": [
+              "finance-provisional-seed"
+            ],
+            "remote_reference_ids": [],
+            "require_online": false,
+            "selected_family": "regulated_analysis_risk"
+          },
+          "strategy_rationale": [
+            "A compatible local reference seed exists, so reuse it first and adapt it into company-scoped skills."
+          ]
+        },
+        "readiness": "ready",
+        "selected_family": "regulated_analysis_risk",
+        "source_id": "finance-provisional-seed",
+        "source_skill_id": "finance-compliance-check",
+        "source_type": "local_reference_library",
+        "stage_id": "risk_review",
+        "stage_order": 2,
+        "stage_required_artifacts": [
+          "stress_report",
+          "compliance_report"
+        ],
+        "stage_required_reviews": [
+          "risk_review",
+          "compliance_review"
+        ],
+        "strategy": "search_then_adapt",
+        "summary": "Verify strategy and execution against compliance controls.",
+        "tool_gate_id": "finance-compliance-check-tool-gate",
+        "tool_policy": {
+          "allow_degraded_tools": false,
+          "allowed_tool_ids": [
+            "finance-company-spreadsheet-sql"
+          ],
+          "execution_mode": "best_effort",
+          "prohibited_tool_capabilities": [],
+          "prohibited_tool_ids": [],
+          "required_tool_capabilities": [],
+          "required_tool_ids": []
+        },
+        "validation_status": "validated"
+      },
+      {
+        "acceptance_checks": [
+          "slippage_limits",
+          "venue_rules",
+          "contingency_paths"
+        ],
+        "command": "/finance-execution-plan",
+        "default_agents": [
+          "execution-trader",
+          "portfolio-manager",
+          "risk-controller"
+        ],
+        "department": "finance",
+        "escalation_path": [
+          "finance-lead",
+          "operations-producer",
+          "ceo"
+        ],
+        "handoff_chain": [
+          "portfolio-manager",
+          "execution-trader",
+          "risk-controller"
+        ],
+        "id": "finance-execution-plan",
+        "last_validated_at": "2026-04-27T05:17:58.817172+00:00",
+        "loop_id": "finance-company-risk-core-loop",
+        "operating_loops": [
+          "planning",
+          "analysis",
+          "risk_review",
+          "approval",
+          "audit",
+          "discover",
+          "design",
+          "build",
+          "validate",
+          "operate"
+        ],
+        "output": [
+          "execution_plan",
+          "routing_rules",
+          "contingency_actions"
+        ],
+        "phase": "operate",
+        "provenance": {
+          "builder": "migration_adapter._legacy_seed_blueprint",
+          "company_id": "finance-company",
+          "compatibility_mode": "legacy_department_seed",
+          "generated_at_utc": "2026-04-27T05:17:58.817172+00:00",
+          "selected_family": "regulated_analysis_risk",
+          "source_department_id": "finance",
+          "source_id": "finance-provisional-seed",
+          "source_type": "local_reference_library",
+          "strategy": "search_then_adapt",
+          "strategy_inputs": {
+            "force_generate": false,
+            "local_reference_ids": [
+              "finance-provisional-seed"
+            ],
+            "prefer_online": false,
+            "reference_ids": [
+              "finance-provisional-seed"
+            ],
+            "remote_reference_ids": [],
+            "require_online": false,
+            "selected_family": "regulated_analysis_risk"
+          },
+          "strategy_rationale": [
+            "A compatible local reference seed exists, so reuse it first and adapt it into company-scoped skills."
+          ]
+        },
+        "readiness": "ready",
+        "selected_family": "regulated_analysis_risk",
+        "source_id": "finance-provisional-seed",
+        "source_skill_id": "finance-execution-plan",
+        "source_type": "local_reference_library",
+        "stage_id": "approval",
+        "stage_order": 3,
+        "stage_required_artifacts": [
+          "compliance_report"
+        ],
+        "stage_required_reviews": [
+          "compliance_review"
+        ],
+        "strategy": "search_then_adapt",
+        "summary": "Translate strategy into execution schedule and routing.",
+        "tool_gate_id": "finance-execution-plan-tool-gate",
+        "tool_policy": {
+          "allow_degraded_tools": false,
+          "allowed_tool_ids": [
+            "finance-company-spreadsheet-sql"
+          ],
+          "execution_mode": "best_effort",
+          "prohibited_tool_capabilities": [],
+          "prohibited_tool_ids": [],
+          "required_tool_capabilities": [],
+          "required_tool_ids": []
+        },
+        "validation_status": "validated"
+      },
+      {
+        "acceptance_checks": [
+          "attribution_breakdown",
+          "error_budget",
+          "process_updates"
+        ],
+        "command": "/finance-performance-attribution",
+        "default_agents": [
+          "finance-lead",
+          "quant-analyst",
+          "model-validator"
+        ],
+        "department": "finance",
+        "escalation_path": [
+          "finance-lead",
+          "operations-producer",
+          "ceo"
+        ],
+        "handoff_chain": [
+          "quant-analyst",
+          "model-validator",
+          "finance-lead"
+        ],
+        "id": "finance-performance-attribution",
+        "last_validated_at": "2026-04-27T05:17:58.817172+00:00",
+        "loop_id": "finance-company-risk-core-loop",
+        "operating_loops": [
+          "planning",
+          "analysis",
+          "risk_review",
+          "approval",
+          "audit",
+          "discover",
+          "design",
+          "build",
+          "validate",
+          "operate",
+          "improve"
+        ],
+        "output": [
+          "attribution_report",
+          "edge_drivers",
+          "process_changes"
+        ],
+        "phase": "improve",
+        "provenance": {
+          "builder": "migration_adapter._legacy_seed_blueprint",
+          "company_id": "finance-company",
+          "compatibility_mode": "legacy_department_seed",
+          "generated_at_utc": "2026-04-27T05:17:58.817172+00:00",
+          "selected_family": "regulated_analysis_risk",
+          "source_department_id": "finance",
+          "source_id": "finance-provisional-seed",
+          "source_type": "local_reference_library",
+          "strategy": "search_then_adapt",
+          "strategy_inputs": {
+            "force_generate": false,
+            "local_reference_ids": [
+              "finance-provisional-seed"
+            ],
+            "prefer_online": false,
+            "reference_ids": [
+              "finance-provisional-seed"
+            ],
+            "remote_reference_ids": [],
+            "require_online": false,
+            "selected_family": "regulated_analysis_risk"
+          },
+          "strategy_rationale": [
+            "A compatible local reference seed exists, so reuse it first and adapt it into company-scoped skills."
+          ]
+        },
+        "readiness": "ready",
+        "selected_family": "regulated_analysis_risk",
+        "source_id": "finance-provisional-seed",
+        "source_skill_id": "finance-performance-attribution",
+        "source_type": "local_reference_library",
+        "stage_id": "audit",
+        "stage_order": 4,
+        "stage_required_artifacts": [
+          "thesis_cards",
+          "compliance_report"
+        ],
+        "stage_required_reviews": [
+          "risk_review",
+          "compliance_review",
+          "model_validation"
+        ],
+        "strategy": "search_then_adapt",
+        "summary": "Attribute pnl and identify repeatable edge drivers.",
+        "tool_gate_id": "finance-performance-attribution-tool-gate",
+        "tool_policy": {
+          "allow_degraded_tools": true,
+          "allowed_tool_ids": [
+            "finance-company-news-search",
+            "finance-company-spreadsheet-sql",
+            "finance-company-browser-docs"
+          ],
+          "execution_mode": "best_effort",
+          "prohibited_tool_capabilities": [],
+          "prohibited_tool_ids": [],
+          "required_tool_capabilities": [],
+          "required_tool_ids": []
+        },
+        "validation_status": "validated"
+      }
+    ]
+  },
+  "skill_graph": {
+    "handoff_edges": [
+      {
+        "from": "macro-researcher",
+        "skill_id": "finance-macro-brief",
+        "to": "sector-analyst"
+      },
+      {
+        "from": "sector-analyst",
+        "skill_id": "finance-macro-brief",
+        "to": "finance-lead"
+      },
+      {
+        "from": "sector-analyst",
+        "skill_id": "finance-thesis-lab",
+        "to": "portfolio-manager"
+      },
+      {
+        "from": "portfolio-manager",
+        "skill_id": "finance-thesis-lab",
+        "to": "model-validator"
+      },
+      {
+        "from": "quant-analyst",
+        "skill_id": "finance-factor-research",
+        "to": "model-validator"
+      },
+      {
+        "from": "model-validator",
+        "skill_id": "finance-factor-research",
+        "to": "finance-lead"
+      },
+      {
+        "from": "quant-analyst",
+        "skill_id": "finance-portfolio-construction",
+        "to": "risk-controller"
+      },
+      {
+        "from": "risk-controller",
+        "skill_id": "finance-portfolio-construction",
+        "to": "portfolio-manager"
+      },
+      {
+        "from": "risk-controller",
+        "skill_id": "finance-risk-war-room",
+        "to": "execution-trader"
+      },
+      {
+        "from": "execution-trader",
+        "skill_id": "finance-risk-war-room",
+        "to": "finance-lead"
+      },
+      {
+        "from": "compliance-officer",
+        "skill_id": "finance-compliance-check",
+        "to": "model-validator"
+      },
+      {
+        "from": "model-validator",
+        "skill_id": "finance-compliance-check",
+        "to": "finance-lead"
+      },
+      {
+        "from": "portfolio-manager",
+        "skill_id": "finance-execution-plan",
+        "to": "execution-trader"
+      },
+      {
+        "from": "execution-trader",
+        "skill_id": "finance-execution-plan",
+        "to": "risk-controller"
+      },
+      {
+        "from": "quant-analyst",
+        "skill_id": "finance-performance-attribution",
+        "to": "model-validator"
+      },
+      {
+        "from": "model-validator",
+        "skill_id": "finance-performance-attribution",
+        "to": "finance-lead"
+      }
+    ],
+    "skills": [
+      {
+        "acceptance_checks": [
+          "macro_scenarios",
+          "assumptions_explicit",
+          "invalidation_points"
+        ],
+        "handoff_chain": [
+          "macro-researcher",
+          "sector-analyst",
+          "finance-lead"
+        ],
+        "loop_id": "finance-company-risk-core-loop",
+        "output": [
+          "macro_brief",
+          "scenario_matrix",
+          "invalidation_signals"
+        ],
+        "phase": "discover",
+        "selected_family": "regulated_analysis_risk",
+        "skill_id": "finance-macro-brief",
+        "stage_id": "planning",
+        "stage_order": 0,
+        "stage_required_artifacts": [
+          "thesis_cards"
+        ],
+        "stage_required_reviews": [
+          "model_validation"
+        ]
+      },
+      {
+        "acceptance_checks": [
+          "thesis_clarity",
+          "catalyst_definition",
+          "risk_reward_ratio"
+        ],
+        "handoff_chain": [
+          "sector-analyst",
+          "portfolio-manager",
+          "model-validator"
+        ],
+        "loop_id": "finance-company-risk-core-loop",
+        "output": [
+          "thesis_cards",
+          "catalyst_timeline",
+          "stop_conditions"
+        ],
+        "phase": "design",
+        "selected_family": "regulated_analysis_risk",
+        "skill_id": "finance-thesis-lab",
+        "stage_id": "analysis",
+        "stage_order": 1,
+        "stage_required_artifacts": [
+          "thesis_cards",
+          "stress_report"
+        ],
+        "stage_required_reviews": [
+          "model_validation",
+          "risk_review"
+        ]
+      },
+      {
+        "acceptance_checks": [
+          "signal_stability",
+          "overfit_controls",
+          "out_of_sample_results"
+        ],
+        "handoff_chain": [
+          "quant-analyst",
+          "model-validator",
+          "finance-lead"
+        ],
+        "loop_id": "finance-company-risk-core-loop",
+        "output": [
+          "factor_report",
+          "robustness_tests",
+          "implementation_notes"
+        ],
+        "phase": "design",
+        "selected_family": "regulated_analysis_risk",
+        "skill_id": "finance-factor-research",
+        "stage_id": "analysis",
+        "stage_order": 1,
+        "stage_required_artifacts": [
+          "thesis_cards",
+          "stress_report"
+        ],
+        "stage_required_reviews": [
+          "model_validation",
+          "risk_review"
+        ]
+      },
+      {
+        "acceptance_checks": [
+          "position_limits",
+          "liquidity_checks",
+          "diversification_targets"
+        ],
+        "handoff_chain": [
+          "quant-analyst",
+          "risk-controller",
+          "portfolio-manager"
+        ],
+        "loop_id": "finance-company-risk-core-loop",
+        "output": [
+          "portfolio_blueprint",
+          "constraint_matrix",
+          "sizing_rules"
+        ],
+        "phase": "build",
+        "selected_family": "regulated_analysis_risk",
+        "skill_id": "finance-portfolio-construction",
+        "stage_id": "analysis",
+        "stage_order": 1,
+        "stage_required_artifacts": [
+          "thesis_cards",
+          "stress_report"
+        ],
+        "stage_required_reviews": [
+          "model_validation",
+          "risk_review"
+        ]
+      },
+      {
+        "acceptance_checks": [
+          "stress_loss_bounds",
+          "kill_switch_readiness",
+          "communication_plan"
+        ],
+        "handoff_chain": [
+          "risk-controller",
+          "execution-trader",
+          "finance-lead"
+        ],
+        "loop_id": "finance-company-risk-core-loop",
+        "output": [
+          "stress_report",
+          "trigger_thresholds",
+          "emergency_protocol"
+        ],
+        "phase": "validate",
+        "selected_family": "regulated_analysis_risk",
+        "skill_id": "finance-risk-war-room",
+        "stage_id": "risk_review",
+        "stage_order": 2,
+        "stage_required_artifacts": [
+          "stress_report",
+          "compliance_report"
+        ],
+        "stage_required_reviews": [
+          "risk_review",
+          "compliance_review"
+        ]
+      },
+      {
+        "acceptance_checks": [
+          "policy_alignment",
+          "audit_trail",
+          "exception_register"
+        ],
+        "handoff_chain": [
+          "compliance-officer",
+          "model-validator",
+          "finance-lead"
+        ],
+        "loop_id": "finance-company-risk-core-loop",
+        "output": [
+          "compliance_report",
+          "exception_log",
+          "remediation_plan"
+        ],
+        "phase": "validate",
+        "selected_family": "regulated_analysis_risk",
+        "skill_id": "finance-compliance-check",
+        "stage_id": "risk_review",
+        "stage_order": 2,
+        "stage_required_artifacts": [
+          "stress_report",
+          "compliance_report"
+        ],
+        "stage_required_reviews": [
+          "risk_review",
+          "compliance_review"
+        ]
+      },
+      {
+        "acceptance_checks": [
+          "slippage_limits",
+          "venue_rules",
+          "contingency_paths"
+        ],
+        "handoff_chain": [
+          "portfolio-manager",
+          "execution-trader",
+          "risk-controller"
+        ],
+        "loop_id": "finance-company-risk-core-loop",
+        "output": [
+          "execution_plan",
+          "routing_rules",
+          "contingency_actions"
+        ],
+        "phase": "operate",
+        "selected_family": "regulated_analysis_risk",
+        "skill_id": "finance-execution-plan",
+        "stage_id": "approval",
+        "stage_order": 3,
+        "stage_required_artifacts": [
+          "compliance_report"
+        ],
+        "stage_required_reviews": [
+          "compliance_review"
+        ]
+      },
+      {
+        "acceptance_checks": [
+          "attribution_breakdown",
+          "error_budget",
+          "process_updates"
+        ],
+        "handoff_chain": [
+          "quant-analyst",
+          "model-validator",
+          "finance-lead"
+        ],
+        "loop_id": "finance-company-risk-core-loop",
+        "output": [
+          "attribution_report",
+          "edge_drivers",
+          "process_changes"
+        ],
+        "phase": "improve",
+        "selected_family": "regulated_analysis_risk",
+        "skill_id": "finance-performance-attribution",
+        "stage_id": "audit",
+        "stage_order": 4,
+        "stage_required_artifacts": [
+          "thesis_cards",
+          "compliance_report"
+        ],
+        "stage_required_reviews": [
+          "risk_review",
+          "compliance_review",
+          "model_validation"
+        ]
+      }
+    ]
+  },
+  "skills": [
+    "finance-macro-brief",
+    "finance-thesis-lab",
+    "finance-factor-research",
+    "finance-portfolio-construction",
+    "finance-risk-war-room",
+    "finance-compliance-check",
+    "finance-execution-plan",
+    "finance-performance-attribution"
+  ],
+  "source_department_id": "finance",
+  "tool_bindings": [
+    {
+      "binding_id": "finance-company-market-data-binding",
+      "binding_state": "planned",
+      "binding_target": "pending-resolution",
+      "missing_requirements": [
+        "binding_resolution_pending"
+      ],
+      "resolution_source": "platform_seed",
+      "selected_family": "regulated_analysis_risk",
+      "tool_id": "finance-company-market-data"
+    },
+    {
+      "binding_id": "finance-company-news-search-binding",
+      "binding_state": "planned",
+      "binding_target": "pending-resolution",
+      "missing_requirements": [
+        "binding_resolution_pending"
+      ],
+      "resolution_source": "platform_seed",
+      "selected_family": "regulated_analysis_risk",
+      "tool_id": "finance-company-news-search"
+    },
+    {
+      "binding_id": "finance-company-spreadsheet-sql-binding",
+      "binding_state": "planned",
+      "binding_target": "pending-resolution",
+      "missing_requirements": [
+        "binding_resolution_pending"
+      ],
+      "resolution_source": "platform_seed",
+      "selected_family": "regulated_analysis_risk",
+      "tool_id": "finance-company-spreadsheet-sql"
+    },
+    {
+      "binding_id": "finance-company-browser-docs-binding",
+      "binding_state": "planned",
+      "binding_target": "pending-resolution",
+      "missing_requirements": [
+        "binding_resolution_pending"
+      ],
+      "resolution_source": "platform_seed",
+      "selected_family": "regulated_analysis_risk",
+      "tool_id": "finance-company-browser-docs"
+    }
+  ],
+  "tool_catalog": {
+    "tools": [
+      {
+        "binding_target_hint": "",
+        "capabilities": [
+          "quotes",
+          "timeseries",
+          "instrument_lookup"
+        ],
+        "discovery_provider_id": "",
+        "id": "finance-company-market-data",
+        "installation_hints": [],
+        "kind": "data_feed",
+        "last_validated_at": "2026-04-27T05:17:58.817172+00:00",
+        "missing_requirements": [
+          "binding_resolution_pending"
+        ],
+        "provenance": {
+          "builder": "tool_catalog.build_family_tool_catalog",
+          "catalog_kind": "data_feed",
+          "company_id": "finance-company",
+          "generated_at_utc": "2026-04-27T05:17:58.817172+00:00",
+          "online_discovery": {},
+          "selected_family": "regulated_analysis_risk",
+          "source_id": "market-data",
+          "source_tool_id": "market-data",
+          "source_type": "platform_seed",
+          "strategy": "search_then_bind",
+          "strategy_inputs": {
+            "family_id": "regulated_analysis_risk",
+            "force_generate": false,
+            "has_local_runtime": false,
+            "needs_network": true,
+            "prefer_online": false,
+            "require_online": false,
+            "required_credentials": [
+              "market_data_api_key"
+            ],
+            "required_runtime": [
+              "network_access"
+            ],
+            "seed_id": "market-data"
+          },
+          "strategy_rationale": [
+            "Use the platform seed as the desired capability profile, then resolve and bind a runtime endpoint during instantiation."
+          ]
+        },
+        "readiness": "planned",
+        "required_credentials": [
+          "market_data_api_key"
+        ],
+        "required_runtime": [
+          "network_access"
+        ],
+        "selected_family": "regulated_analysis_risk",
+        "source_id": "market-data",
+        "source_tool_id": "market-data",
+        "source_type": "platform_seed",
+        "strategy": "search_then_bind",
+        "summary": "Resolve market prices, series, and instrument snapshots.",
+        "validation_status": "pending"
+      },
+      {
+        "binding_target_hint": "",
+        "capabilities": [
+          "news_search",
+          "document_lookup"
+        ],
+        "discovery_provider_id": "",
+        "id": "finance-company-news-search",
+        "installation_hints": [],
+        "kind": "search",
+        "last_validated_at": "2026-04-27T05:17:58.817172+00:00",
+        "missing_requirements": [
+          "binding_resolution_pending"
+        ],
+        "provenance": {
+          "builder": "tool_catalog.build_family_tool_catalog",
+          "catalog_kind": "search",
+          "company_id": "finance-company",
+          "generated_at_utc": "2026-04-27T05:17:58.817172+00:00",
+          "online_discovery": {},
+          "selected_family": "regulated_analysis_risk",
+          "source_id": "news-search",
+          "source_tool_id": "news-search",
+          "source_type": "platform_seed",
+          "strategy": "search_then_bind",
+          "strategy_inputs": {
+            "family_id": "regulated_analysis_risk",
+            "force_generate": false,
+            "has_local_runtime": false,
+            "needs_network": true,
+            "prefer_online": false,
+            "require_online": false,
+            "required_credentials": [],
+            "required_runtime": [
+              "network_access"
+            ],
+            "seed_id": "news-search"
+          },
+          "strategy_rationale": [
+            "Use the platform seed as the desired capability profile, then resolve and bind a runtime endpoint during instantiation."
+          ]
+        },
+        "readiness": "planned",
+        "required_credentials": [],
+        "required_runtime": [
+          "network_access"
+        ],
+        "selected_family": "regulated_analysis_risk",
+        "source_id": "news-search",
+        "source_tool_id": "news-search",
+        "source_type": "platform_seed",
+        "strategy": "search_then_bind",
+        "summary": "Search recent regulated-analysis news and public filings.",
+        "validation_status": "pending"
+      },
+      {
+        "binding_target_hint": "",
+        "capabilities": [
+          "sql_query",
+          "table_transform",
+          "spreadsheet_export"
+        ],
+        "discovery_provider_id": "",
+        "id": "finance-company-spreadsheet-sql",
+        "installation_hints": [],
+        "kind": "analysis",
+        "last_validated_at": "2026-04-27T05:17:58.817172+00:00",
+        "missing_requirements": [
+          "binding_resolution_pending"
+        ],
+        "provenance": {
+          "builder": "tool_catalog.build_family_tool_catalog",
+          "catalog_kind": "analysis",
+          "company_id": "finance-company",
+          "generated_at_utc": "2026-04-27T05:17:58.817172+00:00",
+          "online_discovery": {},
+          "selected_family": "regulated_analysis_risk",
+          "source_id": "spreadsheet-sql",
+          "source_tool_id": "spreadsheet-sql",
+          "source_type": "platform_seed",
+          "strategy": "local_search",
+          "strategy_inputs": {
+            "family_id": "regulated_analysis_risk",
+            "force_generate": false,
+            "has_local_runtime": true,
+            "needs_network": false,
+            "prefer_online": false,
+            "require_online": false,
+            "required_credentials": [],
+            "required_runtime": [
+              "local_workspace"
+            ],
+            "seed_id": "spreadsheet-sql"
+          },
+          "strategy_rationale": [
+            "The tool can be satisfied from local runtime capabilities, so local discovery is sufficient before binding."
+          ]
+        },
+        "readiness": "planned",
+        "required_credentials": [],
+        "required_runtime": [
+          "local_workspace"
+        ],
+        "selected_family": "regulated_analysis_risk",
+        "source_id": "spreadsheet-sql",
+        "source_tool_id": "spreadsheet-sql",
+        "source_type": "platform_seed",
+        "strategy": "local_search",
+        "summary": "Query structured research tables and spreadsheet-style models.",
+        "validation_status": "pending"
+      },
+      {
+        "binding_target_hint": "",
+        "capabilities": [
+          "open_pages",
+          "extract_content"
+        ],
+        "discovery_provider_id": "",
+        "id": "finance-company-browser-docs",
+        "installation_hints": [],
+        "kind": "browser",
+        "last_validated_at": "2026-04-27T05:17:58.817172+00:00",
+        "missing_requirements": [
+          "binding_resolution_pending"
+        ],
+        "provenance": {
+          "builder": "tool_catalog.build_family_tool_catalog",
+          "catalog_kind": "browser",
+          "company_id": "finance-company",
+          "generated_at_utc": "2026-04-27T05:17:58.817172+00:00",
+          "online_discovery": {},
+          "selected_family": "regulated_analysis_risk",
+          "source_id": "browser-docs",
+          "source_tool_id": "browser-docs",
+          "source_type": "platform_seed",
+          "strategy": "search_then_bind",
+          "strategy_inputs": {
+            "family_id": "regulated_analysis_risk",
+            "force_generate": false,
+            "has_local_runtime": false,
+            "needs_network": true,
+            "prefer_online": false,
+            "require_online": false,
+            "required_credentials": [],
+            "required_runtime": [
+              "network_access"
+            ],
+            "seed_id": "browser-docs"
+          },
+          "strategy_rationale": [
+            "Use the platform seed as the desired capability profile, then resolve and bind a runtime endpoint during instantiation."
+          ]
+        },
+        "readiness": "planned",
+        "required_credentials": [],
+        "required_runtime": [
+          "network_access"
+        ],
+        "selected_family": "regulated_analysis_risk",
+        "source_id": "browser-docs",
+        "source_tool_id": "browser-docs",
+        "source_type": "platform_seed",
+        "strategy": "search_then_bind",
+        "summary": "Open documentation, references, and external operating context.",
+        "validation_status": "pending"
+      }
+    ]
+  },
+  "tool_gates": [
+    {
+      "allow_degraded_tools": true,
+      "allowed_tool_ids": [
+        "finance-company-market-data",
+        "finance-company-news-search",
+        "finance-company-spreadsheet-sql",
+        "finance-company-browser-docs"
+      ],
+      "execution_mode": "best_effort",
+      "loop_id": "finance-company-risk-core-loop",
+      "phase": "discover",
+      "preferred_tool_ids": [
+        "finance-company-market-data",
+        "finance-company-news-search",
+        "finance-company-spreadsheet-sql",
+        "finance-company-browser-docs"
+      ],
+      "prohibited_capabilities": [],
+      "prohibited_tool_ids": [],
+      "rationale": [
+        "This stage allows degraded progress, so tool enforcement stays best-effort unless the operator overrides policy."
+      ],
+      "required_capabilities": [],
+      "required_tool_ids": [],
+      "selected_family": "regulated_analysis_risk",
+      "skill_id": "finance-macro-brief",
+      "stage_id": "planning",
+      "stage_order": 0,
+      "stage_required_artifacts": [
+        "thesis_cards"
+      ],
+      "stage_required_reviews": [
+        "model_validation"
+      ],
+      "tool_gate_id": "finance-macro-brief-tool-gate"
+    },
+    {
+      "allow_degraded_tools": true,
+      "allowed_tool_ids": [
+        "finance-company-market-data",
+        "finance-company-news-search",
+        "finance-company-spreadsheet-sql",
+        "finance-company-browser-docs"
+      ],
+      "execution_mode": "best_effort",
+      "loop_id": "finance-company-risk-core-loop",
+      "phase": "design",
+      "preferred_tool_ids": [
+        "finance-company-market-data",
+        "finance-company-news-search",
+        "finance-company-spreadsheet-sql",
+        "finance-company-browser-docs"
+      ],
+      "prohibited_capabilities": [],
+      "prohibited_tool_ids": [],
+      "rationale": [
+        "This stage allows degraded progress, so tool enforcement stays best-effort unless the operator overrides policy."
+      ],
+      "required_capabilities": [],
+      "required_tool_ids": [],
+      "selected_family": "regulated_analysis_risk",
+      "skill_id": "finance-thesis-lab",
+      "stage_id": "analysis",
+      "stage_order": 1,
+      "stage_required_artifacts": [
+        "thesis_cards",
+        "stress_report"
+      ],
+      "stage_required_reviews": [
+        "model_validation",
+        "risk_review"
+      ],
+      "tool_gate_id": "finance-thesis-lab-tool-gate"
+    },
+    {
+      "allow_degraded_tools": true,
+      "allowed_tool_ids": [
+        "finance-company-market-data",
+        "finance-company-news-search",
+        "finance-company-spreadsheet-sql",
+        "finance-company-browser-docs"
+      ],
+      "execution_mode": "best_effort",
+      "loop_id": "finance-company-risk-core-loop",
+      "phase": "design",
+      "preferred_tool_ids": [
+        "finance-company-market-data",
+        "finance-company-news-search",
+        "finance-company-spreadsheet-sql",
+        "finance-company-browser-docs"
+      ],
+      "prohibited_capabilities": [],
+      "prohibited_tool_ids": [],
+      "rationale": [
+        "This stage allows degraded progress, so tool enforcement stays best-effort unless the operator overrides policy."
+      ],
+      "required_capabilities": [],
+      "required_tool_ids": [],
+      "selected_family": "regulated_analysis_risk",
+      "skill_id": "finance-factor-research",
+      "stage_id": "analysis",
+      "stage_order": 1,
+      "stage_required_artifacts": [
+        "thesis_cards",
+        "stress_report"
+      ],
+      "stage_required_reviews": [
+        "model_validation",
+        "risk_review"
+      ],
+      "tool_gate_id": "finance-factor-research-tool-gate"
+    },
+    {
+      "allow_degraded_tools": false,
+      "allowed_tool_ids": [
+        "finance-company-spreadsheet-sql"
+      ],
+      "execution_mode": "best_effort",
+      "loop_id": "finance-company-risk-core-loop",
+      "phase": "build",
+      "preferred_tool_ids": [
+        "finance-company-spreadsheet-sql"
+      ],
+      "prohibited_capabilities": [],
+      "prohibited_tool_ids": [],
+      "rationale": [
+        "This stage narrows execution to deterministic local tools, but no mandatory live-gated tool is available by default.",
+        "Execution remains best-effort until the operator pins a required live tool through an explicit policy override.",
+        "Allowed tools are narrowed to kinds that fit the current workflow phase."
+      ],
+      "required_capabilities": [],
+      "required_tool_ids": [],
+      "selected_family": "regulated_analysis_risk",
+      "skill_id": "finance-portfolio-construction",
+      "stage_id": "analysis",
+      "stage_order": 1,
+      "stage_required_artifacts": [
+        "thesis_cards",
+        "stress_report"
+      ],
+      "stage_required_reviews": [
+        "model_validation",
+        "risk_review"
+      ],
+      "tool_gate_id": "finance-portfolio-construction-tool-gate"
+    },
+    {
+      "allow_degraded_tools": false,
+      "allowed_tool_ids": [
+        "finance-company-spreadsheet-sql"
+      ],
+      "execution_mode": "best_effort",
+      "loop_id": "finance-company-risk-core-loop",
+      "phase": "validate",
+      "preferred_tool_ids": [
+        "finance-company-market-data",
+        "finance-company-spreadsheet-sql",
+        "finance-company-browser-docs"
+      ],
+      "prohibited_capabilities": [],
+      "prohibited_tool_ids": [],
+      "rationale": [
+        "This stage narrows execution to deterministic local tools, but no mandatory live-gated tool is available by default.",
+        "Execution remains best-effort until the operator pins a required live tool through an explicit policy override.",
+        "Allowed tools are narrowed to kinds that fit the current workflow phase."
+      ],
+      "required_capabilities": [],
+      "required_tool_ids": [],
+      "selected_family": "regulated_analysis_risk",
+      "skill_id": "finance-risk-war-room",
+      "stage_id": "risk_review",
+      "stage_order": 2,
+      "stage_required_artifacts": [
+        "stress_report",
+        "compliance_report"
+      ],
+      "stage_required_reviews": [
+        "risk_review",
+        "compliance_review"
+      ],
+      "tool_gate_id": "finance-risk-war-room-tool-gate"
+    },
+    {
+      "allow_degraded_tools": false,
+      "allowed_tool_ids": [
+        "finance-company-spreadsheet-sql"
+      ],
+      "execution_mode": "best_effort",
+      "loop_id": "finance-company-risk-core-loop",
+      "phase": "validate",
+      "preferred_tool_ids": [
+        "finance-company-market-data",
+        "finance-company-spreadsheet-sql",
+        "finance-company-browser-docs"
+      ],
+      "prohibited_capabilities": [],
+      "prohibited_tool_ids": [],
+      "rationale": [
+        "This stage narrows execution to deterministic local tools, but no mandatory live-gated tool is available by default.",
+        "Execution remains best-effort until the operator pins a required live tool through an explicit policy override.",
+        "Allowed tools are narrowed to kinds that fit the current workflow phase."
+      ],
+      "required_capabilities": [],
+      "required_tool_ids": [],
+      "selected_family": "regulated_analysis_risk",
+      "skill_id": "finance-compliance-check",
+      "stage_id": "risk_review",
+      "stage_order": 2,
+      "stage_required_artifacts": [
+        "stress_report",
+        "compliance_report"
+      ],
+      "stage_required_reviews": [
+        "risk_review",
+        "compliance_review"
+      ],
+      "tool_gate_id": "finance-compliance-check-tool-gate"
+    },
+    {
+      "allow_degraded_tools": false,
+      "allowed_tool_ids": [
+        "finance-company-spreadsheet-sql"
+      ],
+      "execution_mode": "best_effort",
+      "loop_id": "finance-company-risk-core-loop",
+      "phase": "operate",
+      "preferred_tool_ids": [
+        "finance-company-market-data",
+        "finance-company-spreadsheet-sql",
+        "finance-company-browser-docs"
+      ],
+      "prohibited_capabilities": [],
+      "prohibited_tool_ids": [],
+      "rationale": [
+        "This stage narrows execution to deterministic local tools, but no mandatory live-gated tool is available by default.",
+        "Execution remains best-effort until the operator pins a required live tool through an explicit policy override.",
+        "Allowed tools are narrowed to kinds that fit the current workflow phase."
+      ],
+      "required_capabilities": [],
+      "required_tool_ids": [],
+      "selected_family": "regulated_analysis_risk",
+      "skill_id": "finance-execution-plan",
+      "stage_id": "approval",
+      "stage_order": 3,
+      "stage_required_artifacts": [
+        "compliance_report"
+      ],
+      "stage_required_reviews": [
+        "compliance_review"
+      ],
+      "tool_gate_id": "finance-execution-plan-tool-gate"
+    },
+    {
+      "allow_degraded_tools": true,
+      "allowed_tool_ids": [
+        "finance-company-news-search",
+        "finance-company-spreadsheet-sql",
+        "finance-company-browser-docs"
+      ],
+      "execution_mode": "best_effort",
+      "loop_id": "finance-company-risk-core-loop",
+      "phase": "improve",
+      "preferred_tool_ids": [
+        "finance-company-news-search",
+        "finance-company-spreadsheet-sql",
+        "finance-company-browser-docs"
+      ],
+      "prohibited_capabilities": [],
+      "prohibited_tool_ids": [],
+      "rationale": [
+        "This stage allows degraded progress, so tool enforcement stays best-effort unless the operator overrides policy.",
+        "Allowed tools are narrowed to kinds that fit the current workflow phase."
+      ],
+      "required_capabilities": [],
+      "required_tool_ids": [],
+      "selected_family": "regulated_analysis_risk",
+      "skill_id": "finance-performance-attribution",
+      "stage_id": "audit",
+      "stage_order": 4,
+      "stage_required_artifacts": [
+        "thesis_cards",
+        "compliance_report"
+      ],
+      "stage_required_reviews": [
+        "risk_review",
+        "compliance_review",
+        "model_validation"
+      ],
+      "tool_gate_id": "finance-performance-attribution-tool-gate"
+    }
+  ],
+  "tool_readiness": [
+    {
+      "missing_requirements": [
+        "binding_resolution_pending"
+      ],
+      "notes": [
+        "Await binding resolution during instance materialization."
+      ],
+      "selected_family": "regulated_analysis_risk",
+      "status": "planned",
+      "tool_id": "finance-company-market-data",
+      "validation_status": "pending"
+    },
+    {
+      "missing_requirements": [
+        "binding_resolution_pending"
+      ],
+      "notes": [
+        "Await binding resolution during instance materialization."
+      ],
+      "selected_family": "regulated_analysis_risk",
+      "status": "planned",
+      "tool_id": "finance-company-news-search",
+      "validation_status": "pending"
+    },
+    {
+      "missing_requirements": [
+        "binding_resolution_pending"
+      ],
+      "notes": [
+        "Await binding resolution during instance materialization."
+      ],
+      "selected_family": "regulated_analysis_risk",
+      "status": "planned",
+      "tool_id": "finance-company-spreadsheet-sql",
+      "validation_status": "pending"
+    },
+    {
+      "missing_requirements": [
+        "binding_resolution_pending"
+      ],
+      "notes": [
+        "Await binding resolution during instance materialization."
+      ],
+      "selected_family": "regulated_analysis_risk",
+      "status": "planned",
+      "tool_id": "finance-company-browser-docs",
+      "validation_status": "pending"
+    }
+  ]
+}

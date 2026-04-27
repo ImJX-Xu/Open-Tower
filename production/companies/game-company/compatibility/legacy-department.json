@@ -1,0 +1,6 @@
+{
+  "company_id": "game-company",
+  "department_id": "game",
+  "instance_dispatch_mode": "instance-scoped compatibility adapter",
+  "legacy_dispatch_mode": "repo-global demo"
+}

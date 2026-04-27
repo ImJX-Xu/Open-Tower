@@ -1,0 +1,104 @@
+{
+  "binding": {
+    "binding_id": "finance-company-market-data-binding",
+    "binding_state": "degraded",
+    "binding_target": "external://market-data",
+    "discovery_candidate_id": "",
+    "installation_hints": [],
+    "last_validated_at": "2026-04-27T05:17:58.817554+00:00",
+    "missing_requirements": [
+      "missing_credential:market_data_api_key"
+    ],
+    "notes": [
+      "network_access=enabled"
+    ],
+    "provider_id": "",
+    "remote_probe_status": "",
+    "resolution_source": "instance_runtime_probe",
+    "selected_family": "regulated_analysis_risk",
+    "tool_id": "finance-company-market-data"
+  },
+  "catalog": {
+    "binding_target_hint": "",
+    "capabilities": [
+      "quotes",
+      "timeseries",
+      "instrument_lookup"
+    ],
+    "discovery_provider_id": "",
+    "id": "finance-company-market-data",
+    "installation_hints": [],
+    "kind": "data_feed",
+    "last_validated_at": "2026-04-27T05:17:58.817554+00:00",
+    "missing_requirements": [
+      "missing_credential:market_data_api_key"
+    ],
+    "provenance": {
+      "binding_state": "degraded",
+      "binding_target": "external://market-data",
+      "builder": "tool_catalog.build_family_tool_catalog",
+      "catalog_kind": "data_feed",
+      "company_id": "finance-company",
+      "generated_at_utc": "2026-04-27T05:17:58.817172+00:00",
+      "materialization_source": "instance_runtime_probe",
+      "materialized_at_utc": "2026-04-27T05:17:58.817554+00:00",
+      "online_discovery": {},
+      "remote_probe": {},
+      "selected_family": "regulated_analysis_risk",
+      "source_id": "market-data",
+      "source_tool_id": "market-data",
+      "source_type": "platform_seed",
+      "strategy": "search_then_bind",
+      "strategy_inputs": {
+        "family_id": "regulated_analysis_risk",
+        "force_generate": false,
+        "has_local_runtime": false,
+        "needs_network": true,
+        "prefer_online": false,
+        "require_online": false,
+        "required_credentials": [
+          "market_data_api_key"
+        ],
+        "required_runtime": [
+          "network_access"
+        ],
+        "seed_id": "market-data"
+      },
+      "strategy_rationale": [
+        "Use the platform seed as the desired capability profile, then resolve and bind a runtime endpoint during instantiation."
+      ]
+    },
+    "readiness": "degraded",
+    "required_credentials": [
+      "market_data_api_key"
+    ],
+    "required_runtime": [
+      "network_access"
+    ],
+    "selected_family": "regulated_analysis_risk",
+    "source_id": "market-data",
+    "source_tool_id": "market-data",
+    "source_type": "platform_seed",
+    "strategy": "search_then_bind",
+    "summary": "Resolve market prices, series, and instrument snapshots.",
+    "validation_status": "warning"
+  },
+  "readiness": {
+    "discovery_candidate_id": "",
+    "last_validated_at": "2026-04-27T05:17:58.817554+00:00",
+    "missing_requirements": [
+      "missing_credential:market_data_api_key"
+    ],
+    "notes": [
+      "network_access=enabled"
+    ],
+    "provider_id": "",
+    "remote_probe_status": "",
+    "selected_family": "regulated_analysis_risk",
+    "status": "degraded",
+    "tool_id": "finance-company-market-data",
+    "validation_status": "warning"
+  },
+  "selected_family": "regulated_analysis_risk",
+  "tool_id": "finance-company-market-data"
+}

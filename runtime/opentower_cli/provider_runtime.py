@@ -3,6 +3,7 @@ from __future__ import annotations
 import os
 from dataclasses import dataclass
 
+from .auth_runtime import auth_env_value, auth_has_any
 from .anthropic_client import API_URL as ANTHROPIC_API_URL
 from .anthropic_client import API_VERSION as ANTHROPIC_API_VERSION
 from .anthropic_client import DEFAULT_MODEL as ANTHROPIC_DEFAULT_MODEL
@@ -35,7 +36,21 @@ def normalize_provider_name(configured: str | None = None) -> str:
     raw = (
         configured
         if configured is not None
-        else os.environ.get("OPENTOWER_MODEL_PROVIDER", DEFAULT_PROVIDER)
+        else (
+            auth_env_value("OPENTOWER_MODEL_PROVIDER")
+            or (
+                "openai-compatible"
+                if auth_has_any(
+                    "OPENTOWER_OPENAI_API_KEY",
+                    "OPENAI_API_KEY",
+                    "OPENTOWER_OPENAI_BASE_URL",
+                    "OPENAI_BASE_URL",
+                    "OPENTOWER_OPENAI_MODEL",
+                    "OPENAI_MODEL",
+                )
+                else DEFAULT_PROVIDER
+            )
+        )
     )
     configured_text = str(raw).strip().lower() or DEFAULT_PROVIDER
     aliases = {
@@ -60,10 +75,10 @@ def active_provider_name() -> str:
 
 
 def anthropic_provider_status() -> ProviderStatus:
-    api_key = os.environ.get("OPENTOWER_ANTHROPIC_API_KEY", "").strip() or os.environ.get("ANTHROPIC_API_KEY", "").strip()
-    api_url = os.environ.get("OPENTOWER_ANTHROPIC_API_URL", "").strip() or os.environ.get("ANTHROPIC_API_URL", "").strip()
-    configured_model = os.environ.get("OPENTOWER_CLAUDE_MODEL", "").strip() or os.environ.get("ANTHROPIC_MODEL", "").strip()
-    configured_opus_model = os.environ.get("OPENTOWER_CLAUDE_OPUS_MODEL", "").strip()
+    api_key = auth_env_value("OPENTOWER_ANTHROPIC_API_KEY", "ANTHROPIC_API_KEY")
+    api_url = auth_env_value("OPENTOWER_ANTHROPIC_API_URL", "ANTHROPIC_API_URL")
+    configured_model = auth_env_value("OPENTOWER_CLAUDE_MODEL", "ANTHROPIC_MODEL")
+    configured_opus_model = auth_env_value("OPENTOWER_CLAUDE_OPUS_MODEL")
     return ProviderStatus(
         provider="anthropic",
         api_url=normalize_anthropic_api_url(api_url or ANTHROPIC_API_URL),
@@ -78,7 +93,7 @@ def anthropic_provider_status() -> ProviderStatus:
 
 
 def ollama_provider_status() -> ProviderStatus:
-    api_key = os.environ.get("OLLAMA_API_KEY", "").strip()
+    api_key = auth_env_value("OLLAMA_API_KEY")
     model_status = inspect_local_model(api_key=api_key or None)
     return ProviderStatus(
         provider="ollama",

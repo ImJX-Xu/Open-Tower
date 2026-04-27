@@ -1,0 +1,574 @@
+{
+  "agents": [
+    "finance-lead",
+    "macro-researcher",
+    "sector-analyst",
+    "portfolio-manager",
+    "quant-analyst",
+    "risk-controller",
+    "compliance-officer",
+    "execution-trader",
+    "model-validator"
+  ],
+  "applicability_boundaries": [
+    "Current repo shape emphasizes strategy, risk, and compliance loops rather than end-to-end transactional operations.",
+    "Use as a seed for regulated analysis or risk-oriented companies, not as a default for content or game companies."
+  ],
+  "evidence_status": {
+    "completed_cycles": 0,
+    "evidence_completion_rate": 0.0,
+    "human_signoff": null,
+    "note": "Bootstrap seed extracted from repo-global demo config.",
+    "promotion_ready": false
+  },
+  "goals": [
+    "Produce executable strategy with transparent risk controls.",
+    "Keep compliance and model validation in every cycle."
+  ],
+  "interfaces": [
+    {
+      "game": "pricing and virtual economy advisory"
+    },
+    {
+      "drama": "content ROI modeling and campaign budgeting"
+    }
+  ],
+  "owner": "finance-lead",
+  "phase_counts": {
+    "build": 1,
+    "design": 2,
+    "discover": 1,
+    "improve": 1,
+    "operate": 1,
+    "validate": 2
+  },
+  "proposed_family": "regulated_analysis_risk",
+  "reference_id": "finance-provisional-seed",
+  "reference_level": "provisional_reference",
+  "skill_catalog": {
+    "skills": [
+      {
+        "acceptance_checks": [
+          "macro_scenarios",
+          "assumptions_explicit",
+          "invalidation_points"
+        ],
+        "command": "/finance-macro-brief",
+        "default_agents": [
+          "finance-lead",
+          "macro-researcher",
+          "sector-analyst"
+        ],
+        "department": "finance",
+        "escalation_path": [
+          "finance-lead",
+          "operations-producer",
+          "ceo"
+        ],
+        "handoff_chain": [
+          "macro-researcher",
+          "sector-analyst",
+          "finance-lead"
+        ],
+        "id": "finance-macro-brief",
+        "output": [
+          "macro_brief",
+          "scenario_matrix",
+          "invalidation_signals"
+        ],
+        "phase": "discover",
+        "summary": "Produce macro regime view and scenario map."
+      },
+      {
+        "acceptance_checks": [
+          "thesis_clarity",
+          "catalyst_definition",
+          "risk_reward_ratio"
+        ],
+        "command": "/finance-thesis-lab",
+        "default_agents": [
+          "finance-lead",
+          "sector-analyst",
+          "portfolio-manager"
+        ],
+        "department": "finance",
+        "escalation_path": [
+          "finance-lead",
+          "operations-producer",
+          "ceo"
+        ],
+        "handoff_chain": [
+          "sector-analyst",
+          "portfolio-manager",
+          "model-validator"
+        ],
+        "id": "finance-thesis-lab",
+        "output": [
+          "thesis_cards",
+          "catalyst_timeline",
+          "stop_conditions"
+        ],
+        "phase": "design",
+        "summary": "Turn market observations into tradeable theses."
+      },
+      {
+        "acceptance_checks": [
+          "signal_stability",
+          "overfit_controls",
+          "out_of_sample_results"
+        ],
+        "command": "/finance-factor-research",
+        "default_agents": [
+          "quant-analyst",
+          "model-validator",
+          "finance-lead"
+        ],
+        "department": "finance",
+        "escalation_path": [
+          "finance-lead",
+          "operations-producer",
+          "ceo"
+        ],
+        "handoff_chain": [
+          "quant-analyst",
+          "model-validator",
+          "finance-lead"
+        ],
+        "id": "finance-factor-research",
+        "output": [
+          "factor_report",
+          "robustness_tests",
+          "implementation_notes"
+        ],
+        "phase": "design",
+        "summary": "Evaluate factor signal quality and robustness."
+      },
+      {
+        "acceptance_checks": [
+          "position_limits",
+          "liquidity_checks",
+          "diversification_targets"
+        ],
+        "command": "/finance-portfolio-construction",
+        "default_agents": [
+          "portfolio-manager",
+          "quant-analyst",
+          "risk-controller"
+        ],
+        "department": "finance",
+        "escalation_path": [
+          "finance-lead",
+          "operations-producer",
+          "ceo"
+        ],
+        "handoff_chain": [
+          "quant-analyst",
+          "risk-controller",
+          "portfolio-manager"
+        ],
+        "id": "finance-portfolio-construction",
+        "output": [
+          "portfolio_blueprint",
+          "constraint_matrix",
+          "sizing_rules"
+        ],
+        "phase": "build",
+        "summary": "Build portfolio under risk and liquidity constraints."
+      },
+      {
+        "acceptance_checks": [
+          "stress_loss_bounds",
+          "kill_switch_readiness",
+          "communication_plan"
+        ],
+        "command": "/finance-risk-war-room",
+        "default_agents": [
+          "risk-controller",
+          "portfolio-manager",
+          "execution-trader"
+        ],
+        "department": "finance",
+        "escalation_path": [
+          "finance-lead",
+          "operations-producer",
+          "ceo"
+        ],
+        "handoff_chain": [
+          "risk-controller",
+          "execution-trader",
+          "finance-lead"
+        ],
+        "id": "finance-risk-war-room",
+        "output": [
+          "stress_report",
+          "trigger_thresholds",
+          "emergency_protocol"
+        ],
+        "phase": "validate",
+        "summary": "Run stress scenarios and emergency response drills."
+      },
+      {
+        "acceptance_checks": [
+          "policy_alignment",
+          "audit_trail",
+          "exception_register"
+        ],
+        "command": "/finance-compliance-check",
+        "default_agents": [
+          "compliance-officer",
+          "finance-lead",
+          "model-validator"
+        ],
+        "department": "finance",
+        "escalation_path": [
+          "finance-lead",
+          "operations-producer",
+          "ceo"
+        ],
+        "handoff_chain": [
+          "compliance-officer",
+          "model-validator",
+          "finance-lead"
+        ],
+        "id": "finance-compliance-check",
+        "output": [
+          "compliance_report",
+          "exception_log",
+          "remediation_plan"
+        ],
+        "phase": "validate",
+        "summary": "Verify strategy and execution against compliance controls."
+      },
+      {
+        "acceptance_checks": [
+          "slippage_limits",
+          "venue_rules",
+          "contingency_paths"
+        ],
+        "command": "/finance-execution-plan",
+        "default_agents": [
+          "execution-trader",
+          "portfolio-manager",
+          "risk-controller"
+        ],
+        "department": "finance",
+        "escalation_path": [
+          "finance-lead",
+          "operations-producer",
+          "ceo"
+        ],
+        "handoff_chain": [
+          "portfolio-manager",
+          "execution-trader",
+          "risk-controller"
+        ],
+        "id": "finance-execution-plan",
+        "output": [
+          "execution_plan",
+          "routing_rules",
+          "contingency_actions"
+        ],
+        "phase": "operate",
+        "summary": "Translate strategy into execution schedule and routing."
+      },
+      {
+        "acceptance_checks": [
+          "attribution_breakdown",
+          "error_budget",
+          "process_updates"
+        ],
+        "command": "/finance-performance-attribution",
+        "default_agents": [
+          "finance-lead",
+          "quant-analyst",
+          "model-validator"
+        ],
+        "department": "finance",
+        "escalation_path": [
+          "finance-lead",
+          "operations-producer",
+          "ceo"
+        ],
+        "handoff_chain": [
+          "quant-analyst",
+          "model-validator",
+          "finance-lead"
+        ],
+        "id": "finance-performance-attribution",
+        "output": [
+          "attribution_report",
+          "edge_drivers",
+          "process_changes"
+        ],
+        "phase": "improve",
+        "summary": "Attribute pnl and identify repeatable edge drivers."
+      }
+    ]
+  },
+  "skills": [
+    {
+      "acceptance_checks": [
+        "macro_scenarios",
+        "assumptions_explicit",
+        "invalidation_points"
+      ],
+      "command": "/finance-macro-brief",
+      "default_agents": [
+        "finance-lead",
+        "macro-researcher",
+        "sector-analyst"
+      ],
+      "department": "finance",
+      "escalation_path": [
+        "finance-lead",
+        "operations-producer",
+        "ceo"
+      ],
+      "handoff_chain": [
+        "macro-researcher",
+        "sector-analyst",
+        "finance-lead"
+      ],
+      "id": "finance-macro-brief",
+      "output": [
+        "macro_brief",
+        "scenario_matrix",
+        "invalidation_signals"
+      ],
+      "phase": "discover",
+      "summary": "Produce macro regime view and scenario map."
+    },
+    {
+      "acceptance_checks": [
+        "thesis_clarity",
+        "catalyst_definition",
+        "risk_reward_ratio"
+      ],
+      "command": "/finance-thesis-lab",
+      "default_agents": [
+        "finance-lead",
+        "sector-analyst",
+        "portfolio-manager"
+      ],
+      "department": "finance",
+      "escalation_path": [
+        "finance-lead",
+        "operations-producer",
+        "ceo"
+      ],
+      "handoff_chain": [
+        "sector-analyst",
+        "portfolio-manager",
+        "model-validator"
+      ],
+      "id": "finance-thesis-lab",
+      "output": [
+        "thesis_cards",
+        "catalyst_timeline",
+        "stop_conditions"
+      ],
+      "phase": "design",
+      "summary": "Turn market observations into tradeable theses."
+    },
+    {
+      "acceptance_checks": [
+        "signal_stability",
+        "overfit_controls",
+        "out_of_sample_results"
+      ],
+      "command": "/finance-factor-research",
+      "default_agents": [
+        "quant-analyst",
+        "model-validator",
+        "finance-lead"
+      ],
+      "department": "finance",
+      "escalation_path": [
+        "finance-lead",
+        "operations-producer",
+        "ceo"
+      ],
+      "handoff_chain": [
+        "quant-analyst",
+        "model-validator",
+        "finance-lead"
+      ],
+      "id": "finance-factor-research",
+      "output": [
+        "factor_report",
+        "robustness_tests",
+        "implementation_notes"
+      ],
+      "phase": "design",
+      "summary": "Evaluate factor signal quality and robustness."
+    },
+    {
+      "acceptance_checks": [
+        "position_limits",
+        "liquidity_checks",
+        "diversification_targets"
+      ],
+      "command": "/finance-portfolio-construction",
+      "default_agents": [
+        "portfolio-manager",
+        "quant-analyst",
+        "risk-controller"
+      ],
+      "department": "finance",
+      "escalation_path": [
+        "finance-lead",
+        "operations-producer",
+        "ceo"
+      ],
+      "handoff_chain": [
+        "quant-analyst",
+        "risk-controller",
+        "portfolio-manager"
+      ],
+      "id": "finance-portfolio-construction",
+      "output": [
+        "portfolio_blueprint",
+        "constraint_matrix",
+        "sizing_rules"
+      ],
+      "phase": "build",
+      "summary": "Build portfolio under risk and liquidity constraints."
+    },
+    {
+      "acceptance_checks": [
+        "stress_loss_bounds",
+        "kill_switch_readiness",
+        "communication_plan"
+      ],
+      "command": "/finance-risk-war-room",
+      "default_agents": [
+        "risk-controller",
+        "portfolio-manager",
+        "execution-trader"
+      ],
+      "department": "finance",
+      "escalation_path": [
+        "finance-lead",
+        "operations-producer",
+        "ceo"
+      ],
+      "handoff_chain": [
+        "risk-controller",
+        "execution-trader",
+        "finance-lead"
+      ],
+      "id": "finance-risk-war-room",
+      "output": [
+        "stress_report",
+        "trigger_thresholds",
+        "emergency_protocol"
+      ],
+      "phase": "validate",
+      "summary": "Run stress scenarios and emergency response drills."
+    },
+    {
+      "acceptance_checks": [
+        "policy_alignment",
+        "audit_trail",
+        "exception_register"
+      ],
+      "command": "/finance-compliance-check",
+      "default_agents": [
+        "compliance-officer",
+        "finance-lead",
+        "model-validator"
+      ],
+      "department": "finance",
+      "escalation_path": [
+        "finance-lead",
+        "operations-producer",
+        "ceo"
+      ],
+      "handoff_chain": [
+        "compliance-officer",
+        "model-validator",
+        "finance-lead"
+      ],
+      "id": "finance-compliance-check",
+      "output": [
+        "compliance_report",
+        "exception_log",
+        "remediation_plan"
+      ],
+      "phase": "validate",
+      "summary": "Verify strategy and execution against compliance controls."
+    },
+    {
+      "acceptance_checks": [
+        "slippage_limits",
+        "venue_rules",
+        "contingency_paths"
+      ],
+      "command": "/finance-execution-plan",
+      "default_agents": [
+        "execution-trader",
+        "portfolio-manager",
+        "risk-controller"
+      ],
+      "department": "finance",
+      "escalation_path": [
+        "finance-lead",
+        "operations-producer",
+        "ceo"
+      ],
+      "handoff_chain": [
+        "portfolio-manager",
+        "execution-trader",
+        "risk-controller"
+      ],
+      "id": "finance-execution-plan",
+      "output": [
+        "execution_plan",
+        "routing_rules",
+        "contingency_actions"
+      ],
+      "phase": "operate",
+      "summary": "Translate strategy into execution schedule and routing."
+    },
+    {
+      "acceptance_checks": [
+        "attribution_breakdown",
+        "error_budget",
+        "process_updates"
+      ],
+      "command": "/finance-performance-attribution",
+      "default_agents": [
+        "finance-lead",
+        "quant-analyst",
+        "model-validator"
+      ],
+      "department": "finance",
+      "escalation_path": [
+        "finance-lead",
+        "operations-producer",
+        "ceo"
+      ],
+      "handoff_chain": [
+        "quant-analyst",
+        "model-validator",
+        "finance-lead"
+      ],
+      "id": "finance-performance-attribution",
+      "output": [
+        "attribution_report",
+        "edge_drivers",
+        "process_changes"
+      ],
+      "phase": "improve",
+      "summary": "Attribute pnl and identify repeatable edge drivers."
+    }
+  ],
+  "source_department_id": "finance",
+  "source_department_name": "Finance Division",
+  "source_snapshot": {
+    "company_config": "org/company.yaml",
+    "generated_at_utc": "2026-01-01T00:00:00+00:00",
+    "repo_root": ".",
+    "skills_config": "org/skills.yaml"
+  }
+}
