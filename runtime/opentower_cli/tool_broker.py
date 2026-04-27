@@ -121,6 +121,31 @@ def _is_path_within_root(path: Path, root: Path) -> bool:
         return False
 
 
+def _normalized_allowed_roots(root: Path | None, allowed_roots: list[Path] | None) -> list[Path]:
+    candidates = list(allowed_roots or [])
+    if not candidates and root is not None:
+        candidates.append(root)
+    resolved_roots: list[Path] = []
+    for candidate_root in candidates:
+        resolved_candidate = candidate_root.expanduser().resolve()
+        if not any(existing == resolved_candidate for existing in resolved_roots):
+            resolved_roots.append(resolved_candidate)
+    return resolved_roots
+
+
+def _run_git_probe_command(path: Path, args: list[str]) -> subprocess.CompletedProcess[str]:
+    return subprocess.run(
+        args,
+        cwd=path,
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+        timeout=_GIT_PROBE_TIMEOUT_SECONDS,
+        check=False,
+    )
+
+
 def _git_probe(path: Path) -> dict[str, Any]:
     if not path.exists():
         return {
@@ -130,39 +155,12 @@ def _git_probe(path: Path) -> dict[str, Any]:
             "head": None,
             "status_lines": [],
         }
-    branch_proc = subprocess.run(
-        ["git", "branch", "--show-current"],
-        cwd=path,
-        capture_output=True,
-        text=True,
-        encoding="utf-8",
-        errors="replace",
-        timeout=_GIT_PROBE_TIMEOUT_SECONDS,
-        check=False,
-    )
-    head_proc = subprocess.run(
-        ["git", "rev-parse", "--short", "HEAD"],
-        cwd=path,
-        capture_output=True,
-        text=True,
-        encoding="utf-8",
-        errors="replace",
-        timeout=_GIT_PROBE_TIMEOUT_SECONDS,
-        check=False,
-    )
+    branch_proc = _run_git_probe_command(path, ["git", "branch", "--show-current"])
+    head_proc = _run_git_probe_command(path, ["git", "rev-parse", "--short", "HEAD"])
     status_proc: subprocess.CompletedProcess[str] | None = None
     status_timed_out = False
     try:
-        status_proc = subprocess.run(
-            ["git", "status", "--short", "--branch"],
-            cwd=path,
-            capture_output=True,
-            text=True,
-            encoding="utf-8",
-            errors="replace",
-            timeout=_GIT_PROBE_TIMEOUT_SECONDS,
-            check=False,
-        )
+        status_proc = _run_git_probe_command(path, ["git", "status", "--short", "--branch"])
     except subprocess.TimeoutExpired:
         status_timed_out = True
     if branch_proc.returncode != 0 or head_proc.returncode != 0 or (status_proc is not None and status_proc.returncode != 0):
@@ -221,13 +219,7 @@ def _execute_live_tool_result(
         }
     target_path: Path | None = None
     resolved_root = root.expanduser().resolve() if root is not None else None
-    resolved_allowed_roots: list[Path] = []
-    for candidate_root in allowed_roots or []:
-        resolved_candidate = candidate_root.expanduser().resolve()
-        if not any(existing == resolved_candidate for existing in resolved_allowed_roots):
-            resolved_allowed_roots.append(resolved_candidate)
-    if not resolved_allowed_roots and resolved_root is not None:
-        resolved_allowed_roots.append(resolved_root)
+    resolved_allowed_roots = _normalized_allowed_roots(root, allowed_roots)
     if kind in {"workspace_io", "vcs"}:
         target_path = path_from_user_input(binding_target, root=resolved_root).expanduser().resolve()
         if resolved_allowed_roots and not any(_is_path_within_root(target_path, allowed_root) for allowed_root in resolved_allowed_roots):
