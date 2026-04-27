@@ -12,7 +12,7 @@ Transform the first OpenTower template pack into a production-grade multi-depart
   - Negative Tests (expected to FAIL):
     - Removing one role from any department breaks role-count test.
 
-- AC-2: Each department has 8+ workflow skills in `org/skills.yaml` and matching `.claude/skills/<skill-id>/SKILL.md` entries.
+- AC-2: Each department has 8+ workflow skills in `org/skills.yaml` and matching `agent_runtime/skills/<skill-id>/SKILL.md` entries.
   - Positive Tests (expected to PASS):
     - Skill counts per department are >= 8 and all skill IDs map to commands.
   - Negative Tests (expected to FAIL):
@@ -20,7 +20,7 @@ Transform the first OpenTower template pack into a production-grade multi-depart
 
 - AC-3: Coordination topology and escalation workflow are documented in dedicated docs.
   - Positive Tests (expected to PASS):
-    - `.claude/docs/agent-coordination-map.md` and `.claude/docs/agent-upgrade-path.md` exist and contain department references.
+    - `agent_runtime/docs/agent-coordination-map.md` and `agent_runtime/docs/agent-upgrade-path.md` exist and contain department references.
   - Negative Tests (expected to FAIL):
     - Removing either document breaks documentation existence test.
 

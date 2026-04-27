@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "opentower"
 version = "0.1.0"
-description = "OpenTower CLI-first Claude architecture for Game/Finance/Drama"
+description = "OpenTower CLI-first multi-agent runtime for Game/Finance/Drama"
 readme = "README.md"
 requires-python = ">=3.11"
 authors = [{name = "OpenTower Team"}]

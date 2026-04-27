@@ -18,10 +18,10 @@ SCAN_ROOTS = [
     "runtime",
     "org",
     "plans",
-    ".claude",
+    "agent_runtime",
     "README.md",
     "README_CN.md",
-    "CLAUDE.md",
+    "AGENT_GUIDE.md",
     "pyproject.toml",
 ]
 SCAN_SUFFIXES = {".py", ".md", ".yaml", ".yml", ".toml", ".json"}

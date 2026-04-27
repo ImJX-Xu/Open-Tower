@@ -21,7 +21,7 @@
 - `plans/opentower-company-generation-skills-tools-plan.md`
 - `plans/opentower-platform-master-plan.md`
 - 当前 `org/company.yaml` / `org/skills.yaml`
-- 当前 `.claude/skills/*` 与 reference/runtime 代码
+- 当前 `agent_runtime/skills/*` 与 reference/runtime 代码
 
 ### Actions
 

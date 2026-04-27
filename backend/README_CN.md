@@ -32,11 +32,11 @@ OpenTower 不是一个固定写死的“游戏 + 金融 + 短剧”虚拟公司�
 
 ## 仓库包含内容
 
-- `.claude/agents`：平台固定层角色母版
-- `.claude/skills`：平台固定层工作流技能母版
+- `agent_runtime/agents`：平台固定层角色母版
+- `agent_runtime/skills`：平台固定层工作流技能母版
 - `org/company.yaml`：平台固定层参考组织 seed
 - `org/skills.yaml`：平台固定层参考 skill seed
-- `.claude/docs`：协同关系、升级路径、工作流说明等文档
+- `agent_runtime/docs`：协同关系、升级路径、工作流说明等文档
 - `runtime/opentower_cli`：CLI、交互式 terminal console 与 JSON API 运行时
 - `tests`：配置、调度、入口与完整性校验测试
 
@@ -158,7 +158,7 @@ python -m opentower_cli serve-api --host 127.0.0.1 --port 8765
 # 发起一次工作流调度
 python -m opentower_cli dispatch --department game --skill game-core-loop-spec --objective "Define loop spec"
 
-# 通过 Claude 真正执行整条工作流
+# 通过已配置的模型 Provider 真正执行整条工作流
 python -m opentower_cli dispatch --department game --skill game-core-loop-spec --objective "Define loop spec" --execute
 
 # 校验 Humanize 计划输入输出路径
@@ -336,7 +336,7 @@ Windows 下还可以直接运行：
 使用 `--execute` 后，OpenTower 会：
 
 - 读取当前 skill 和 agent 定义
-- 按 `handoff_chain` 顺序串行执行 Claude 多 agent 工作流
+- 按 `handoff_chain` 顺序串行执行多 agent 工作流
 - 将完整转录写入 `production/session-transcripts/`
 - 将最后一跳输出写入 `production/session-outputs/`
 - 将执行元数据回写到 `production/session-logs/`

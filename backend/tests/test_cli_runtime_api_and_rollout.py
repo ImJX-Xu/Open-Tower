@@ -8,7 +8,7 @@ def test_api_repo_global_follow_up_routes_use_repo_kernel(tmp_path) -> None:
 
     source_root = repo_root()
     root = tmp_path / "repo-global"
-    shutil.copytree(source_root / ".claude", root / ".claude")
+    shutil.copytree(source_root / "agent_runtime", root / "agent_runtime")
     shutil.copytree(source_root / "org", root / "org")
 
     company = load_company_config(root)
@@ -560,7 +560,7 @@ def test_api_get_routes_do_not_seed_repo_kernel_on_fresh_repo(tmp_path) -> None:
 
     source_root = repo_root()
     root = tmp_path / "repo-read-only"
-    shutil.copytree(source_root / ".claude", root / ".claude")
+    shutil.copytree(source_root / "agent_runtime", root / "agent_runtime")
     shutil.copytree(source_root / "org", root / "org")
 
     kernel_root = root / "production" / "collaboration-kernel"

@@ -11,8 +11,8 @@ OpenTower runs three divisions with shared HQ governance:
 
 - Organization: `org/company.yaml`
 - Skill mapping: `org/skills.yaml`
-- Agent definitions: `.claude/agents/*.md`
-- Workflow docs: `.claude/docs/*.md`
+- Agent definitions: `agent_runtime/agents/*.md`
+- Workflow docs: `agent_runtime/docs/*.md`
 - CLI entrypoint from repo root: `python -m opentower_cli ...`
 - Runtime refuses inconsistent configs when agent, skill, or doc mappings drift
 
@@ -26,8 +26,8 @@ OpenTower runs three divisions with shared HQ governance:
 
 ## References
 
-@.claude/docs/directory-structure.md
-@.claude/docs/skills-reference.md
-@.claude/docs/agent-coordination-map.md
-@.claude/docs/agent-upgrade-path.md
-@.claude/docs/agentic-workflow-playbook.md
+@agent_runtime/docs/directory-structure.md
+@agent_runtime/docs/skills-reference.md
+@agent_runtime/docs/agent-coordination-map.md
+@agent_runtime/docs/agent-upgrade-path.md
+@agent_runtime/docs/agentic-workflow-playbook.md

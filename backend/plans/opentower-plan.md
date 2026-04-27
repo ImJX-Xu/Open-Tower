@@ -6,7 +6,7 @@
 
 ## Acceptance Criteria
 
-- AC-1: 项目必须包含当前采用的 Claude-compatible 目录约定与配置文件（`CLAUDE.md`, `.claude/agents`, `.claude/skills`, `.claude/rules`, `.claude/docs`, `org/`）。
+- AC-1: 项目必须包含当前采用的 agent-runtime 目录约定与配置文件（`AGENT_GUIDE.md`, `agent_runtime/agents`, `agent_runtime/skills`, `agent_runtime/rules`, `agent_runtime/docs`, `org/`）。
   - Positive Tests (expected to PASS):
     - `Get-ChildItem` 可看到上述目录和文件。
   - Negative Tests (expected to FAIL):
@@ -69,7 +69,7 @@
 ### Milestones
 
 1. Milestone 1: 架构骨架与配置
-   - Phase A: 创建 `.claude` 与 `org` 目录
+   - Phase A: 创建 `agent_runtime` 与 `org` 目录
    - Phase B: 填充 agents/skills/rules/docs
 
 2. Milestone 2: CLI 运行时

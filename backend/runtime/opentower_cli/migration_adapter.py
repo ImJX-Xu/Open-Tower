@@ -1005,7 +1005,7 @@ def _snapshot_instance_definitions(
 ) -> None:
     generated_definitions = {"agents": [], "skills": []}
     for agent_id in [str(item).strip() for item in blueprint.get("agents", []) if str(item).strip()]:
-        source_path = root / ".claude" / "agents" / f"{agent_id}.md"
+        source_path = root / "agent_runtime" / "agents" / f"{agent_id}.md"
         if not source_path.exists():
             continue
         body = source_path.read_text(encoding="utf-8").strip()
@@ -1014,7 +1014,7 @@ def _snapshot_instance_definitions(
         target_path.parent.mkdir(parents=True, exist_ok=True)
         target_path.write_text(body + "\n", encoding="utf-8")
     for skill_id in [str(item).strip() for item in blueprint.get("skills", []) if str(item).strip()]:
-        source_path = root / ".claude" / "skills" / skill_id / "SKILL.md"
+        source_path = root / "agent_runtime" / "skills" / skill_id / "SKILL.md"
         if not source_path.exists():
             continue
         body = source_path.read_text(encoding="utf-8").strip()

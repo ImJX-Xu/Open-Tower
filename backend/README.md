@@ -32,10 +32,10 @@ These are the most mature platform-fixed templates in the repository. Generated 
 
 ## Included
 
-- Platform-fixed agent seed definitions under `.claude/agents`
-- Platform-fixed skill workflow seeds under `.claude/skills`
+- Platform-fixed agent seed definitions under `agent_runtime/agents`
+- Platform-fixed skill workflow seeds under `agent_runtime/skills`
 - Reference organization and skill seeds in `org/company.yaml` and `org/skills.yaml`
-- Coordination and upgrade docs under `.claude/docs`
+- Coordination and upgrade docs under `agent_runtime/docs`
 - CLI runtime for architecture discovery, company generation and instantiation, workflow dispatch, interactive console, JSON API serving, and Humanize wrappers
 - Integrity checks for agent files, skill files, department coverage, and workflow metadata
 
@@ -180,7 +180,7 @@ python -m opentower_cli instantiate-company --blueprint production/blueprints/ex
 # dispatch one workflow
 python -m opentower_cli dispatch --department game --skill game-core-loop-spec --objective "Define loop spec"
 
-# execute the workflow through Claude
+# execute the workflow through the configured model provider
 python -m opentower_cli dispatch --department game --skill game-core-loop-spec --objective "Define loop spec" --execute
 
 # validate a Humanize plan path pair
@@ -274,7 +274,7 @@ Detailed environment variables and precedence rules live in [docs/platform/provi
 When `--execute` is used, OpenTower will:
 
 - load the configured skill and agent definitions
-- execute the handoff chain sequentially through Claude
+- execute the handoff chain sequentially through the configured model provider
 - write the full transcript to `production/session-transcripts/`
 - write the final handoff output to `production/session-outputs/`
 - append execution metadata back into `production/session-logs/`

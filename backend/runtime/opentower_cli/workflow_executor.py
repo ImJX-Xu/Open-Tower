@@ -288,8 +288,8 @@ def _definition_path(
         if candidate.exists():
             return candidate
     if kind == "skill":
-        return repo_root / ".claude" / "skills" / identifier / "SKILL.md"
-    return repo_root / ".claude" / "agents" / f"{identifier}.md"
+        return repo_root / "agent_runtime" / "skills" / identifier / "SKILL.md"
+    return repo_root / "agent_runtime" / "agents" / f"{identifier}.md"
 
 
 def _generated_definition_body(

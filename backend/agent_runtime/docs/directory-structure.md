@@ -2,9 +2,9 @@
 
 ```text
 /
-├── CLAUDE.md
+├── AGENT_GUIDE.md
 ├── README.md
-├── .claude/
+├── agent_runtime/
 │   ├── settings.json
 │   ├── agents/
 │   ├── skills/

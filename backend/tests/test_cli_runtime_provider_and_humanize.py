@@ -27,7 +27,7 @@ def test_repo_global_execution_preserves_dispatch_stage_fallbacks(tmp_path) -> N
 
     source_root = repo_root()
     root = tmp_path / "repo-global-stage"
-    shutil.copytree(source_root / ".claude", root / ".claude")
+    shutil.copytree(source_root / "agent_runtime", root / "agent_runtime")
     shutil.copytree(source_root / "org", root / "org")
 
     company = load_company_config(root)

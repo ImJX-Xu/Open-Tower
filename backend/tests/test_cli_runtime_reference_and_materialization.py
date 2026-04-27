@@ -3322,12 +3322,12 @@ def test_skill_docs_and_required_docs_exist() -> None:
     skills = load_skills_catalog(root)["skills"]
     for skill in skills:
         assert skill["command"] == f"/{skill['id']}"
-        assert (root / ".claude" / "skills" / skill["id"] / "SKILL.md").exists()
+        assert (root / "agent_runtime" / "skills" / skill["id"] / "SKILL.md").exists()
     for rel_path in (
-        ".claude/docs/agent-coordination-map.md",
-        ".claude/docs/agent-upgrade-path.md",
-        ".claude/docs/agentic-workflow-playbook.md",
-        ".claude/docs/skills-reference.md",
+        "agent_runtime/docs/agent-coordination-map.md",
+        "agent_runtime/docs/agent-upgrade-path.md",
+        "agent_runtime/docs/agentic-workflow-playbook.md",
+        "agent_runtime/docs/skills-reference.md",
     ):
         assert (root / rel_path).exists()
 

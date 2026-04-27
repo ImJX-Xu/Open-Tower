@@ -28,13 +28,13 @@ def _require_string_list(value: Any, *, label: str) -> list[str]:
 
 
 def _agent_doc_exists(root: Path, agent_id: str, extra_definition_roots: list[Path]) -> bool:
-    if (root / ".claude" / "agents" / f"{agent_id}.md").exists():
+    if (root / "agent_runtime" / "agents" / f"{agent_id}.md").exists():
         return True
     return any((definition_root / "agents" / f"{agent_id}.md").exists() for definition_root in extra_definition_roots)
 
 
 def _skill_doc_exists(root: Path, skill_id: str, extra_definition_roots: list[Path]) -> bool:
-    if (root / ".claude" / "skills" / skill_id / "SKILL.md").exists():
+    if (root / "agent_runtime" / "skills" / skill_id / "SKILL.md").exists():
         return True
     return any((definition_root / "skills" / skill_id / "SKILL.md").exists() for definition_root in extra_definition_roots)
 
@@ -120,11 +120,11 @@ def validate_repository_integrity(
 
         for agent in agents:
             if not _agent_doc_exists(root, agent, definition_roots):
-                errors.append(f"Missing agent definition: .claude/agents/{agent}.md")
+                errors.append(f"Missing agent definition: agent_runtime/agents/{agent}.md")
 
     for agent in declared_agents:
         if not _agent_doc_exists(root, agent, definition_roots):
-            errors.append(f"Missing agent definition: .claude/agents/{agent}.md")
+            errors.append(f"Missing agent definition: agent_runtime/agents/{agent}.md")
 
     skill_rows = list_skill_rows(skills_cfg)
     skill_by_id: dict[str, dict[str, Any]] = {}
@@ -147,7 +147,7 @@ def validate_repository_integrity(
             errors.append(f"Skill '{skill_id}' references unknown agents: {', '.join(unknown_agents)}")
 
         if not _skill_doc_exists(root, skill_id, definition_roots):
-            errors.append(f"Missing skill definition: .claude/skills/{skill_id}/SKILL.md")
+            errors.append(f"Missing skill definition: agent_runtime/skills/{skill_id}/SKILL.md")
 
     for department_id, skill_ids in department_skill_refs.items():
         for skill_id in sorted(skill_ids):
@@ -161,10 +161,10 @@ def validate_repository_integrity(
                 )
 
     required_docs = [
-        root / ".claude" / "docs" / "agent-coordination-map.md",
-        root / ".claude" / "docs" / "agent-upgrade-path.md",
-        root / ".claude" / "docs" / "agentic-workflow-playbook.md",
-        root / ".claude" / "docs" / "skills-reference.md",
+        root / "agent_runtime" / "docs" / "agent-coordination-map.md",
+        root / "agent_runtime" / "docs" / "agent-upgrade-path.md",
+        root / "agent_runtime" / "docs" / "agentic-workflow-playbook.md",
+        root / "agent_runtime" / "docs" / "skills-reference.md",
     ]
     for doc in required_docs:
         if not doc.exists():

@@ -1,5 +1,5 @@
 ﻿{
-  "$schema": "https://json.schemastore.org/claude-code-settings.json",
+  "schema": "opentower-agent-runtime-settings.v1",
   "permissions": {
     "allow": [
       "Bash(git status*)",
@@ -21,7 +21,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "bash .claude/hooks/session-start.sh",
+            "command": "bash agent_runtime/hooks/session-start.sh",
             "timeout": 10
           }
         ]
@@ -33,7 +33,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "bash .claude/hooks/session-stop.sh",
+            "command": "bash agent_runtime/hooks/session-stop.sh",
             "timeout": 10
           }
         ]

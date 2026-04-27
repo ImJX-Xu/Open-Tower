@@ -45,8 +45,8 @@ Upgrade the current template-pack architecture so each department (game, finance
 ## Deliverables
 
 1. Expanded `org/company.yaml` and `org/skills.yaml`
-2. 30+ agent definition files under `.claude/agents`
-3. Skill expansion under `.claude/skills`
+2. 30+ agent definition files under `agent_runtime/agents`
+3. Skill expansion under `agent_runtime/skills`
 4. Coordination map document
 5. Upgrade path document
 6. Workflow playbook document
