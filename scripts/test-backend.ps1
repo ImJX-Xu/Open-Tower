@@ -9,7 +9,8 @@ $RepoRoot = Split-Path -Parent $PSScriptRoot
 $BackendRoot = Join-Path $RepoRoot "backend"
 
 if ($Wsl) {
-    $wslBackendRoot = (& wsl.exe wslpath -a $BackendRoot).Trim()
+    $windowsBackendRoot = $BackendRoot.Replace("\", "/")
+    $wslBackendRoot = (& wsl.exe wslpath -a $windowsBackendRoot).Trim()
     $escapedBackendRoot = $wslBackendRoot.Replace("'", "'\''")
     & wsl.exe -e bash -lc "cd '$escapedBackendRoot' && python3 -m pytest -q tests"
 } else {

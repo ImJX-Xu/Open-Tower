@@ -56,3 +56,4 @@ frontend/node_modules/
 frontend/dist/
 frontend/dist-ssr/
 frontend/.vite-preview*.log
+frontend/*.tsbuildinfo

@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import os
+import subprocess
 from pathlib import Path
 from typing import Any
 
@@ -145,6 +146,26 @@ def _credential_binding_present(requirement: str) -> bool:
 def _network_access_enabled() -> bool:
     disabled = str(os.environ.get(DISABLE_NETWORK_TOOLS_ENV, "")).strip().lower()
     return disabled not in {"1", "true", "yes", "on"}
+
+
+def _git_repository_available(repo_root: Path) -> bool:
+    resolved_root = repo_root.resolve()
+    for candidate_root in [resolved_root, *resolved_root.parents]:
+        if (candidate_root / ".git").exists():
+            return True
+    try:
+        probe = subprocess.run(
+            ["git", "-C", str(resolved_root), "rev-parse", "--is-inside-work-tree"],
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            timeout=5,
+            check=False,
+        )
+    except (FileNotFoundError, subprocess.TimeoutExpired):
+        return False
+    return probe.returncode == 0 and str(probe.stdout or "").strip().lower() == "true"
 
 
 def _binding_target_for_tool(*, source_tool_id: str, repo_root: Path, company_root: Path) -> str:
@@ -315,7 +336,7 @@ def materialize_tool_runtime(
                 notes.append("shell_access=available")
                 continue
             if requirement == "git_repository":
-                if (repo_root / ".git").exists():
+                if _git_repository_available(repo_root):
                     notes.append(f"git_repository={repo_root.resolve().as_posix()}")
                 else:
                     missing_requirements.append("git_repository_missing")
