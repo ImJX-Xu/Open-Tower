@@ -509,6 +509,16 @@ def test_tooling_cli_inspects_skill_scoped_runtime_policy(tmp_path, monkeypatch,
     assert set(payload["resolution_preview"]["allowed_tool_ids"]) == set(skill_cfg["tool_policy"]["allowed_tool_ids"])
 
 
+def test_tooling_cli_requires_company_locator(monkeypatch, capsys) -> None:
+    monkeypatch.setattr(cli_mod, "_repo_root", lambda: repo_root())
+
+    rc = cli_mod.main(["tooling"])
+    output = capsys.readouterr().out
+
+    assert rc == 2
+    assert "tooling requires --company-id or --company-root" in output
+
+
 def test_tooling_api_returns_skill_scoped_runtime_policy(tmp_path) -> None:
     root = repo_root()
     instance_root, _instance_company, instance_skills = create_generated_instance(
