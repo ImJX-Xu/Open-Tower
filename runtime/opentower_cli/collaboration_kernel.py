@@ -4683,32 +4683,6 @@ def _policy_org_version_id_for_tooling_scope(
     filtered_org_version_id = str(filters.org_version_id or "").strip()
     if filtered_org_version_id:
         return filtered_org_version_id
-    source_org_version_ids = _stable_unique_ids(
-        [
-            str(run_record.get("org_version_id", "")).strip()
-            for run_record in scope_state.get("tooling_runs", [])
-            if isinstance(run_record, dict) and str(run_record.get("org_version_id", "")).strip()
-        ]
-    )
-    if source_org_version_ids:
-        org_history_path = company_root / "collaboration-kernel" / ORG_HISTORY_FILENAME
-        org_history_payload = _read_json(org_history_path, {"history": []})
-        history_rows = org_history_payload.get("history", []) if isinstance(org_history_payload, dict) else []
-        history_order = {
-            version_id: index
-            for index, entry in enumerate(history_rows if isinstance(history_rows, list) else [])
-            if isinstance(entry, dict)
-            for version_id in [str(entry.get("org_version_id", "")).strip()]
-            if version_id
-        }
-        ordered_source_org_version_ids = sorted(
-            enumerate(source_org_version_ids),
-            key=lambda item: (
-                history_order.get(item[1], len(history_order)),
-                item[0],
-            ),
-        )
-        return ordered_source_org_version_ids[0][1]
     return _active_org_version_id(company_root)
 
 

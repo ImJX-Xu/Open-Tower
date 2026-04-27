@@ -1019,6 +1019,40 @@ def test_historical_snapshot_does_not_fall_back_to_active_runtime_tool_state(tmp
     assert reloaded_readiness != active_readiness
 
 
+def test_historical_snapshot_rebuilds_tool_catalog_when_versioned_catalog_file_is_missing(tmp_path) -> None:
+    from opentower_cli.migration_adapter import load_materialized_company_runtime_snapshot
+
+    root = repo_root()
+    instance_root, _instance_company, _instance_skills = create_generated_instance(
+        root=root,
+        tmp_path=tmp_path,
+        company_name="Historical Tool Catalog Snapshot Forge",
+    )
+    versioned_tool_catalog_path = instance_root / "org-versions" / "v1" / "tool-catalog.json"
+    compatibility_tool_catalog_path = instance_root / "compatibility" / "tool-catalog.json"
+    versioned_tool_catalog = json.loads(versioned_tool_catalog_path.read_text(encoding="utf-8"))
+    compatibility_tool_catalog = json.loads(compatibility_tool_catalog_path.read_text(encoding="utf-8"))
+
+    compatibility_tool_catalog["tools"][0]["id"] = "compatibility-only-tool"
+    compatibility_tool_catalog["tools"][0]["summary"] = "Compatibility-only tool catalog entry"
+    write_json(compatibility_tool_catalog_path, compatibility_tool_catalog)
+    versioned_tool_catalog_path.unlink()
+
+    historical_company, _historical_skills = load_materialized_company_runtime_snapshot(
+        instance_root,
+        repo_root=root,
+        org_version_id="v1",
+    )
+
+    assert historical_company["tooling"]["tool_catalog"] == versioned_tool_catalog
+    assert all(
+        str(row.get("id", "")).strip() != "compatibility-only-tool"
+        for row in historical_company["tooling"]["tool_catalog"]["tools"]
+    )
+    assert historical_company["tooling"]["tool_bindings"]
+    assert historical_company["tooling"]["tool_readiness"]
+
+
 def test_historical_snapshot_rebuilds_tool_gates_when_versioned_gate_file_is_missing(tmp_path) -> None:
     from opentower_cli.migration_adapter import load_materialized_company_runtime_snapshot
 
@@ -1202,7 +1236,7 @@ def test_tooling_remediation_backfills_legacy_skill_policy_snapshots(tmp_path) -
     )
 
 
-def test_tooling_remediation_uses_source_org_version_policy_after_reorg(tmp_path) -> None:
+def test_tooling_remediation_uses_latest_org_version_policy_after_reorg(tmp_path) -> None:
     root = repo_root()
     instance_root, instance_company, instance_skills, skill_cfg = _seed_tooling_remediation_instance(
         root,
@@ -1303,6 +1337,121 @@ def test_tooling_remediation_uses_source_org_version_policy_after_reorg(tmp_path
         actor="tooling-remediation-version-analyst",
         scope_type="skill",
         scope_id=skill_cfg["id"],
+    )
+
+    assert remediation_records
+    assert all(row["data"]["policy_org_version_id"] == "v2" for row in remediation_records)
+    assert all(
+        any(
+            snapshot["skill_id"] == skill_cfg["id"]
+            and snapshot["tool_policy"] == v2_policy
+            and snapshot["tool_policy"] != v1_policy
+            for snapshot in row["data"]["skill_policy_snapshots"]
+        )
+        for row in remediation_records
+    )
+
+
+def test_tooling_remediation_honors_pinned_org_version_policy_after_reorg(tmp_path) -> None:
+    from opentower_cli.collaboration_kernel import PerformanceFilters
+
+    root = repo_root()
+    instance_root, instance_company, instance_skills, skill_cfg = _seed_tooling_remediation_instance(
+        root,
+        tmp_path,
+        company_name="Pinned Reorg Tooling Remediation Version Forge",
+    )
+    target_tool_id = skill_cfg["tool_policy"]["allowed_tool_ids"][0]
+    target_capability = next(
+        capability
+        for row in instance_company["tooling"]["tool_catalog"]["tools"]
+        if row["id"] == target_tool_id
+        for capability in [str(item).strip() for item in row.get("capabilities", []) if str(item).strip()]
+    )
+    v1_policy = dict(skill_cfg["tool_policy"])
+    v2_policy = {
+        "execution_mode": "required",
+        "allow_degraded_tools": False,
+        "allowed_tool_ids": [target_tool_id],
+        "required_tool_ids": [target_tool_id],
+        "prohibited_tool_ids": [],
+        "required_tool_capabilities": [target_capability],
+        "prohibited_tool_capabilities": [],
+    }
+
+    proposed_skill_catalog = json.loads(json.dumps(instance_skills))
+    target_skill = next(row for row in proposed_skill_catalog["skills"] if row["id"] == skill_cfg["id"])
+    target_skill["tool_policy"] = v2_policy
+
+    layout = instance_runtime_layout(instance_root)
+    ctx = load_or_init_kernel(layout, instance_company)
+    current_org = json.loads(ctx.view_path("org_shape_record").read_text(encoding="utf-8"))["records"]["org-shape-current"]
+    proposal = propose_reorg(
+        ctx,
+        actor="tooling-remediation-version-analyst",
+        change_type="policy_refresh",
+        rationale="Change the active tool policy after a tooling incident to verify pinned remediation snapshots.",
+        expected_kpi_impact={"quality_pass_rate_delta": 0.01},
+        rollback_plan={"steps": ["restore previous org snapshot"]},
+        changes={
+            "org_graph": current_org["data"]["org_graph"],
+            "role_charters": current_org["data"]["role_charters"],
+            "decision_rights": current_org["data"]["decision_rights"],
+            "skill_catalog": proposed_skill_catalog,
+        },
+        evidence_scope_type="company",
+    )
+    review_reorg_with_evidence(
+        ctx,
+        proposal=proposal,
+        reviewer="tooling-remediation-version-reviewer",
+        rationale="Approve pinned org-version remediation snapshot regression coverage.",
+        approve=True,
+    )
+    applied = apply_reorg(
+        ctx,
+        proposal_id=proposal["proposal_id"],
+        actor="tooling-remediation-version-operator",
+    )
+    assert applied["status"] == "applied"
+
+    reloaded_company, reloaded_skills = load_materialized_company_runtime(instance_root, repo_root=root)
+    v2_ready_tool_id = next(
+        str(row.get("tool_id", "")).strip()
+        for row in reloaded_company["tooling"]["tool_readiness"]
+        if isinstance(row, dict)
+        and (str(row.get("status", "")).strip() or str(row.get("readiness", "")).strip()) == "ready"
+        and str(row.get("tool_id", "")).strip()
+    )
+    v2_run_skills = json.loads(json.dumps(reloaded_skills))
+    v2_run_skill = next(row for row in v2_run_skills["skills"] if row["id"] == skill_cfg["id"])
+    v2_run_skill["tool_policy"] = {
+        "execution_mode": "best_effort",
+        "allow_degraded_tools": False,
+        "allowed_tool_ids": [v2_ready_tool_id],
+        "required_tool_ids": [],
+        "prohibited_tool_ids": [],
+        "required_tool_capabilities": [],
+        "prohibited_tool_capabilities": [],
+    }
+    complete_reviewed_run_in_instance(
+        root=root,
+        tmp_path=tmp_path,
+        instance_root=instance_root,
+        instance_company=reloaded_company,
+        instance_skills=v2_run_skills,
+        objective="Create a v2 tooling run after the policy refresh.",
+        skill_id=skill_cfg["id"],
+    )
+    reloaded_company, _reloaded_skills = load_materialized_company_runtime(instance_root, repo_root=root)
+    reloaded_ctx = load_or_init_kernel(layout, reloaded_company)
+
+    remediation_records = build_tooling_remediation_candidates(
+        reloaded_ctx,
+        actor="tooling-remediation-version-analyst",
+        scope_type="skill",
+        scope_id=skill_cfg["id"],
+        filters=PerformanceFilters(org_version_id="v1"),
     )
 
     assert remediation_records
@@ -2994,56 +3143,90 @@ def test_dispatch_rejects_generated_skill_with_invalid_stage_metadata(tmp_path) 
 
 
 def test_cli_dispatch_execute_prints_progress(capsys, monkeypatch, tmp_path) -> None:
-    class FakeClient:
+    from types import SimpleNamespace
+
+    class _Execution:
         def __init__(self) -> None:
-            self.calls = 0
+            self.transcript_file = tmp_path / "transcript.md"
+            self.final_output_file = tmp_path / "final.md"
+            self.group_chat_file = tmp_path / "group-chat.md"
 
-        def create_message(self, *, system: str, user_text: str, model: str | None = None, max_tokens: int = 1400, temperature: float = 0.2):
-            self.calls += 1
-            return AnthropicMessageResponse(
-                id=f"msg-progress-{self.calls}",
-                model=model or "claude-sonnet-4-20250514",
-                text=f"Summary\n\nprogress turn {self.calls}",
-                stop_reason="end_turn",
-                usage={"input_tokens": 30, "output_tokens": 15},
-                raw={},
-            )
-
-    real_execute_workflow = cli_mod.execute_workflow
-
-    def fake_execute_workflow(
+    def fake_dispatch_and_maybe_execute(
         *,
-        repo_root: Path,
-        company_cfg: dict[str, Any],
-        skill_cfg: dict[str, Any],
+        root: Path,
         department: str,
+        skill_id: str,
         objective: str,
-        run_id: str,
-        max_tokens: int = 1400,
-        temperature: float = 0.2,
-        state_root: Path | None = None,
-        runtime_layout=None,
-        kernel_ctx=None,
+        runtime=None,
+        execute: bool = False,
         progress_callback=None,
         **_: Any,
     ):
-        return real_execute_workflow(
-            repo_root=repo_root,
-            company_cfg=company_cfg,
-            skill_cfg=skill_cfg,
-            department=department,
-            objective=objective,
-            run_id=run_id,
-            max_tokens=max_tokens,
-            temperature=temperature,
-            state_root=tmp_path,
-            runtime_layout=runtime_layout,
-            kernel_ctx=kernel_ctx,
-            client=FakeClient(),
-            progress_callback=progress_callback,
+        if progress_callback is not None:
+            progress_callback(
+                {
+                    "event": "workflow_started",
+                    "phase": "design",
+                    "stage_id": "design",
+                    "provider": "anthropic",
+                    "turn_count": 3,
+                }
+            )
+            progress_callback(
+                {
+                    "event": "turn_started",
+                    "phase": "design",
+                    "stage_id": "design",
+                    "turn_index": 1,
+                    "turn_count": 3,
+                    "agent_id": "game-systems-architect",
+                }
+            )
+            progress_callback(
+                {
+                    "event": "turn_completed",
+                    "phase": "design",
+                    "stage_id": "design",
+                    "turn_index": 1,
+                    "turn_count": 3,
+                    "agent_id": "game-systems-architect",
+                }
+            )
+            progress_callback(
+                {
+                    "event": "turn_completed",
+                    "phase": "design",
+                    "stage_id": "design",
+                    "turn_index": 3,
+                    "turn_count": 3,
+                    "agent_id": "game-qa-lead",
+                }
+            )
+        return SimpleNamespace(
+            dispatch_result=SimpleNamespace(
+                run_id="run-progress",
+                department=department,
+                skill_id=skill_id,
+                phase="design",
+                selected_family="interactive_product_studio",
+                loop_id="game:design",
+                stage_id="design",
+                cycle_id="game:design:run-progress",
+                agents=["game-systems-architect", "game-producer", "game-qa-lead"],
+                handoff_chain=["game-systems-architect", "game-producer", "game-qa-lead"],
+                escalation_path=["ceo"],
+                acceptance_checks=["loop_clarity"],
+                log_file=tmp_path / "dispatch.log",
+            ),
+            execution_result=_Execution() if execute else None,
         )
 
-    monkeypatch.setattr(cli_mod, "execute_workflow", fake_execute_workflow)
+    monkeypatch.setattr(
+        cli_mod,
+        "provider_status",
+        lambda: SimpleNamespace(provider="anthropic", configured_model="claude-sonnet-4-20250514"),
+    )
+    monkeypatch.setattr(cli_mod, "dispatch_and_maybe_execute", fake_dispatch_and_maybe_execute)
 
     rc = cli_mod.main(
         [

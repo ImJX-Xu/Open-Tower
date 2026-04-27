@@ -1004,7 +1004,7 @@ def test_execute_workflow_blocks_required_vcs_when_git_binary_is_missing(tmp_pat
     )
 
 
-def test_execute_workflow_blocks_when_required_live_tool_probe_is_unsupported(tmp_path) -> None:
+def test_execute_workflow_allows_required_tools_without_live_probe_adapters(tmp_path) -> None:
     class FakeClient:
         def __init__(self) -> None:
             self.calls = 0
@@ -1056,27 +1056,27 @@ def test_execute_workflow_blocks_when_required_live_tool_probe_is_unsupported(tm
         runtime_layout=layout,
     )
 
-    with pytest.raises(ToolBrokerBlockedError, match="Tooling blocked run"):
-        execute_workflow(
-            repo_root=root,
-            company_cfg=instance_company,
-            skill_cfg=skill_cfg,
-            department=skill_cfg["department"],
-            objective="Require a live search probe without an adapter",
-            run_id=dispatch_result.run_id,
-            client=FakeClient(),
-            runtime_layout=layout,
-        )
+    execute_workflow(
+        repo_root=root,
+        company_cfg=instance_company,
+        skill_cfg=skill_cfg,
+        department=skill_cfg["department"],
+        objective="Require a live search probe without an adapter",
+        run_id=dispatch_result.run_id,
+        client=FakeClient(),
+        runtime_layout=layout,
+    )
 
     ctx = load_or_init_kernel(layout, instance_company)
     run_record = json.loads(ctx.view_path("run_outcome").read_text(encoding="utf-8"))["records"][f"run-{dispatch_result.run_id}"]
-    assert run_record["data"]["completion_state"] == "blocked"
-    assert run_record["data"]["tooling_status"] == "blocked"
-    assert any("live_probe_failed:" in reason for reason in run_record["data"]["tooling_blocking_reasons"])
+    assert run_record["data"]["completion_state"] != "blocked"
+    assert run_record["data"]["tooling_status"] == "ready"
+    assert all(session["live_execution_status"] == "skipped" for session in run_record["data"]["tooling_sessions"])
+    assert not any("live_probe_failed:" in reason for reason in run_record["data"]["tooling_blocking_reasons"])
 
     output_records = json.loads(ctx.view_path("tool_output_record").read_text(encoding="utf-8"))["records"]
     assert output_records
-    assert all(record["data"]["status"] == "blocked" for record in output_records.values())
+    assert all(record["data"]["status"] == "ready" for record in output_records.values())
     assert all(
         any(
             result["tool_id"] == required_tool_id
@@ -1183,7 +1183,7 @@ def test_execute_workflow_strict_runs_ignore_unsupported_kinds_when_supported_pr
     )
 
 
-def test_execute_workflow_blocks_when_strict_policy_requires_skipped_unsupported_tool(tmp_path) -> None:
+def test_execute_workflow_allows_required_unsupported_tools_on_availability_only_path(tmp_path) -> None:
     class FakeClient:
         def __init__(self) -> None:
             self.calls = 0
@@ -1240,26 +1240,26 @@ def test_execute_workflow_blocks_when_strict_policy_requires_skipped_unsupported
         runtime_layout=layout,
     )
 
-    with pytest.raises(ToolBrokerBlockedError, match="Tooling blocked run"):
-        execute_workflow(
-            repo_root=root,
-            company_cfg=instance_company,
-            skill_cfg=skill_cfg,
-            department=skill_cfg["department"],
-            objective="Require an unsupported tool inside a strict mixed policy",
-            run_id=dispatch_result.run_id,
-            client=FakeClient(),
-            runtime_layout=layout,
-        )
+    execute_workflow(
+        repo_root=root,
+        company_cfg=instance_company,
+        skill_cfg=skill_cfg,
+        department=skill_cfg["department"],
+        objective="Require an unsupported tool inside a strict mixed policy",
+        run_id=dispatch_result.run_id,
+        client=FakeClient(),
+        runtime_layout=layout,
+    )
 
     ctx = load_or_init_kernel(layout, instance_company)
     run_record = json.loads(ctx.view_path("run_outcome").read_text(encoding="utf-8"))["records"][f"run-{dispatch_result.run_id}"]
-    assert run_record["data"]["completion_state"] == "blocked"
-    assert run_record["data"]["tooling_status"] == "blocked"
-    assert any("live_probe_failed:" in reason for reason in run_record["data"]["tooling_blocking_reasons"])
+    assert run_record["data"]["completion_state"] != "blocked"
+    assert run_record["data"]["tooling_status"] == "ready"
+    assert all(session["live_execution_status"] == "executed" for session in run_record["data"]["tooling_sessions"])
+    assert not any("live_probe_failed:" in reason for reason in run_record["data"]["tooling_blocking_reasons"])
 
 
-def test_execute_workflow_blocks_when_best_effort_policy_requires_skipped_unsupported_tool(tmp_path) -> None:
+def test_execute_workflow_allows_best_effort_runs_with_required_unsupported_tools(tmp_path) -> None:
     class FakeClient:
         def __init__(self) -> None:
             self.calls = 0
@@ -1311,23 +1311,23 @@ def test_execute_workflow_blocks_when_best_effort_policy_requires_skipped_unsupp
         runtime_layout=layout,
     )
 
-    with pytest.raises(ToolBrokerBlockedError, match="Tooling blocked run"):
-        execute_workflow(
-            repo_root=root,
-            company_cfg=instance_company,
-            skill_cfg=skill_cfg,
-            department=skill_cfg["department"],
-            objective="Require an unsupported tool inside a best-effort policy",
-            run_id=dispatch_result.run_id,
-            client=FakeClient(),
-            runtime_layout=layout,
-        )
+    execute_workflow(
+        repo_root=root,
+        company_cfg=instance_company,
+        skill_cfg=skill_cfg,
+        department=skill_cfg["department"],
+        objective="Require an unsupported tool inside a best-effort policy",
+        run_id=dispatch_result.run_id,
+        client=FakeClient(),
+        runtime_layout=layout,
+    )
 
     ctx = load_or_init_kernel(layout, instance_company)
     run_record = json.loads(ctx.view_path("run_outcome").read_text(encoding="utf-8"))["records"][f"run-{dispatch_result.run_id}"]
-    assert run_record["data"]["completion_state"] == "blocked"
-    assert run_record["data"]["tooling_status"] == "blocked"
-    assert any("live_probe_failed:" in reason for reason in run_record["data"]["tooling_blocking_reasons"])
+    assert run_record["data"]["completion_state"] != "blocked"
+    assert run_record["data"]["tooling_status"] == "ready"
+    assert all(session["live_execution_status"] == "skipped" for session in run_record["data"]["tooling_sessions"])
+    assert not any("live_probe_failed:" in reason for reason in run_record["data"]["tooling_blocking_reasons"])
 
 
 def test_execute_workflow_degrades_when_allowed_tool_ids_match_no_registered_tools(tmp_path) -> None:
@@ -2599,6 +2599,8 @@ def test_provider_status_cli_accepts_openai_compatible_overrides(capsys, monkeyp
 
 
 def test_dispatch_cli_execute_accepts_provider_overrides(tmp_path, monkeypatch, capsys) -> None:
+    from types import SimpleNamespace
+
     class _Execution:
         def __init__(self) -> None:
             self.transcript_file = tmp_path / "transcript.md"
@@ -2607,20 +2609,14 @@ def test_dispatch_cli_execute_accepts_provider_overrides(tmp_path, monkeypatch, 
 
     observed: dict[str, str] = {}
 
-    def fake_execute_workflow(
+    def fake_dispatch_and_maybe_execute(
         *,
-        repo_root: Path,
-        company_cfg: dict[str, Any],
-        skill_cfg: dict[str, Any],
+        root: Path,
         department: str,
+        skill_id: str,
         objective: str,
-        run_id: str,
-        max_tokens: int = 1400,
-        temperature: float = 0.2,
-        state_root: Path | None = None,
-        runtime_layout=None,
-        kernel_ctx=None,
-        progress_callback=None,
+        runtime=None,
+        execute: bool = False,
         **_: Any,
     ):
         observed["provider"] = cli_mod.os.environ.get("OPENTOWER_MODEL_PROVIDER", "")
@@ -2628,10 +2624,32 @@ def test_dispatch_cli_execute_accepts_provider_overrides(tmp_path, monkeypatch, 
         observed["api_base_url"] = cli_mod.os.environ.get("OPENTOWER_OPENAI_BASE_URL", "")
         observed["preferred_api_key"] = cli_mod.os.environ.get("OPENTOWER_OPENAI_API_KEY", "")
         observed["api_key"] = cli_mod.os.environ.get("OPENAI_API_KEY", "")
-        return _Execution()
+        return SimpleNamespace(
+            dispatch_result=SimpleNamespace(
+                run_id="run-provider-override",
+                department=department,
+                skill_id=skill_id,
+                phase="design",
+                selected_family="interactive_product_studio",
+                loop_id="game:design",
+                stage_id="design",
+                cycle_id="game:design:run-provider-override",
+                agents=["game-lead"],
+                handoff_chain=["game-lead"],
+                escalation_path=["ceo"],
+                acceptance_checks=["loop_clarity"],
+                log_file=tmp_path / "dispatch.log",
+            ),
+            execution_result=_Execution() if execute else None,
+        )
 
     monkeypatch.setenv("OPENTOWER_OPENAI_API_KEY", "stale-key")
-    monkeypatch.setattr(cli_mod, "execute_workflow", fake_execute_workflow)
+    monkeypatch.setattr(
+        cli_mod,
+        "provider_status",
+        lambda: SimpleNamespace(provider="openai-compatible", configured_model="qwen3.5:397b-cloud"),
+    )
+    monkeypatch.setattr(cli_mod, "dispatch_and_maybe_execute", fake_dispatch_and_maybe_execute)
 
     rc = cli_mod.main(
         [

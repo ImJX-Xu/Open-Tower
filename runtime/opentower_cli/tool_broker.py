@@ -690,7 +690,11 @@ def broker_tooling_turn(
         if (
             isinstance(row, dict)
             and str(row.get("status", "")).strip() == "skipped"
-            and str(row.get("reason", "")).strip() not in {"degraded_tool_not_executed", "unsupported_live_probe_runtime"}
+            and str(row.get("reason", "")).strip() not in {
+                "degraded_tool_not_executed",
+                "unsupported_live_probe_runtime",
+                "unsupported_live_probe_kind",
+            }
             and str(row.get("tool_id", "")).strip()
         )
     ]
@@ -700,7 +704,11 @@ def broker_tooling_turn(
             for row in live_tool_results
             if (
                 isinstance(row, dict)
-                and str(row.get("reason", "")).strip() not in {"degraded_tool_not_executed", "unsupported_live_probe_runtime"}
+                and str(row.get("reason", "")).strip() not in {
+                    "degraded_tool_not_executed",
+                    "unsupported_live_probe_runtime",
+                    "unsupported_live_probe_kind",
+                }
                 and str(row.get("tool_id", "")).strip()
             )
         ]
@@ -712,7 +720,10 @@ def broker_tooling_turn(
         if (
             isinstance(row, dict)
             and str(row.get("status", "")).strip() == "skipped"
-            and str(row.get("reason", "")).strip() != "degraded_tool_not_executed"
+            and str(row.get("reason", "")).strip() not in {
+                "degraded_tool_not_executed",
+                "unsupported_live_probe_kind",
+            }
             and str(row.get("tool_id", "")).strip() in required_tool_ids
         )
     ]

@@ -570,7 +570,7 @@ def _tool_catalog_path(company_root: Path, org_version_id: str | None = None) ->
     native_catalog = company_root / "org-versions" / active_version_id / "tool-catalog.json"
     if native_catalog.exists():
         return native_catalog
-    return company_root / "compatibility" / "tool-catalog.json"
+    return native_catalog if org_version_id is not None else company_root / "compatibility" / "tool-catalog.json"
 
 
 def _tool_gates_path(company_root: Path, org_version_id: str | None = None) -> Path:
@@ -647,10 +647,48 @@ def _fallback_versioned_tool_runtime_rows(
     return default_tool_readiness(tool_rows)
 
 
+def _fallback_versioned_tool_catalog(
+    company_root: Path,
+    *,
+    org_version_id: str,
+) -> dict[str, Any]:
+    blueprint_path = _blueprint_path(company_root, org_version_id)
+    blueprint_payload = _read_json(blueprint_path) if blueprint_path.exists() else {}
+    blueprint_tool_catalog = blueprint_payload.get("tool_catalog", {}) if isinstance(blueprint_payload, dict) else {}
+    blueprint_tool_rows = blueprint_tool_catalog.get("tools", []) if isinstance(blueprint_tool_catalog, dict) else []
+    generated_rows: list[dict[str, Any]] = []
+    for row in blueprint_tool_rows if isinstance(blueprint_tool_rows, list) else []:
+        if not isinstance(row, dict):
+            continue
+        tool_id = str(row.get("id", "")).strip()
+        if not tool_id:
+            continue
+        definition_path = _generated_tool_definition_path(company_root, tool_id, org_version_id)
+        if not definition_path.exists():
+            generated_rows = []
+            break
+        definition_payload = _read_json(definition_path)
+        catalog_payload = definition_payload.get("catalog", {}) if isinstance(definition_payload, dict) else {}
+        if not isinstance(catalog_payload, dict) or str(catalog_payload.get("id", "")).strip() != tool_id:
+            generated_rows = []
+            break
+        generated_rows.append(dict(catalog_payload))
+    if generated_rows:
+        return {"tools": generated_rows}
+    if isinstance(blueprint_tool_rows, list) and blueprint_tool_rows:
+        return {"tools": [dict(row) for row in blueprint_tool_rows if isinstance(row, dict)]}
+    return {"tools": []}
+
+
 def _tool_runtime_payload(company_root: Path, org_version_id: str | None = None) -> dict[str, Any]:
     tool_catalog_path = _tool_catalog_path(company_root, org_version_id)
     tool_gates_path = _tool_gates_path(company_root, org_version_id)
-    tool_catalog = _read_json(tool_catalog_path) if tool_catalog_path.exists() else {"tools": []}
+    tool_catalog = _read_json(tool_catalog_path) if tool_catalog_path.exists() else (
+        _fallback_versioned_tool_catalog(
+            company_root,
+            org_version_id=_resolved_org_version_id(company_root, org_version_id),
+        ) if org_version_id is not None else {"tools": []}
+    )
     tool_gates_payload = _read_json(tool_gates_path) if tool_gates_path.exists() else {"tool_gates": []}
     bindings_path = _tool_bindings_path(company_root, org_version_id)
     readiness_path = _tool_readiness_path(company_root, org_version_id)
