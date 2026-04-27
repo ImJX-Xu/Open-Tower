@@ -82,6 +82,13 @@ def _tooling_payload(runtime: RuntimeBundle) -> dict[str, Any]:
     return company_tooling if isinstance(company_tooling, dict) else {}
 
 
+def _tool_row_identity(row: dict[str, Any]) -> tuple[str, str]:
+    catalog = row.get("catalog", {}) if isinstance(row.get("catalog", {}), dict) else {}
+    row_tool_id = str(row.get("id", row.get("tool_id", catalog.get("id", "")))).strip()
+    row_family = str(row.get("selected_family", catalog.get("selected_family", ""))).strip()
+    return row_tool_id, row_family
+
+
 def _filter_tool_rows(
     rows: Any,
     *,
@@ -93,16 +100,22 @@ def _filter_tool_rows(
     if not isinstance(rows, list):
         return []
     selected_tool_id = str(tool_id or "").strip()
+    matching_allowed_ids = {
+        row_tool_id
+        for row in rows
+        if isinstance(row, dict)
+        for row_tool_id, row_family in [_tool_row_identity(row)]
+        if row_tool_id and (not selected_family or not row_family or row_family == selected_family) and row_tool_id in allowed_ids
+    }
+    apply_allowed_id_filter = allowed_ids_specified and (not allowed_ids or bool(matching_allowed_ids))
     filtered: list[dict[str, Any]] = []
     for row in rows:
         if not isinstance(row, dict):
             continue
-        catalog = row.get("catalog", {}) if isinstance(row.get("catalog", {}), dict) else {}
-        row_tool_id = str(row.get("id", row.get("tool_id", catalog.get("id", "")))).strip()
-        row_family = str(row.get("selected_family", catalog.get("selected_family", ""))).strip()
+        row_tool_id, row_family = _tool_row_identity(row)
         if selected_family and row_family and row_family != selected_family:
             continue
-        if allowed_ids_specified and row_tool_id and row_tool_id not in allowed_ids and row_tool_id != selected_tool_id:
+        if apply_allowed_id_filter and row_tool_id and row_tool_id not in allowed_ids and row_tool_id != selected_tool_id:
             continue
         if selected_tool_id and row_tool_id != selected_tool_id:
             continue

@@ -51,6 +51,17 @@ def _slug(value: str) -> str:
     return compact or "tooling"
 
 
+def _should_prefilter_allowed_tool_ids(rows: list[dict[str, Any]], *, allowed_tool_ids: list[str]) -> bool:
+    if not allowed_tool_ids:
+        return False
+    available_tool_ids = {
+        str(row.get("tool_id", "")).strip()
+        for row in rows
+        if isinstance(row, dict) and str(row.get("tool_id", "")).strip()
+    }
+    return bool(available_tool_ids.intersection(allowed_tool_ids))
+
+
 def _read_run_record(ctx: KernelContext, run_id: str) -> dict[str, Any]:
     payload = json.loads(ctx.view_path("run_outcome").read_text(encoding="utf-8"))
     records = payload.get("records", {}) if isinstance(payload, dict) else {}
@@ -602,7 +613,7 @@ def broker_tooling_turn(
         if isinstance(policy_payload, dict)
         else []
     )
-    if allowed_tool_ids:
+    if _should_prefilter_allowed_tool_ids(registry_rows, allowed_tool_ids=allowed_tool_ids):
         allowed_tool_id_set = set(allowed_tool_ids)
         registry_rows = [
             row

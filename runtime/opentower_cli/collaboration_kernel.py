@@ -4105,57 +4105,38 @@ def _preserved_reorg_skill_policy(
             else _tool_policy_snapshot_from_gate(existing_gate_row) if isinstance(existing_gate_row, dict) and existing_gate_row else {}
         )
     )
-    filtered_preserved_policy = {
-        **preserved_policy,
-        "allowed_tool_ids": [
-            tool_id
-            for tool_id in _ordered_string_list(preserved_policy.get("allowed_tool_ids"))
-            if not filter_against_available_tools or tool_id in available_tool_ids
-        ],
-        "required_tool_ids": [
-            tool_id
-            for tool_id in _ordered_string_list(preserved_policy.get("required_tool_ids"))
-            if not filter_against_available_tools or tool_id in available_tool_ids
-        ],
-        "prohibited_tool_ids": [
-            tool_id
-            for tool_id in _ordered_string_list(preserved_policy.get("prohibited_tool_ids"))
-            if not filter_against_available_tools or tool_id in available_tool_ids
-        ],
-        "required_tool_capabilities": [
-            capability
-            for capability in _ordered_string_list(preserved_policy.get("required_tool_capabilities"))
-            if not filter_against_available_tools or capability in available_tool_capabilities
-        ],
-        "prohibited_tool_capabilities": [
-            capability
-            for capability in _ordered_string_list(preserved_policy.get("prohibited_tool_capabilities"))
-            if not filter_against_available_tools or capability in available_tool_capabilities
-        ],
+    filtered_preserved_policy = dict(preserved_policy)
+    policy_list_filters = {
+        "allowed_tool_ids": available_tool_ids,
+        "required_tool_ids": available_tool_ids,
+        "prohibited_tool_ids": available_tool_ids,
+        "required_tool_capabilities": available_tool_capabilities,
+        "prohibited_tool_capabilities": available_tool_capabilities,
     }
-    if not filtered_preserved_policy["allowed_tool_ids"]:
-        filtered_preserved_policy.pop("allowed_tool_ids", None)
-    if not filtered_preserved_policy["required_tool_ids"]:
-        filtered_preserved_policy.pop("required_tool_ids", None)
-    if not filtered_preserved_policy["prohibited_tool_ids"]:
-        filtered_preserved_policy.pop("prohibited_tool_ids", None)
-    if not filtered_preserved_policy["required_tool_capabilities"]:
-        filtered_preserved_policy.pop("required_tool_capabilities", None)
-    if not filtered_preserved_policy["prohibited_tool_capabilities"]:
-        filtered_preserved_policy.pop("prohibited_tool_capabilities", None)
+    for key, available_values in policy_list_filters.items():
+        filtered_values = [
+            value
+            for value in _ordered_string_list(preserved_policy.get(key))
+            if not filter_against_available_tools or value in available_values
+        ]
+        if filtered_values or key in preserved_policy:
+            filtered_preserved_policy[key] = filtered_values
+        else:
+            filtered_preserved_policy.pop(key, None)
     merged_policy = {**generated_policy, **filtered_preserved_policy}
+    preferred_tool_ids_specified = isinstance(existing_gate_row, dict) and "preferred_tool_ids" in existing_gate_row
     preferred_tool_ids = (
         [
             tool_id
             for tool_id in _ordered_string_list(existing_gate_row.get("preferred_tool_ids"))
             if not filter_against_available_tools or tool_id in available_tool_ids
         ]
-        if isinstance(existing_gate_row, dict) and existing_gate_row
+        if preferred_tool_ids_specified
         else _ordered_string_list(generated_gate_row.get("preferred_tool_ids"))
     )
     merged_gate_row = {
         **generated_gate_row,
-        "preferred_tool_ids": preferred_tool_ids or _ordered_string_list(generated_gate_row.get("preferred_tool_ids")),
+        "preferred_tool_ids": preferred_tool_ids,
         "allowed_tool_ids": _ordered_string_list(merged_policy.get("allowed_tool_ids")),
         "required_tool_ids": _ordered_string_list(merged_policy.get("required_tool_ids")),
         "prohibited_tool_ids": _ordered_string_list(merged_policy.get("prohibited_tool_ids")),
@@ -4447,12 +4428,23 @@ def _tooling_records_for_run_ids(
     run_ids: list[str],
 ) -> tuple[list[dict[str, Any]], list[dict[str, Any]], list[dict[str, Any]], list[dict[str, Any]]]:
     run_id_set = {str(run_id).strip() for run_id in run_ids if str(run_id).strip()}
+    run_id_order = {
+        str(run_id).strip(): index
+        for index, run_id in enumerate(run_ids)
+        if str(run_id).strip()
+    }
     run_records = [
         row
         for row in _materialized_view(ctx.view_path("run_outcome"))["records"].values()
         if isinstance(row, dict)
         and str(row.get("data", {}).get("run_id", row.get("record_id", "").replace("run-", "", 1))).strip() in run_id_set
     ]
+    run_records.sort(
+        key=lambda row: run_id_order.get(
+            str(row.get("data", {}).get("run_id", row.get("record_id", "").replace("run-", "", 1))).strip(),
+            len(run_id_order),
+        )
+    )
     backlog_records = [
         row
         for row in _materialized_view(ctx.view_path("backlog_item"))["records"].values()
@@ -4699,7 +4691,24 @@ def _policy_org_version_id_for_tooling_scope(
         ]
     )
     if source_org_version_ids:
-        return source_org_version_ids[0]
+        org_history_path = company_root / "collaboration-kernel" / ORG_HISTORY_FILENAME
+        org_history_payload = _read_json(org_history_path, {"history": []})
+        history_rows = org_history_payload.get("history", []) if isinstance(org_history_payload, dict) else []
+        history_order = {
+            version_id: index
+            for index, entry in enumerate(history_rows if isinstance(history_rows, list) else [])
+            if isinstance(entry, dict)
+            for version_id in [str(entry.get("org_version_id", "")).strip()]
+            if version_id
+        }
+        ordered_source_org_version_ids = sorted(
+            enumerate(source_org_version_ids),
+            key=lambda item: (
+                history_order.get(item[1], len(history_order)),
+                item[0],
+            ),
+        )
+        return ordered_source_org_version_ids[0][1]
     return _active_org_version_id(company_root)
 
 

@@ -1330,6 +1330,78 @@ def test_execute_workflow_blocks_when_best_effort_policy_requires_skipped_unsupp
     assert any("live_probe_failed:" in reason for reason in run_record["data"]["tooling_blocking_reasons"])
 
 
+def test_execute_workflow_degrades_when_allowed_tool_ids_match_no_registered_tools(tmp_path) -> None:
+    class FakeClient:
+        def __init__(self) -> None:
+            self.calls = 0
+
+        def create_message(self, *, system: str, user_text: str, model: str | None = None, max_tokens: int = 1400, temperature: float = 0.2):
+            self.calls += 1
+            return AnthropicMessageResponse(
+                id=f"msg-tooling-allowlist-mismatch-{self.calls}",
+                model=model or "claude-sonnet-4-20250514",
+                text=f"Summary\n\nallowlist mismatch turn {self.calls}",
+                stop_reason="end_turn",
+                usage={"input_tokens": 60, "output_tokens": 25},
+                raw={},
+            )
+
+    root = repo_root()
+    instance_root, instance_company, instance_skills = create_generated_instance(
+        root=root,
+        tmp_path=tmp_path,
+        company_name="Allowlist Mismatch Forge",
+    )
+    base_skill = instance_skills["skills"][0]
+    skill_cfg = {
+        **base_skill,
+        "tool_policy": {
+            "execution_mode": "best_effort",
+            "allowed_tool_ids": ["tool-missing-from-catalog"],
+            "preferred_tool_ids": [],
+            "required_tool_ids": [],
+            "prohibited_tool_ids": [],
+            "required_tool_capabilities": [],
+            "prohibited_tool_capabilities": [],
+            "allow_degraded_tools": False,
+        },
+    }
+    layout = instance_runtime_layout(instance_root)
+    dispatch_result = dispatch(
+        company_cfg=instance_company,
+        skills_cfg={"skills": [skill_cfg]},
+        department=skill_cfg["department"],
+        skill_id=skill_cfg["id"],
+        objective="Surface an unmatched allowlist entry instead of silently clearing tooling",
+        root=root,
+        runtime_layout=layout,
+    )
+    execute_workflow(
+        repo_root=root,
+        company_cfg=instance_company,
+        skill_cfg=skill_cfg,
+        department=skill_cfg["department"],
+        objective="Surface an unmatched allowlist entry instead of silently clearing tooling",
+        run_id=dispatch_result.run_id,
+        client=FakeClient(),
+        runtime_layout=layout,
+    )
+
+    ctx = load_or_init_kernel(layout, instance_company)
+    run_record = json.loads(ctx.view_path("run_outcome").read_text(encoding="utf-8"))["records"][f"run-{dispatch_result.run_id}"]
+    assert run_record["data"]["completion_state"] != "blocked"
+    assert run_record["data"]["tooling_status"] == "degraded"
+    assert run_record["data"]["tooling_sessions"]
+    assert all(session["status"] == "degraded" for session in run_record["data"]["tooling_sessions"])
+    assert all(session["allowed_tool_ids"] == [] for session in run_record["data"]["tooling_sessions"])
+    assert all(session["resolution"]["candidate_tool_ids"] for session in run_record["data"]["tooling_sessions"])
+    assert all(session["blocked_tool_ids"] for session in run_record["data"]["tooling_sessions"])
+    assert all(
+        any(row["reasons"] == ["filtered_by_allowed_tool_ids"] for row in session["resolution"]["blocked_tools"])
+        for session in run_record["data"]["tooling_sessions"]
+    )
+
+
 def test_execute_workflow_strict_runs_degrade_when_optional_live_probe_fails(tmp_path, monkeypatch) -> None:
     from opentower_cli import tool_broker as tool_broker_mod
 
