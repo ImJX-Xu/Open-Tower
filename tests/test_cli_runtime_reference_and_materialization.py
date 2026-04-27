@@ -618,7 +618,7 @@ def test_instantiate_company_from_blueprint_accepts_sparse_tool_policy_payload(t
     recreated_skill = next(row for row in recreated_blueprint["skill_catalog"]["skills"] if row["id"] == target_skill["id"])
 
     assert recreated_root.exists()
-    assert recreated_skill["tool_policy"] == sparse_policy
+    assert recreated_skill["tool_policy"] == original_policy
 
 
 def test_instantiate_company_from_blueprint_inherits_missing_tool_policy_fields_from_gate(tmp_path) -> None:
@@ -651,7 +651,7 @@ def test_instantiate_company_from_blueprint_inherits_missing_tool_policy_fields_
     recreated_skill = next(row for row in recreated_blueprint["skill_catalog"]["skills"] if row["id"] == target_skill["id"])
 
     assert recreated_root.exists()
-    assert recreated_skill["tool_policy"] == partial_policy
+    assert recreated_skill["tool_policy"] == tool_policy_from_gate(target_gate)
 
 
 def test_load_materialized_runtime_prefers_runtime_override_files_for_active_version(tmp_path) -> None:
@@ -1465,6 +1465,36 @@ def test_tooling_remediation_honors_pinned_org_version_policy_after_reorg(tmp_pa
         )
         for row in remediation_records
     )
+
+
+def test_load_runtime_merges_partial_skill_tool_policy_with_gate_defaults(tmp_path) -> None:
+    from opentower_cli.company_builder import tool_policy_from_gate
+
+    root = repo_root()
+    instance_root, _instance_company, _instance_skills = create_generated_instance(
+        root=root,
+        tmp_path=tmp_path,
+        company_name="Partial Tool Policy Merge Forge",
+    )
+    skill_catalog_path = instance_root / "org-versions" / "v1" / "skill-catalog.json"
+    tool_gates_path = instance_root / "org-versions" / "v1" / "tool-gates.json"
+    skill_catalog_payload = json.loads(skill_catalog_path.read_text(encoding="utf-8"))
+    tool_gates_payload = json.loads(tool_gates_path.read_text(encoding="utf-8"))
+    target_skill = skill_catalog_payload["skills"][0]
+    target_gate = next(row for row in tool_gates_payload["tool_gates"] if row["skill_id"] == target_skill["id"])
+    partial_policy = {
+        "execution_mode": "best_effort" if str(target_gate.get("execution_mode", "")).strip() != "best_effort" else "required",
+    }
+    target_skill["tool_policy"] = partial_policy
+    skill_catalog_path.write_text(json.dumps(skill_catalog_payload, ensure_ascii=False, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+
+    reloaded_company, reloaded_skills = load_materialized_company_runtime(instance_root, repo_root=root)
+    reloaded_skill = next(row for row in reloaded_skills["skills"] if row["id"] == target_skill["id"])
+    expected_policy = tool_policy_from_gate(target_gate)
+    expected_policy["execution_mode"] = partial_policy["execution_mode"]
+
+    assert reloaded_company["tooling"]["tool_gates"]
+    assert reloaded_skill["tool_policy"] == expected_policy
 
 
 def test_propose_reorg_preserves_existing_tool_policy_overrides(tmp_path) -> None:

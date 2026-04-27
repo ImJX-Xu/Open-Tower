@@ -776,8 +776,9 @@ def _backfill_tooling_governance(
         gate_row = gate_by_skill.get(str(row.get("id", "")).strip(), {})
         if not str(row.get("tool_gate_id", "")).strip():
             row["tool_gate_id"] = str(gate_row.get("tool_gate_id", "")).strip()
-        if not isinstance(row.get("tool_policy"), dict) or not row.get("tool_policy"):
-            row["tool_policy"] = tool_policy_from_gate(gate_row)
+        gate_policy = tool_policy_from_gate(gate_row)
+        row_tool_policy = dict(row.get("tool_policy", {})) if isinstance(row.get("tool_policy"), dict) else {}
+        row["tool_policy"] = {**gate_policy, **row_tool_policy} if gate_policy or row_tool_policy else {}
     if gate_rows and (not isinstance(blueprint.get("tool_gates"), list) or not blueprint.get("tool_gates")):
         blueprint["tool_gates"] = gate_rows
     if gate_rows and (not isinstance(tooling.get("tool_gates"), list) or not tooling.get("tool_gates")):

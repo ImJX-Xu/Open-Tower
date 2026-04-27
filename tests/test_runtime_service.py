@@ -583,8 +583,16 @@ def test_inspect_tooling_treats_explicit_empty_allowlist_as_deny_all() -> None:
     assert payload["tool_bindings"] == []
     assert payload["tool_readiness"] == []
     assert payload["tool_definitions"] == []
-    assert payload["resolution_preview"]["candidate_tool_ids"] == []
+    assert payload["resolution_preview"]["status"] == "degraded"
+    assert set(payload["resolution_preview"]["candidate_tool_ids"]) == {
+        "tool-inspect-runtime-filesystem",
+        "tool-inspect-runtime-browser",
+    }
     assert payload["resolution_preview"]["allowed_tool_ids"] == []
+    assert set(payload["resolution_preview"]["blocked_tool_ids"]) == {
+        "tool-inspect-runtime-filesystem",
+        "tool-inspect-runtime-browser",
+    }
     assert payload["family_resolution_preview"]["allowed_tool_ids"] == []
     assert set(payload["family_resolution_preview"]["blocked_tool_ids"]) == {
         "tool-inspect-runtime-filesystem",
