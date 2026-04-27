@@ -2,7 +2,7 @@
 
 ## 1. 文档目的
 
-本文件用于规划 `D:\Code\opentowerBE` 后端与 `D:\Code\opentowerFE` 前端之间的第一阶段衔接工作。
+本文件用于规划 `D:\Code\opentower\backend` 后端与 `D:\Code\opentower\frontend` 前端之间的第一阶段衔接工作。
 
 目标不是把前端做成传统管理后台，而是把前端建设成一个真正可操作、可观测、可演进的 **可视化控制台**：
 
@@ -901,4 +901,5 @@ python -m opentower_cli serve-api --host 127.0.0.1 --port 8765
 - 用户能通过 UI 发起任务并观察运行状态
 - 塔楼场景能够表达真实后端活动
 - 后续扩展不会推翻现有结构
+
 
